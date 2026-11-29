@@ -6,9 +6,8 @@
  * already exercises most unit-level cases; this file proves the success
  * criteria hold end to end and covers edge cases that file does not:
  * multiple issue-number sources deduplicating together, a nested
- * subheading being removed along with its parent, several declared checks
- * that never ran, and the whole worked example from the issue rendering as
- * one coherent body.
+ * subheading being removed along with its parent, and the whole worked
+ * example from the issue rendering as one coherent body.
  */
 
 import { expect, test } from 'bun:test'
@@ -18,12 +17,7 @@ import type {
   TRunState,
 } from '../../../../lib/contracts'
 import type { TBodyFacts } from './pull-request-body'
-import {
-  agentProse,
-  checksSection,
-  composedBody,
-  issueRefs,
-} from './pull-request-body'
+import { agentProse, composedBody, issueRefs } from './pull-request-body'
 
 const activityRun = (
   overrides: Readonly<Partial<TActivityRunState>> = {},
@@ -79,8 +73,6 @@ const aFacts = (overrides: Readonly<Partial<TBodyFacts>> = {}): TBodyFacts => ({
   runId: 'aaaa1111',
   prompt: '',
   state: undefined,
-  declaredChecks: [],
-  uncommitted: [],
   composedBy: 'gh-pull-request',
   ...overrides,
 })
@@ -174,42 +166,13 @@ test(
   },
 )
 
-// ── success criterion 4: Checks is computed, not agent prose (1.4.4) ────
-
-test(
-  [
-    'given pull-request-body::checksSection',
-    'when several declared tasks never ran in this run',
-    'it should render each one unchecked, in sorted order',
-  ].join(', '),
-  () => {
-    // given
-    const facts = aFacts({
-      state: aState(),
-      declaredChecks: ['task typecheck', 'task lint'],
-    })
-
-    // when
-    const actual = checksSection(facts)
-
-    // then
-    const lines = actual
-      .split('\n')
-      .filter((line) => line.includes('declared as a task'))
-    expect(lines).toEqual([
-      '- [ ] task lint — declared as a task; it did not run in this run',
-      '- [ ] task typecheck — declared as a task; it did not run in this run',
-    ])
-  },
-)
-
 // ── the issue's own worked example, assembled end to end ────────────────
 
 test(
   [
     'given pull-request-body::composedBody',
     "when a run's trace matches the issue's own worked example",
-    'it should deliver the issue link, a per-Activity record and a Checks list that trace to recorded outcomes — not to agent prose',
+    'it should deliver the issue link and one line per Activity, traced to recorded outcomes — not to agent prose',
   ].join(', '),
   () => {
     // given — two Activities (`build`, `code-review`) with recorded gates
@@ -229,11 +192,13 @@ test(
               checks: [],
             },
             {
-              gate: 'checks',
+              gate: 'tasks',
               activityRun: 'build',
-              passed: false,
+              passed: true,
               violations: [],
-              checks: [{ item: 'test', ok: true, note: '`bun test` exited 0' }],
+              checks: [
+                { item: 'task test', ok: true, note: '1 command(s) exited 0' },
+              ],
             },
           ],
         }),
@@ -285,8 +250,6 @@ test(
     const facts = aFacts({
       prompt: 'ship it, closes #54',
       state,
-      declaredChecks: ['task typecheck'],
-      uncommitted: ['runtime/a.ts', 'runtime/b.ts'],
     })
     const agentBody = [
       '## What changed',
@@ -309,41 +272,23 @@ test(
     // names, never from the agent's own prose
     expect(actual.startsWith('closes #54')).toBe(true)
 
-    // then — criterion 3: every Activity that ran appears with its own
-    // envelope-derived answer and decisions, not just the Stage directly
-    // upstream of gh-pull-request
-    expect(actual).toContain('### build')
+    // then — criterion 3: every Activity that ran appears on one line with
+    // its status, its envelope summary and any failed gate — and nothing
+    // from its ledger
     expect(actual).toContain(
-      '- Answer: Implemented the flag table and the shared positional parser.',
+      '- build (success): Implemented the flag table and the shared positional parser.',
     )
-    expect(actual).toContain('- Decisions')
     expect(actual).toContain(
-      '  - Normalised short flags inside read() — one resolution point keeps TCliArgs free of aliases.',
+      '- code-review (success): New tests comply with the TypeScript testing ADR; one non-blocking style observation. Failed gates: verdict_consistent.',
     )
-    expect(actual).toContain('### code-review')
-    expect(actual).toContain(
-      '- Answer: New tests comply with the TypeScript testing ADR; one non-blocking style observation.',
-    )
-    expect(actual).not.toContain('### gh-pull-request')
+    expect(actual).not.toContain('Normalised short flags')
+    expect(actual).not.toContain('- gh-pull-request')
 
-    // then — criterion 4: Checks reflects recorded outcomes, not the
-    // agent's own account — the agent's invented line never survives, a
-    // failing gate with no per-item checks still produces an unchecked
-    // line, a declared-but-unrun check is unchecked, and the dirty tree is
-    // reported
+    // then — criterion 4: the body carries no '## Checks' section — the
+    // agent's own, unverified account is discarded and the harness renders
+    // none, because the run's trace is where check outcomes are recorded
     expect(actual).not.toContain('everything is fine, trust me')
-    expect(actual).toContain(
-      '- [x] test — `bun test` exited 0 (checks gate, build)',
-    )
-    expect(actual).toContain(
-      '- [ ] verdict_consistent — the envelope claimed success but a gate failed (verdict_consistent gate, code-review)',
-    )
-    expect(actual).toContain(
-      '- [ ] task typecheck — declared as a task; it did not run in this run',
-    )
-    expect(actual).toContain(
-      '- [ ] every change committed — 2 path(s) are not in this pull request: runtime/a.ts, runtime/b.ts',
-    )
+    expect(actual).not.toContain('## Checks')
 
     // then — criterion 2: nothing in the delivered body argues the change
     // is safe, ready, or should be merged
@@ -351,15 +296,13 @@ test(
     expect(actual).not.toMatch(/ready to merge/i)
     expect(actual).not.toMatch(/should be merged/i)
 
-    // then — ordering: harness sections land between the agent's prose and
+    // then — ordering: '## Activities' lands between the agent's prose and
     // its own '## Out of scope' (1.5.2)
     const changedIndex = actual.indexOf('Added the flag table.')
     const activitiesIndex = actual.indexOf('## Activities')
-    const checksIndex = actual.indexOf('## Checks')
     const outOfScopeIndex = actual.indexOf('## Out of scope')
     expect(changedIndex).toBeGreaterThan(-1)
     expect(activitiesIndex).toBeGreaterThan(changedIndex)
-    expect(checksIndex).toBeGreaterThan(activitiesIndex)
-    expect(outOfScopeIndex).toBeGreaterThan(checksIndex)
+    expect(outOfScopeIndex).toBeGreaterThan(activitiesIndex)
   },
 )

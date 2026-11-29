@@ -88,7 +88,6 @@ const fakePorts = (
     remoteExists: () => true,
     baseRef: () => 'refs/remotes/origin/main',
     commitsAhead: () => 1,
-    uncommitted: () => [],
     push: (remote, branch) => {
       // biome-ignore lint/plugin/no-array-mutation: recording what was called is the test
       calls.push({ op: 'push', remote, branch })
@@ -347,17 +346,9 @@ for (const mode of [
           expect(rows[0]?.report.checks).toContainEqual(
             expect.objectContaining({ item: artifact, ok: false }),
           )
-          expect(delivered).toContain(
-            `- [ ] ${artifact} — declared artifact does not exist (artifacts_exist gate, `,
-          )
         }
-        if (mode === 'exists' || mode === 'created-on-correction') {
-          expect(delivered).toContain(`- [x] ${artifact} — exists`)
-          expect(delivered).toContain('(artifacts_exist gate, ')
-          expect(delivered).not.toContain(
-            `- [ ] ${artifact} — declared artifact does not exist (artifacts_exist gate, `,
-          )
-        }
+        // artifact checks are recorded as gate rows, not listed in the body
+        expect(delivered).not.toContain('(artifacts_exist gate, ')
         if (failsTwice) expect(notes.join('\n')).toContain(artifact)
         if (mode === 'empty-file')
           expect(
@@ -886,7 +877,7 @@ test(
     const body = readText(created?.bodyPath ?? '')
     expect(body).toMatch(/closes #54/)
     expect(body).not.toMatch(/closes #999/)
-    expect(body).toContain('## Checks')
+    expect(body).not.toContain('## Checks')
     expect(body).not.toContain('a lie')
     expect(created?.title).toEqual('Ship the feature (#54)')
   },
@@ -896,7 +887,7 @@ test(
   [
     'given use-cases/activities/gh-pull-request::ghPullRequestActivity',
     'when the agent call fails and the harness falls back to the trace-generated draft',
-    'it should still deliver a body carrying Activities and Checks',
+    'it should still deliver the trace-generated body, with no Checks section',
   ].join(', '),
   async () => {
     // given
@@ -923,11 +914,11 @@ test(
     await activity.deliver(aCtx(run), aHandle())
 
     // then — this fixture's db does not exist, so the run has no recorded
-    // state and '## Activities' has nothing to render (1.3.1); '## Checks'
-    // always renders, down to its working-tree line (1.4.5).
+    // state and '## Activities' has nothing to render; the body is the
+    // draft's own '## Request' prose.
     const body = readText(created?.bodyPath ?? '')
-    expect(body).toContain('## Checks')
-    expect(body).toContain('every change committed')
+    expect(body).toContain('## Request')
+    expect(body).not.toContain('## Checks')
   },
 )
 
@@ -944,8 +935,6 @@ test(
       prompt: 'add the widget',
       because: 'the agent never answered',
       state: undefined,
-      declaredChecks: [],
-      uncommitted: [],
       composedBy: 'gh-pull-request',
     }
 

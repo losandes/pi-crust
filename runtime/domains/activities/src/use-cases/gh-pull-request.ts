@@ -41,7 +41,6 @@ import { readRunState } from '../../../trace'
 import {
   baseBranchFrom,
   baseBranchProvenance,
-  changedFiles,
   commitsAhead,
   currentBranch,
   deliveryRemoteFrom,
@@ -51,7 +50,6 @@ import {
   remoteDefaultBranch,
   remoteExists,
   remoteNames,
-  untrackedFiles,
   upstreamBase,
 } from '../../../workspace'
 import type { TAgentPorts } from './execute-agent'
@@ -59,7 +57,6 @@ import { callAgent, liveAgent } from './execute-agent'
 import type { TBodyFacts } from './pull-request-body'
 import {
   activitiesSection,
-  checksSection,
   composedBody,
   issueLine,
   issueRefs,
@@ -100,8 +97,6 @@ export type TDeliveryPorts = Readonly<{
   baseRef: (remote: string, base: string, cwd: string) => string
   commitsAhead: (baseRef: string, branch: string, cwd: string) => number
   push: (remote: string, branch: string, cwd: string) => void
-  /** uncommitted + untracked paths, for the Checks section's working-tree line */
-  uncommitted: (cwd: string) => readonly string[]
   forge: TForge
 }>
 
@@ -201,13 +196,6 @@ export const liveDelivery: TDeliveryPorts = {
   baseRef: (remote, base, cwd) => upstreamBase(remote, base, cwd),
   commitsAhead: (baseRef, branch, cwd) => commitsAhead(baseRef, branch, cwd),
   push: (remote, branch, cwd) => pushBranch(remote, branch, cwd),
-  uncommitted: (cwd) => {
-    // changedFiles() and untrackedFiles() read process cwd, not an arbitrary
-    // one — same as the `branch` port above, callers here always run from
-    // the run's own vcsRoot, which is the process cwd for the whole run.
-    void cwd
-    return [...changedFiles(), ...untrackedFiles()]
-  },
   forge: {
     authenticated: (cwd) => ghArgv(['auth', 'status'], cwd).status === 0,
     whoami: (cwd) => {
@@ -271,8 +259,6 @@ export const fallbackPullRequest = (
     prompt: string
     because: string
     state: TRunState | undefined
-    declaredChecks: readonly string[]
-    uncommitted: readonly string[]
     composedBy: string
   }>,
 ): Readonly<{ title: string; body: string }> => {
@@ -280,8 +266,6 @@ export const fallbackPullRequest = (
     runId: params.runId,
     prompt: params.prompt,
     state: params.state,
-    declaredChecks: params.declaredChecks,
-    uncommitted: params.uncommitted,
     composedBy: params.composedBy,
   }
   const title =
@@ -295,9 +279,7 @@ export const fallbackPullRequest = (
     '',
     params.prompt || '(no prompt recorded)',
   ].join('\n')
-  const harness = [activitiesSection(facts), checksSection(facts)]
-    .filter((section) => section !== '')
-    .join('\n\n')
+  const harness = activitiesSection(facts)
   const withHarness = harness === '' ? prose : `${prose}\n\n${harness}`
   const body = [issueLine(issueRefs(facts)), withHarness]
     .filter((part) => part !== '')
@@ -451,8 +433,6 @@ export const ghPullRequestActivity = (
       runId: run.runId,
       prompt: ctx.prompt,
       state,
-      declaredChecks: Object.keys(run.cfg.tasks).map((name) => `task ${name}`),
-      uncommitted: ports.uncommitted(cwd),
       composedBy: config.name,
     }
     const draft = fallbackPullRequest({
@@ -460,8 +440,6 @@ export const ghPullRequestActivity = (
       prompt: ctx.prompt,
       because: 'the agent has not answered yet',
       state,
-      declaredChecks: facts.declaredChecks,
-      uncommitted: facts.uncommitted,
       composedBy: facts.composedBy,
     })
     writeText(draftPath(run.contextHandoffDir), draft.body)

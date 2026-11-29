@@ -127,7 +127,6 @@ const setup = (
       )
       external.set('push', (external.get('push') ?? 0) + 1)
     },
-    uncommitted: () => [],
     forge: {
       authenticated: () => true,
       whoami: () => 'tester',

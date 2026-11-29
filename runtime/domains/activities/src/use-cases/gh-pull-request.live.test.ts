@@ -87,7 +87,6 @@ const fakePorts = (
     remoteExists: () => true,
     baseRef: () => 'refs/remotes/origin/main',
     commitsAhead: () => 1,
-    uncommitted: () => [],
     push: (remote, branch) => {
       // biome-ignore lint/plugin/no-array-mutation: recording what was called is the test
       calls.push({ op: 'push', remote, branch })
