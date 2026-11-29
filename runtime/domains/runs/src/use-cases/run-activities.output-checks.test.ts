@@ -98,7 +98,6 @@ for (const missing of [false, true]) {
         previousStep: undefined,
         upstream: [],
         cohort: [],
-        baseline: '',
         outcomes: [],
         feedback: [],
       }

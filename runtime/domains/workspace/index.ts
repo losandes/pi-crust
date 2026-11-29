@@ -34,10 +34,7 @@ export type { TRoots } from './src/data/roots'
 export { resolveClaim } from './src/data/roots'
 export type { TTreeSnapshot } from './src/data/working-tree'
 export { historyPaths, snapshotTree } from './src/data/working-tree'
-export {
-  captureChanges,
-  changesAsEnvelope,
-} from './src/use-cases/capture-changes'
+export { captureChanges } from './src/use-cases/capture-changes'
 export type {
   TBaseBranchCandidates,
   TBaseBranchGit,

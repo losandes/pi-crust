@@ -70,7 +70,6 @@ const contextFor = (
   previousStep: undefined,
   upstream: [],
   cohort: [],
-  baseline: '',
   outcomes: [],
   feedback: [],
   ...overrides,

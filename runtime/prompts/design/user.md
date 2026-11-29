@@ -10,6 +10,10 @@
 
 {{previous_envelope}}
 
+### previous_envelopes
+
+{{previous_envelopes}}
+
 ### context_handoff_dir
 
 {{context_handoff_dir}}
@@ -29,6 +33,14 @@ Do not reject over style, completeness you do not need, or work you would have d
 ## Task
 
 Give the accepted logical architecture a physical shape in this repository, including the signals that make its behaviour knowable, and write it to `{{output_document}}`. Then emit your `Report` JSON.
+
+### Earlier work in this run
+
+`previous_envelopes` carries the latest report of every Activity that ran before you in this run, each under a `## from <activity>` heading. `previous_envelope` is only the most recent of them. Read every entry before you decide anything.
+
+- When there is a `## from conceptualize` entry: take the logical architecture from its `logical_architecture`, hold every entry of its `invariants`, and answer every entry of its `observability_questions`. This applies when another Activity, such as `plan`, ran after `conceptualize`.
+- When there is a `## from identify` entry: take the success criteria from its `success_criteria` and the constraints from its `constraints`. `{{context_handoff_dir}}/identify.md` states the same criteria numbered `SC<n>`; read it.
+- When `previous_envelopes` is `(none)`, no Activity ran before you: work from `prompt`. An Activity named above that did not run is not a reason to report `status: "fail"`.
 
 ## Report
 

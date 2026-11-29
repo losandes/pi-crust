@@ -168,7 +168,7 @@ test(
   [
     'given typedefs/activity::activityConfigSchema',
     'when the shipped gh-issue entry is parsed',
-    'it should answer with ghIssueOutput, not documentOutput',
+    'it should answer with ghIssueOutput',
   ].join(', '),
   () => {
     // given

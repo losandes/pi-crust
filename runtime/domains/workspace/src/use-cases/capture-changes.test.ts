@@ -6,12 +6,7 @@ import { join } from 'node:path'
 import type { TRun } from '../../../../lib/contracts'
 import { changeCapture } from '../../../../lib/contracts'
 import { SKIP_INTEGRATION } from '../../../../testing/integration'
-import {
-  captureChanges,
-  changesAsEnvelope,
-  DIFF_FILENAME,
-  resolveBase,
-} from './capture-changes'
+import { captureChanges, DIFF_FILENAME, resolveBase } from './capture-changes'
 
 const git = (cwd: string, ...args: readonly string[]): string =>
   execFileSync('git', args, { cwd, encoding: 'utf8' }).trim()
@@ -241,57 +236,5 @@ test.skipIf(SKIP_INTEGRATION)(
     expect(actual.truncated).toBe(true)
     const written = readFileSync(join(dir, DIFF_FILENAME), 'utf8')
     expect(written).toContain('[truncated at 2 lines of')
-  },
-)
-
-test.skipIf(SKIP_INTEGRATION)(
-  [
-    'given use-cases/capture-changes::changesAsEnvelope',
-    'when a captured change set is wrapped for an agent',
-    'it should summarise the totals and carry the diff path forward',
-  ].join(', '),
-  () => {
-    // given
-    const dir = aRepo()
-    writeFileSync(join(dir, 'tracked.txt'), 'line one\nline two\n')
-    writeFileSync(join(dir, 'new.txt'), 'brand new\n')
-    const run = runAt(dir)
-    const captured = inDir(dir, () =>
-      captureChanges(run, changeCapture({ base: 'main' })),
-    )
-
-    // when
-    const actual = changesAsEnvelope(captured, 'write it up')
-
-    // then
-    expect(actual.status).toBe('success')
-    expect(actual.summary).toMatch(/^2 file\(s\) changed since main/)
-    expect(actual.notes_for_next_agent).toBe('write it up')
-    expect(actual.changed_files).toEqual(['tracked.txt', 'new.txt'])
-    expect(actual.diff_path).toBe(captured.diffPath)
-    expect(actual.artifacts).toEqual([captured.diffPath])
-  },
-)
-
-test.skipIf(SKIP_INTEGRATION)(
-  [
-    'given use-cases/capture-changes::changesAsEnvelope',
-    'when no notes are given',
-    'it should default notes_for_next_agent to the empty string',
-  ].join(', '),
-  () => {
-    // given
-    const dir = aRepo()
-    writeFileSync(join(dir, 'tracked.txt'), 'line one\nline two\n')
-    const run = runAt(dir)
-    const captured = inDir(dir, () =>
-      captureChanges(run, changeCapture({ base: 'main' })),
-    )
-
-    // when
-    const actual = changesAsEnvelope(captured)
-
-    // then
-    expect(actual.notes_for_next_agent).toBe('')
   },
 )

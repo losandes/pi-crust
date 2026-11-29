@@ -34,11 +34,6 @@ for (const { activity, requirement, expected } of [
       '    { "requirement": "<the ask, in the requester\'s words>", "met": true, "evidence": "<path:line> — handler registered" }',
   },
   {
-    activity: 'document',
-    requirement: '1.1.4',
-    expected: '  "documented_files": ["<a path the diff touched>"],',
-  },
-  {
     activity: 'scout',
     requirement: '1.1.5',
     expected:
@@ -105,19 +100,6 @@ for (const { activity, fields } of [
   { activity: 'code-review', fields: REVIEW_FIELDS },
   { activity: 'outcome-review', fields: REVIEW_FIELDS },
   {
-    activity: 'document',
-    fields: [
-      'objective_met',
-      'status',
-      'summary',
-      'document_path',
-      'documented_files',
-      'artifacts',
-      'commit_message',
-      'notes_for_next_agent',
-    ],
-  },
-  {
     activity: 'scout',
     fields: ['objective_met', 'status', 'summary', 'findings', 'artifacts'],
   },
@@ -149,7 +131,6 @@ for (const activity of [
   'data-research',
   'design',
   'diagnose',
-  'document',
   'domain-research',
   'gh-issue',
   'identify',
@@ -160,7 +141,6 @@ for (const activity of [
   'technical-research',
   'test',
   'ux-design',
-  'ux-research',
 ]) {
   test(
     [

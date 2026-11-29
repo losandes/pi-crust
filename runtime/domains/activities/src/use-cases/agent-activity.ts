@@ -22,35 +22,22 @@
 
 import type {
   TActivity,
-  TActivityContext,
   TActivityOptions,
   TPiCrustConfig,
 } from '../../../../lib/contracts'
 import {
   activityRunName,
   activityRunParams,
-  baseRefLabel,
-  changeCapture,
-  changeSetEmpty,
   envelopeAccepted,
   envelopeJudges,
 } from '../../../../lib/contracts'
 import { runChange, runChangeBase } from '../../../policy'
-import {
-  baseBranchProvenance,
-  captureChanges,
-  changesAsEnvelope,
-  resolveBaseBranch,
-  selectedPaths,
-} from '../../../workspace'
+import { resolveBaseBranch, selectedPaths } from '../../../workspace'
 import type { TResolvedActivity } from './activity-registry'
 import type { TAgentPorts } from './execute-agent'
 import { callAgent, liveAgent } from './execute-agent'
 import { intakeRejection, intakeViolations } from './intake'
 import { readHistoryEnvelope } from './read-envelope'
-export const DOCUMENT_NOTES =
-  'Read diff_path in full before writing. Document only what the diff shows, ' +
-  'then copy the write-up into app_docs/ as your task describes.'
 
 /** The named scope overrides the run's change; absent both, use the working tree. */
 const judgedPaths = (
@@ -58,35 +45,6 @@ const judgedPaths = (
   base: string,
 ): readonly string[] | undefined =>
   base === '' ? undefined : selectedPaths(resolveBaseBranch(cfg, ''))(base)
-
-/**
- * The change this run has made since its own baseline, as an envelope.
- *
- * `input: changes` is what the documenter declares: it writes up a change
- * rather than answering the Activity before it. An empty change-set throws
- * before the agent is spawned — there is nothing to document until something
- * was built, and an activity run saying so costs nothing where an agent
- * discovering it costs a context window.
- */
-const capturedChanges = (ctx: TActivityContext, base: string) => {
-  const resolved =
-    ctx.baseline === '' ? resolveBaseBranch(ctx.run.cfg, base) : undefined
-  const captured = captureChanges(
-    ctx.run,
-    changeCapture({
-      base: resolved?.name ?? ctx.baseline,
-      namedBy: resolved === undefined ? '' : baseBranchProvenance(resolved),
-    }),
-  )
-  if (changeSetEmpty(captured)) {
-    throw new Error(
-      `nothing changed since ${baseRefLabel(captured.base)} ` +
-        `(${captured.base.reason}) — this activity runs after a build.`,
-    )
-  }
-
-  return captured
-}
 
 export const agentActivity = (
   activity: TResolvedActivity,
@@ -120,34 +78,16 @@ export const agentActivity = (
       if (violations.length > 0) {
         throw new Error(intakeRejection(violations, instance))
       }
-      const captured =
-        config.input === 'changes'
-          ? capturedChanges(ctx, options.base)
-          : undefined
-      if (captured !== undefined) {
-        handle.log({
-          base: `${baseRefLabel(captured.base)} @ ${captured.base.commit.slice(0, 7)}`,
-          reason: captured.base.reason,
-          files: captured.files.length + captured.untracked.length,
-          lines: `+${captured.insertions} -${captured.deletions}`,
-          diff: captured.diffPath,
-        })
-      }
-      const previous =
-        captured === undefined
-          ? ctx.previous
-          : changesAsEnvelope(captured, DOCUMENT_NOTES)
+      const previous = ctx.previous
       const change =
         envelopeJudges(spec) && options.base === ''
           ? runChange(ports)(ctx.run)
           : undefined
       const changedPaths =
         change?.paths ??
-        (captured === undefined
-          ? envelopeJudges(spec)
-            ? judgedPaths(ctx.run.cfg, options.base)
-            : undefined
-          : [...captured.files, ...captured.untracked])
+        (envelopeJudges(spec)
+          ? judgedPaths(ctx.run.cfg, options.base)
+          : undefined)
       const envelope = await callAgent(
         ctx.run,
         handle,

@@ -29,13 +29,13 @@ test(
   ].join(' '),
   () => {
     // given
-    const ticked = ['document', 'identify']
+    const ticked = ['follow-up', 'identify']
 
     // when
     const chain = orderSteps(ticked, CANONICAL)
 
     // then
-    expect(chain).toEqual(['identify', 'document'])
+    expect(chain).toEqual(['identify', 'follow-up'])
   },
 )
 

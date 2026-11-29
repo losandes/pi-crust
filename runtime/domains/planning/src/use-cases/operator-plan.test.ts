@@ -27,7 +27,6 @@ const contextOf = (
     previousStep,
     previous,
     prompt: '',
-    baseline: '',
     outcomes: [],
     feedback: [],
     /*

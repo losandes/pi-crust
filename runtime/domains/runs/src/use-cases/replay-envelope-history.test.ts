@@ -543,7 +543,6 @@ test(
         previousStep: undefined,
         upstream: [],
         cohort: [],
-        baseline: '',
         outcomes: [],
         feedback: [],
       },

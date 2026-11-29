@@ -134,17 +134,7 @@ export const activityConfigSchema = z.object({
    * and everything else supersedes. Declared only where the default is wrong.
    */
   succession: z.enum(['supersedes', 'annotates']).optional(),
-  /**
-   * What this Activity is handed as its `previous` envelope, from
-   * `INPUT_CATALOGUE`.
-   *
-   *   upstream  the most recent superseding work (the default)
-   *   changes   the diff this run has made since its own baseline
-   *
-   * `changes` is what the documenter needs: it writes up a change rather
-   * than answering the Activity before it, and a run that commits as it goes
-   * has already moved `main` by the time it documents.
-   */
+  /** The only published input, `upstream`, carries the superseding envelope. */
   input: z.string().default('upstream'),
   /** Activity Runs of this instance one Workflow Run may spend, first included */
   attempts: z.number().int().min(1).default(DEFAULT_ATTEMPTS),

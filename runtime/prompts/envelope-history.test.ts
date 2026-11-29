@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-for (const activity of ['build', 'plan']) {
+for (const activity of ['build', 'plan', 'conceptualize', 'design', 'test']) {
   test(
     [
       `given prompts/${activity}/user.md`,

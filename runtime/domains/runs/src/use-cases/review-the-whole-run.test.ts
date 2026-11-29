@@ -393,7 +393,6 @@ for (const scenario of scenarios) {
           previousStep: undefined,
           upstream: [],
           cohort: [],
-          baseline: head,
           outcomes: [],
           feedback: [],
         })

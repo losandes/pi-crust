@@ -37,7 +37,6 @@ Rows marked changed, and the removal of `test-tdd`, are the only differences fro
 | `technical-research` | `anthropic/claude-fable-5-2` | `high`   | Research   |         |
 | `security-research`  | `anthropic/claude-fable-5-2` | `high`   | Research   |         |
 | `data-research`      | `anthropic/claude-fable-5-2` | `high`   | Research   |         |
-| `ux-research`        | `anthropic/claude-fable-5-2` | `high`   | Research   |         |
 | `code-review`        | `anthropic/claude-opus-5-5`  | `medium` | Judge      |         |
 | `outcome-review`     | `anthropic/claude-opus-5-5`  | `medium` | Judge      |         |
 | `plan-readiness`     | `anthropic/claude-opus-5`    | `high`   | Judge      |         |
@@ -48,7 +47,6 @@ Rows marked changed, and the removal of `test-tdd`, are the only differences fro
 | `build`              | `openai/gpt-6.2-sol`         | `medium` | Execute    | yes     |
 | `test`               | `openai/gpt-6.2-sol`         | `medium` | Execute    | yes     |
 | `scout`              | `openai/gpt-6.2-sol`         | `medium` | Execute    | yes     |
-| `document`           | `openai/gpt-6.2-sol`         | `low`    | Synthesize | yes     |
 | `gh-issue`           | `openai/gpt-6.2-sol`         | `low`    | Synthesize | yes     |
 | `gh-pull-request`    | `openai/gpt-6.2-sol`         | `low`    | Synthesize | yes     |
 

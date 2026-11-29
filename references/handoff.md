@@ -51,21 +51,13 @@ reviewOutputSchema = envelopeBaseSchema.extend({
   findings: z.array(reviewFindingSchema).default([]), // {requirement, met, evidence}
   blocking: z.array(z.string()).default([]),  // what must change before approval
 })
-
-documentOutputSchema = envelopeBaseSchema.extend({
-  document_path: z.string().default(''),      // the write-up's home in the repo
-  documented_files: z.array(z.string()).default([]),
-  commit_message: z.string().default(''),
-})
 ```
 
 `commit_message` defaults to empty, so a git activity run consuming it always needs a fallback — see `cookbooks/create_lifecycle.md`.
 
-**Each `commit_message` describes its own agent's work product, never the next one's**: `planOutput`'s covers the spec file, `buildOutput`'s the code, `documentOutput`'s the write-up. A chain that commits once can use whichever fits; a chain that commits more than once needs all three, and reusing one agent's sentence for another's diff is how a commit log starts lying.
+**Each `commit_message` describes its own agent's work product, never the next one's**: `planOutput`'s covers the spec file and `buildOutput`'s the code. A chain that commits once can use whichever fits; a chain that commits more than once needs both, and reusing one agent's sentence for another's diff is how a commit log starts lying.
 
 There is no test output type: running the repository's checks is a `kind: 'code'` activity run, and its `TQualityResult` reaches the next agent as a `VerifyOutput` built by `verificationEnvelope`.
-
-One of these is an adapter rather than an agent report — code shaped as an envelope so an agent can be handed a deterministic result through the same door: `changesOutput`, a captured `git diff` from `changesAsEnvelope`, which is what an Activity declaring `input: changes` is handed. The consuming agent cannot tell the difference, which is the point.
 
 The envelope is a **manifest of claims**. Gates verify those claims after the fact — declared artifacts exist and are non-empty, declared changes appear in the diff, declared tests actually pass. See `cookbooks/update_modules.md`.
 

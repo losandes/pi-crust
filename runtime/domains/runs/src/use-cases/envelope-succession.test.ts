@@ -67,7 +67,6 @@ const contextFor = (run: TRun): TActivityContext => ({
   previousStep: undefined,
   upstream: [],
   cohort: [],
-  baseline: '',
   outcomes: [],
   feedback: [],
 })
@@ -179,7 +178,7 @@ test(
       verdict('first evidence'),
     )
     const second = observedActivity('style-check', verdict('second evidence'))
-    const consumer = observedActivity('documenter', work('documented'))
+    const consumer = observedActivity('consumer', work('consumed'))
 
     // when
     await runActivities({

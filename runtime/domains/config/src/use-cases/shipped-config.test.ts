@@ -26,6 +26,7 @@ for (const [name, destination] of [
   ['crust.lifecycles.machine.example.toml', 'crust.lifecycles.toml'],
   ['crust.activities.bic.example.toml', 'crust.activities.toml'],
   ['crust.activities.econ.example.toml', 'crust.activities.toml'],
+  ['crust.activities.value.example.toml', 'crust.activities.toml'],
   ['pi-crust.example.toml', 'pi-crust.toml'],
 ] as const) {
   test(
@@ -108,7 +109,7 @@ test(
     // then
     expect(faults).toEqual([])
     expect(missing).toEqual([])
-    expect(cfg.activities).toHaveLength(21)
+    expect(cfg.activities).toHaveLength(19)
     expect(cfg.planners).toHaveLength(2)
     expect(cfg.terminal).toHaveLength(1)
   },

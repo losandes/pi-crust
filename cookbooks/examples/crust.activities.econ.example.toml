@@ -30,10 +30,6 @@ thinking = "high"
 model = "openai/gpt-6.1-sol"
 thinking = "max"
 
-[activities.document]
-model = "anthropic/claude-haiku-5-5"
-thinking = "medium"
-
 [activities.domain-research]
 model = "anthropic/claude-opus-5-5"
 thinking = "high"
@@ -85,10 +81,6 @@ thinking = "max"
 [activities.ux-design]
 model = "openai/gpt-6.1-sol"
 thinking = "max"
-
-[activities.ux-research]
-model = "anthropic/claude-opus-5-5"
-thinking = "high"
 
 [planners.operator]
 model = "anthropic/claude-opus-5-5"

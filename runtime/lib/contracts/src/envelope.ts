@@ -520,23 +520,6 @@ export const reviewOutputSchema = contextEnvelopeSchema.extend({
 export type TReviewOutput = Readonly<z.infer<typeof reviewOutputSchema>>
 export const reviewOutput = envelopeSpec('ReviewOutput', reviewOutputSchema)
 
-/** Where the write-up of a completed change landed. */
-export const documentOutputSchema = contextEnvelopeSchema.extend({
-  /** the doc in the repo, e.g. app_docs/<run_id>_<slug>.md */
-  document_path: z.string().default(''),
-  /**
-   * REQUIRED: documenting nothing is a legitimate outcome and a decision,
-   * so it is stated as `[]` rather than arrived at by omission.
-   */
-  documented_files: z.array(z.string()),
-  commit_message: z.string().default(''),
-})
-export type TDocumentOutput = Readonly<z.infer<typeof documentOutputSchema>>
-export const documentOutput = envelopeSpec(
-  'DocumentOutput',
-  documentOutputSchema,
-)
-
 /**
  * 1.2 Identify — what outcome is wanted, and how success will be recognised.
  *
@@ -674,9 +657,8 @@ export const designOutput = envelopeSpec('DesignOutput', designOutputSchema)
 /**
  * The GitHub issue a discovery chain ended by opening.
  *
- * Not a `documentOutput`: that reports where a file landed in this
- * repository, and an issue is an external resource with a number somebody
- * else assigned. The three fields are required and mutually checkable —
+ * An issue is an external resource with a number GitHub assigned.
+ * The three fields are required and mutually checkable —
  * `issueCreated` refuses an envelope whose number or repository disagrees
  * with the URL, so a chain cannot report success on an issue nobody opened.
  */
@@ -700,25 +682,6 @@ export const ghIssueOutput = envelopeSpec('GhIssueOutput', ghIssueOutputSchema)
  * nothing built one, and a published contract nothing produces is a
  * contract an Activity can name and never receive.
  */
-
-/**
- * A change-set shaped as an envelope so an agent can be handed it directly.
- * Code computes the diff and the documenter consumes it through the one
- * door every agent handoff uses, so `input: changes` needs no second
- * mechanism.
- */
-export const changesOutputSchema = envelopeBaseSchema.extend({
-  /** "<ref> @ <commit> — <reason>" */
-  base: z.string().default(''),
-  changed_files: z.array(z.string()).default([]),
-  insertions: z.number().default(0),
-  deletions: z.number().default(0),
-  stat: z.string().default(''),
-  /** read this for the full diff */
-  diff_path: z.string().default(''),
-})
-export type TChangesOutput = Readonly<z.infer<typeof changesOutputSchema>>
-export const changesOutput = envelopeSpec('ChangesOutput', changesOutputSchema)
 
 export const IMPORT_SOURCE_KINDS = [
   'github-issue',
@@ -824,12 +787,10 @@ export const ENVELOPE_CATALOGUE: Readonly<
   uxDesignOutput,
   operatorPlanOutput,
   reviewOutput,
-  documentOutput,
   identifyOutput,
   diagnosisOutput,
   conceptualizeOutput,
   designOutput,
-  changesOutput,
   ghIssueOutput,
   pullRequestOutput,
 } as unknown as Readonly<Record<string, TEnvelopeSpec<TEnvelopeBase>>>

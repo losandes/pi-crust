@@ -29,8 +29,8 @@ color = "cyan"
 hidden = true
 
 # Narrow what an Activity may reach, and stop it committing on this machine.
-[activities.document]
-tools = ["read", "write"]
+[activities.test-tdd]
+tools = ["bash", "read", "write"]
 commit = false
 
 # The first run is an attempt, so 1 means no retry.

@@ -22,7 +22,7 @@ const sessions = [
       'planner',
       'builder',
       'reviewer',
-      'documenter',
+      'publisher',
       'tester',
       'auditor',
     ],
@@ -32,7 +32,7 @@ const sessions = [
     status: 'fail',
     workspace: 'beta',
     branch: 'feature/dashboard',
-    owners: ['planner', 'builder', 'reviewer', 'documenter'],
+    owners: ['planner', 'builder', 'reviewer', 'publisher'],
   },
   {
     run_id: 'dashboard-running',

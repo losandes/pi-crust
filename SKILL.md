@@ -76,7 +76,7 @@ The chain follows the lifecycle in `.claude/skills/adr/context/sdlc.md`. The sta
 | 2.2 Design        | `design`                        | how it physically exists here, observability included                |
 | 2.3 Build         | `test-tdd` or `test`, `build`   | what would prove it, and the work; matching `change` tasks verify it |
 | 3.1 Verify        | `outcome-review`, `code-review` | is it what was asked for; does it conform                            |
-| 3.2 Launch        | `document` + a human            | handing a reviewable change to the person who launches it            |
+| 3.2 Launch        | `gh-pull-request` + a human     | handing a reviewable change to the person who launches it            |
 
 An Activity is named for the WORK, and IS its agent: `[activities.<name>]` in the merged TOML layers holds both halves of it — the model, tools, writes and prompts that say who performs it, and the `output`, `attempts` and `commit` that say what the work is. The engine attaches [output checks](references/config.md#output-checks) from `output`. There is no second registry and no performer to bridge to.
 

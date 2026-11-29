@@ -34,7 +34,7 @@ export type TResolvedActivity = Readonly<{
 }>
 
 /** Where an Activity's `previous` envelope comes from. */
-export const INPUT_NAMES = ['upstream', 'changes'] as const
+export const INPUT_NAMES = ['upstream'] as const
 export type TActivityInput = (typeof INPUT_NAMES)[number]
 
 export const isActivityInput = (name: string): name is TActivityInput =>

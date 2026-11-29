@@ -66,11 +66,10 @@ crust please                  # the same catalogue, interactively
 
 | The work                                                                                                           | Look for a chain that                                                      |
 | ------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------- |
-| Changes code, and the shape is not obvious — new behaviour, more than one file, anything you would want a plan for | goes end to end: plans, builds, verifies, reviews, and documents           |
+| Changes code, and the shape is not obvious — new behaviour, more than one file, anything you would want a plan for | goes end to end: plans, builds, verifies, and reviews                      |
 | Changes code, one well-understood edit                                                                             | plans, builds, and verifies                                                |
 | Implements a plan this session already produced (`--run-id`)                                                       | starts at build and verifies                                               |
 | Confirms built work is what was asked for                                                                          | ends in a review activity run                                              |
-| Writes up work already shipped                                                                                     | captures the diff and documents it                                         |
 | Is a question, and nothing should change                                                                           | is a single read-only agent — the one case where one activity run is right |
 
 **Never a single-agent chain when the engineer asked for work to be done.** One-activity run workflows answer questions and run one-offs; they do not deliver.

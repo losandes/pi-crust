@@ -339,9 +339,9 @@ The menus move with the arrow keys or `j`/`k`, select with tab or space, `a` and
 
 ## Research, design, and letting it choose the chain
 
-Seven Activities sit outside every Lifecycle, because they answer questions a lifecycle does not ask. Run them when the question is theirs.
+The research Activities and `ux-design` sit outside every shipped Lifecycle, because they answer questions a Lifecycle does not ask. Run them when the question is theirs.
 
-Five of them are research disciplines — `technical-research`, `ux-research`, `domain-research`, `security-research`, `data-research`. Each establishes what is TRUE in its own subject and decides nothing, and each reports findings the same way: what was found, how it is known, how confident, and what contradicts it. `source` separates what was *observed* from what is *documented* from what was *inferred*, which is the distinction the whole exercise turns on — "the documentation says it retries" is not "it retries", and a design built on the second when only the first was established fails in production rather than in review. They are read-only; findings go to the session's handoff directory, never to the repository.
+Four of them are research disciplines — `technical-research`, `domain-research`, `security-research`, `data-research`. Each establishes what is TRUE in its own subject and decides nothing, and each reports findings the same way: what was found, how it is known, how confident, and what contradicts it. `source` separates what was *observed* from what is *documented* from what was *inferred*, which is the distinction the whole exercise turns on — "the documentation says it retries" is not "it retries", and a design built on the second when only the first was established fails in production rather than in review. They are read-only; findings go to the session's handoff directory, never to the repository.
 
 `data-research` deliberately has no database access. It writes the query and says what it expects, for a person to run — an agent deciding on its own to query a live store cannot see the load it would add or which replica it is really pointed at.
 
