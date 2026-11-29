@@ -82,11 +82,27 @@ const plan = await activity run(planParams, (ph) =>
 )
 ```
 
-The user prompt asks for the shape; the schema enforces it. They always travel as a pair, which is what lets one agent serve many calls — same system prompt, different user prompt + output type per call site. Output types live in code; a TOML Activity table names a published type with its `output` field.
+Keep the output contract synchronized in the same change:
+
+1. The schema and published spec in `runtime/lib/contracts/src/envelope.ts`.
+2. The JSON example in each affected prompt's `## Report` section, including revision templates.
+3. The binding: `output` in an Activity's TOML table and `outputType:` at direct agent call sites. Search for the spec name to find its consumers.
+
+Field names are snake_case on the wire. The prompt asks for the shape; the schema enforces it. Derive a spec's correction-field list from its schema rather than maintaining another copy.
 
 **Parse failure is not a restart.** If the response doesn't parse or doesn't validate, the harness re-prompts the **same session** with a correction naming the required fields — bounded by `JSON_FIX_ATTEMPTS` in `execute-agent.ts` (2). Gate violations do NOT: a failed gate re-runs the Activity as its own Activity Run, with the violations in its prompt, bounded by the Activity's `attempts`. A cold restart would throw away the context that produced the near-miss.
 
 In v1 there is no separate continue call to make: `data/pi-agent.ts` passes `--session-id`, which pi treats as create-or-continue, so running an agent and continuing it are the same call with the same id. Before parsing, the harness also tolerates a fenced `json` code block or prose wrapped around the object — but the prompt still asks for bare JSON, and every failed attempt is persisted as an invalid envelope row.
+
+## Review and revision
+
+A chain ending in reviewing Activities (`output = "reviewOutput"`) sends their blocking findings back to the Activity that wrote the work. The writer must fix every finding or answer it in `disputes` with evidence; every reviewer rules again after a revision.
+
+For the writer, gate retries, revisions and regressions share its instance's `attempts`, including its first execution. Disputes have three constraints:
+
+- A finding decided by a declared repository task must be fixed, not disputed.
+- Each dispute quotes the finding and provides a `path:line` or a command with its exit status; `disputes_supported` rejects unsupported answers.
+- A finding repeated without new evidence on either side ends the loop and writes `context_handoff/disputes.md` for the developer. The harness counts repeats in a persisted ledger; neither agent decides when to end the argument.
 
 ## Injecting the previous envelope
 
@@ -169,7 +185,7 @@ The run directory is resolved by id using the [recorded placement](observability
 }
 ```
 
-This map is the key that lets a later workflow rejoin each agent's **existing context window**. Run `build.ts --run-id a1b2c3d4` after `plan.ts` and the builder resumes its own session rather than starting cold.
+This map lets a later workflow rejoin each agent's **existing context window**. Use `crust run "<prompt>" --activities build --run-id a1b2c3d4` to join that session.
 
 The map records the model each session was created with. If config drift changes an agent's model, that agent starts a **fresh** session and the map is updated — never a bad resume. `agent_sessions` in `crust.db` is the queryable mirror of this file.
 
@@ -177,11 +193,9 @@ The map records the model each session was created with. If config drift changes
 
 ## When an envelope is written
 
-**The moment it parses.** `executeAgent` persists both the `envelopes` row and `{agent}/envelope.json` as soon as the response validates against the declared schema — before gates rule on it, and once more per gate-correction round.
+`executeAgent` persists both the `envelopes` row and `{agent}/envelope.json` as soon as the response validates against the declared schema, before gates rule on it and on each correction round. A terminal gate failure therefore retains the agent's report.
 
-`valid` keeps its meaning: *parsed against the declared schema*. Whether the gates liked it lives in `gate_results`, which is where that question belongs.
-
-This matters because of what used to happen when it did not. A activity run whose gates failed terminally threw before anything was written, so the agent's work sat in the repository while its report vanished — and a later activity run in the same session read `previous_envelope: (none)` and carried on as though no one had done anything.
+`valid` means *parsed against the declared schema*. Gate verdicts live separately in `gate_results`.
 
 ## Importing referenced work
 
@@ -221,7 +235,7 @@ Every issue comment is read and recorded with its author, author association, ad
 
 Import stops before any agent runs when the request names multiple distinct sources, the repository or issue cannot be read, an issue belongs to another repository, the reference is a pull request, a document is missing, unreadable, not a file or protected by `protected_files`, or a source carries no usable text and there is no earlier work. The message names the references and reason. Reword an ambiguous request so exactly one source remains, or run a chain without `import`. A failed write stops the import and removes the files it created; if removal also fails, the message lists the paths left behind for the operator to remove before retrying. Neither path alters earlier files.
 
-The package's `ship-plan` already enables import. Package defaults in `runtime/config/` are read on every command, then machine settings in `~/.pi-crust/config/`, then the repository's single `pi-crust.toml`. A custom lifecycle whose `stages` replaces the package array must enable import in that complete array:
+The package's `ship-plan` and `ship-outcome` enable import. To add it to a custom Lifecycle, edit the complete `stages` array using [Create a Lifecycle](../cookbooks/create_lifecycle.md):
 
 1. Edit `[lifecycles.<name>]` in `~/.pi-crust/config/crust.lifecycles.toml` for this machine, or in `pi-crust.toml` for the repository. The repository wins on a field both set.
 2. Make the first stage serial and put `import` first, for example `{ name = "deliver", serial = ["import", "build"] }`.

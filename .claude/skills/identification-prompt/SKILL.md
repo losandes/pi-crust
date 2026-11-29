@@ -26,7 +26,7 @@ Prose this skill produces follows [write-from-evidence.md](../adr/conventions/wr
 
 ## Step 1 — Read what Identify does with the prompt
 
-Read `runtime/prompts/identify/system.md` and `runtime/prompts/identify/user.md` before writing. In a stamped repository, check `.pi-crust/prompts/identify/` first, because an override there replaces the shipped prompts. These facts about the shipped prompts shape everything below:
+Read `system.md` and `user.md` from Identify's effective prompt directory, shown by `crust config`; the package defaults are `runtime/prompts/identify/`. Follow [prompt resolution](../../../references/config.md#prompts) for configured directories. These facts about the shipped prompts shape everything below:
 
 - **The prompt is copied verbatim** into the `## Request` section of `identify.md`, and the `gh-issue` Activity copies that document into the issue body. Every word you write is published to the issue, so write it for a person reading GitHub months from now, not for the agent.
 - **Identify turns a problem into an outcome, success criteria, scenarios, scope, and constraints.** It is told not to name a file, module, or algorithm in the outcome or criteria. A prompt that states a solution makes Identify reverse-engineer the problem from it, and that guess is recorded as an assumption.

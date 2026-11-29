@@ -22,7 +22,7 @@ Each domain is layered, and the layer decides the file. The rule that settles ev
 | `domains/agents/src/data/claude-code-agent.ts`                                                                                                                             | the Claude Code interface — stubbed in v1, lands in v2                                                                                                                                                                             |
 | `domains/trace/src/data/trace-db.ts`                                                                                                                                       | append JSONL **and** insert every event into `crust.db` as it happens                                                                                                                                                              |
 | `domains/workspace/src/data/git.ts`                                                                                                                                        | branch, status, diff, commit — the raw plumbing `capture-changes.ts` composes                                                                                                                                                      |
-| `domains/workspace/src/data/working-tree.ts`                                                                                                                               | fingerprinting the tree, so permission breaches can be detected and undone                                                                                                                                                         |
+| `domains/workspace/src/data/working-tree.ts`                                                                                                                               | fingerprinting the tree, so permission breaches can be detected and reported                                                                                                                                                       |
 | `lib/system/src/{files,clock,ids,operator-env}.ts` · `lib/terminal/src/terminal.ts` · `domains/agents/src/data/prompt-files.ts` · `domains/workspace/src/data/engineer.ts` | the rest of the outside world                                                                                                                                                                                                      |
 | `domains/runs/src/use-cases/run-activity-run.ts`                                                                                                                           | the activity run primitive `runActivityRun(run)(params, body)` and `finish(run)`                                                                                                                                                   |
 | `domains/runs/src/use-cases/create-run.ts`                                                                                                                                 | the Run: config + run_id + tracer + console, and the only mutable state in the system                                                                                                                                              |
@@ -72,13 +72,7 @@ The spec carries three things the harness needs: the `name` that lands in the `e
 
 Field names are snake_case because they are the wire contract with the model — the prompt asks for exactly those keys.
 
-**The output contract is a synced triad — one change means three edits, always together:**
-
-1. The schema in `lib/contracts/src/envelope.ts` (the enforcer).
-2. The agent's `user.md` `## Report` section showing exactly that JSON (the ask).
-3. Every call site passing `outputType:` (the binding) — `grep -rn "reviewOutput" .pi-crust/` to find them all.
-
-If the schema and the Report example drift, the agent produces what the prompt asked for, the parser rejects what the schema expects, and every call burns correction round-trips before landing — a slow, silent tax. Renaming or removing a field is the same triad edit. Schema details: `references/handoff.md`.
+Update the schema, Report examples and bindings together, following the [typed-output rule](../references/handoff.md#the-typed-output-rule). Find consumers with `rg -n "reviewOutput" runtime`; renaming or removing a field needs the same synchronization.
 
 ## Adding a gate
 
@@ -130,8 +124,6 @@ Reusable gates live in `domains/gates/src/use-cases/` and are re-exported from `
 - `data/` and `use-cases/` return settlements rather than throwing. The two sanctioned exceptions are `run-activity-run.ts`, which IS the error boundary, and `safeParseSettlement`, which wraps a throwing call once at the edge.
 - Build new values; do not mutate the ones you were handed. The run's counters live in a closure in `create-run.ts` precisely so no other layer has to.
 
-Commands read runtime code and package defaults directly from the package. Configuration is read from `runtime/config/`, then `~/.pi-crust/config/`, then the repository's `pi-crust.toml`; tables merge recursively and arrays replace whole. `crust update` repeats setup, creating a missing repository configuration file and clearing obsolete stamped runtime paths. See [install.md](install.md).
-
 ## Before you finish
 
-Run the smoke chain — `crust prompt "ping"` — since every module change rides the same path a real run does. `bun test` in `.pi-crust/` covers the modules the skill ships with tests for.
+Follow [AGENTS.md's scoped verification instructions](../AGENTS.md#what-an-agent-runs) for the modules changed. An end-to-end `crust prompt "ping"` smoke run starts an agent and uses provider credentials; run it only when authorized.

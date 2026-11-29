@@ -13,13 +13,13 @@ data_dir = "{primary_worktree}/.pi-crust/data"
 
 `{primary_worktree}` resolves to the main clone, including when invoked from a linked worktree. The database is always `crust.db` inside this directory, alongside `sessions/`. A repository setting wins over the machine and package layers. `CRUST_DATA_DIR` is a one-command override of the same location.
 
-Setup does not add a Git ignore rule for this directory. Add `.pi-crust/data/` to the repository's `.gitignore` yourself before the first run; otherwise the trace database and session files appear as untracked changes.
+Add `.pi-crust/data/` to the repository's `.gitignore` before the first run to keep the trace database and session files out of Git.
 
 A linked worktree needs no setup of its own: `crust` is on the PATH and runs the same package from every working tree.
 
 ## Existing history
 
-Changing the data directory affects later runs only. Earlier databases and session directories are neither moved nor merged, and old per-repository pointers are not consulted or deleted. To view an earlier repository trace explicitly:
+Changing the data directory affects later runs only; earlier history stays at its recorded location. To view an earlier repository trace explicitly:
 
 ```bash
 CRUST_DATA_DIR=<repo>/.pi-crust/data crust observe

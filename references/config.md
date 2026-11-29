@@ -115,7 +115,7 @@ After merging, entries inherit `coding_agent`, `model`, `thinking`, `color`, `to
 | `ports.backend`  | API port, default `4600`; a valid `CRUST_BE_PORT` wins.                                                                                                                 |
 | `ports.frontend` | Web UI port, default `4601`; a valid `CRUST_FE_PORT` wins.                                                                                                              |
 
-The viewer offers five built-in themes: match the system, light, dark, Dracula and high contrast. Only the machine file `~/.pi-crust/config/crust.config.toml` (or the directory selected by `CRUST_MACHINE_CONFIG`) may add themes. `[themes.<name>]` takes `label` and `stylesheet`, with the stylesheet relative to the machine configuration directory. Additions cannot replace or remove built-ins. A `themes` table in a package or repository file is ignored with a warning. The browser remembers its chosen theme; no configuration setting chooses the initial theme. A leftover `.pi-crust/config/crust.observe.yaml` is not read or deleted.
+The viewer offers five built-in themes: match the system, light, dark, Dracula and high contrast. Only the machine file `~/.pi-crust/config/crust.config.toml` (or the directory selected by `CRUST_MACHINE_CONFIG`) may add themes. `[themes.<name>]` takes `label` and `stylesheet`, with the stylesheet relative to the machine configuration directory. Additions cannot replace or remove built-ins. A `themes` table in a package or repository file is ignored with a warning. The browser remembers its chosen theme; no configuration setting chooses the initial theme. See [configuration migration](#configuration-that-is-no-longer-read) for older viewer settings.
 
 ```toml
 # ~/.pi-crust/config/crust.config.toml
@@ -151,7 +151,7 @@ An entry without `prompts` uses `prompts/<entry name>`. The directory is resolve
 
 Read `system.md` and `user.md` from that directory. Both are required for an Activity a run uses; validation stops before a session is minted and names each missing filename, Activity and searched directory. Listing the catalogue does not validate unused prompt files.
 
-A revise round uses `revise.md` when it is a regular file, otherwise `user.md`. The package's `test-tdd` entry sets `prompts = "prompts/test"`; other package entries use their own names. No prompt lookup checks a repository's old override directory. To change shipped prompts for a team, use a package fork; a new machine-only Activity can keep its prompt pair under `~/.pi-crust/prompts/<name>/`.
+A revise round uses `revise.md` when it is a regular file, otherwise `user.md`. The package's `test-tdd` entry sets `prompts = "prompts/test"`; other package entries use their own names. To change shipped prompts for a team, use a package fork; a new machine-only Activity can keep its prompt pair under `~/.pi-crust/prompts/<name>/`.
 
 ## Lifecycles and listing order
 
@@ -163,7 +163,7 @@ Activities, Planners, terminal entries and lifecycles are listed by the first la
 
 ### The engine step `import`
 
-`import` is not an Activity, alias, model or prompt. It may appear only first in a serial first Stage. The engine imports the issue or markdown document the request references before any agent starts. See [Importing referenced work](handoff.md#importing-referenced-work).
+`import` is not an Activity, alias, model or prompt. It may appear only first in a serial first Stage. The engine imports the issue or markdown document the request references before any agent starts. See [Importing referenced work](https://github.com/losandes/pi-crust/blob/main/references/handoff.md#importing-referenced-work).
 
 ## Output checks
 
@@ -202,7 +202,7 @@ A missing chosen remote is refused by name. The harness performs Git and GitHub 
 
 ### The base branch
 
-Base-branch selection is unchanged:
+Base-branch selection is:
 
 1. An explicit `--scope` flag (`--base` is an alias); a written range endpoint is explicit. Delivery has no flag tier.
 2. `delivery.base` on `gh-pull-request`.
@@ -217,7 +217,7 @@ This lookup does not contact a remote or repair refs. A run's recorded starting 
 | -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `CRUST_CONFIG`                   | Repository TOML file; `--config` wins. Default `pi-crust.toml`.                                                                                                                                                                                 |
 | `CRUST_PACKAGE_CONFIG`           | Directory containing the package layer's three files; normally `runtime/config/`, derived from the loader's location.                                                                                                                           |
-| `CRUST_MACHINE_CONFIG`           | Directory containing the machine layer's three files; normally `~/.pi-crust/config/`. It no longer names one file.                                                                                                                              |
+| `CRUST_MACHINE_CONFIG`           | Directory containing the machine layer's three files; normally `~/.pi-crust/config/`. The value must name a directory.                                                                                                                          |
 | `CRUST_DATA_DIR`                 | Overrides `defaults.data_dir`.                                                                                                                                                                                                                  |
 | `CRUST_DB`                       | Per-command reader override; a supported `--db` flag wins. Never moves where a run writes or its session directories.                                                                                                                           |
 | `CRUST_BE_PORT`, `CRUST_FE_PORT` | Valid positive port numbers override configured ports. Invalid values leave the configured value in force.                                                                                                                                      |
@@ -232,7 +232,7 @@ This lookup does not contact a remote or repair refs. A run's recorded starting 
 | `CRUST_WORKSPACES`               | Comma-separated stores the viewer opens instead of the shared trace, each `label=path` or `path`. A directory means `.pi-crust/data/crust.db` beneath it.                                                                                       |
 | `CRUST_ALL_WORKTREES`            | Any non-blank value adds every Git worktree holding a database at the same relative path as the selected one. Ignored when `CRUST_WORKSPACES` or `--workspace` names a store; no effect when the selected database is outside a Git repository. |
 
-Every variable is read from the invoking environment. `crust` also reads `.env` and `.env.local` from the nearest directory, starting where it is run and walking upward, that holds either file. Both are read from that one directory; `.env.local` overrides `.env`, and the invoking environment overrides both. Setup writes neither file and no example of one.
+Every variable is read from the invoking environment. `crust` also reads `.env` and `.env.local` from the nearest directory, starting where it is run and walking upward, that holds either file. Both are read from that one directory; `.env.local` overrides `.env`, and the invoking environment overrides both. Keep credential files out of Git.
 
 Provider credentials are environment variables too. The provider half of each `provider/model-id` decides which key is needed, and pi, not pi-crust, reads it. Before a run starts, every Activity's model is resolved against `pi --list-models`, and a model that is not listed refuses the run.
 
@@ -242,11 +242,11 @@ Blank directory and path overrides read as unset. The machine home is `HOME` whe
 
 ### The `{primary_worktree}` token
 
-The token remains available for keeping one repository's data in its main clone: set `[defaults] data_dir = "{primary_worktree}/.pi-crust/data"`. It resolves per repository to its main clone, including from linked worktrees. Without Git it falls back to the repository root; a bare repository is refused rather than writing beside it. Leading `~` expands to the user's home; absolute paths remain absolute and relative paths resolve from the repository root.
+To keep one repository's data in its main clone, set `[defaults] data_dir = "{primary_worktree}/.pi-crust/data"`. It resolves per repository to its main clone, including from linked worktrees. Without Git it falls back to the repository root; a bare repository is refused rather than writing beside it. Leading `~` expands to the user's home; absolute paths remain absolute and relative paths resolve from the repository root.
 
 When using this directory, add `.pi-crust/data/` to the repository's `.gitignore` before the first run to keep the trace database and session files out of Git.
 
-`CRUST_DATA_DIR` moves the database and session directories together. `CRUST_DB` selects only the store a reading command opens. See [Choose Where Run Data Lives](../cookbooks/centralize_worktree_data.md).
+`CRUST_DATA_DIR` moves the database and session directories together. `CRUST_DB` selects only the store a reading command opens. See [Choose Where Run Data Lives](https://github.com/losandes/pi-crust/blob/main/cookbooks/centralize_worktree_data.md).
 
 ## Thinking levels
 
@@ -410,19 +410,15 @@ high    nothing stops it unless you asked with --approve-after
 
 The axis is the run's blast radius, not the importance of the subject. Two things stop a medium run and only two: an empty `provisional_answer`, which means the stage had no answer it could defend and proceeding would be invention; and `beyond_this_run: true`, which means acting would reach outside what discarding the run's output would undo — a push, a deploy, a migration against real data, spend.
 
-It used to be irreversibility, and that was wrong in a way worth recording. An agent correctly calls a schema irreversible, so a run that was only writing a *document* about a schema stopped at nearly every Activity. Measured across every question the factory has written, 12 of 40 carried both flags, and they were questions like "which naming survives" and "is that year 2026 or 2025" — things a colleague decides, states, and is corrected on later.
+Designing a schema in a document stays within the run; applying a migration to real data reaches beyond it. Classify the action this run would take, not how costly the subject would be to change later.
 
-Each level is now rendered into every agent's prompt as `{{trust_stance}}`. Before, no prompt mentioned the dial at all: it filtered the agent's classification after the fact, so raising it could not make an agent try harder to settle anything. A setting the worker cannot see is a report filter, not a setting.
+Each level is rendered into every agent's prompt as `{{trust_stance}}`. Use `--trust-level medium` or `CRUST_TRUST_LEVEL=high` to select a level; the default is medium. Numbers from 0 to 100 are also accepted and reported by their effective band, for example `trust 80 behaves as medium (50)`.
 
-`--trust-level medium` and `CRUST_TRUST_LEVEL=high` are the way to say it. Numbers still work, because the trace, the flag and the config have recorded them from the start — but there are exactly three thresholds, so 60, 80 and 50 are the same run. A number between thresholds now says which band it landed in: `trust 80 behaves as medium (50)`. Accepting a precision the dial does not honour and then printing the number back is how somebody believes they tuned something.
-
-`crust please` offers three: low, medium, high. `none` is a debugging setting rather than a way to work, and offering it in a menu invites somebody to pick it once and conclude the whole thing is unusable. It is still there on the flag.
-
-The default is medium, set by `TRUST_DEFAULT`; use the flag or `CRUST_TRUST_LEVEL` for a different trust level.
+`crust please` offers low, medium and high. The flag also accepts `none` for debugging.
 
 ## Configuration that is no longer read
 
-There is no dual-format support and no conversion command. Migrate by hand; installing again leaves the old configuration and prompt directories untouched. Preserve `.pi-crust/data/`, which contains earlier execution history. A leftover per-repository `pi-crust-home` pointer is not read.
+Migrate older configuration by hand to the TOML layers above. Setup preserves legacy configuration and prompt directories and execution history under `.pi-crust/data/`; keep that history intact. Earlier `justfile` recipes and machine-pointer files are left in place but are not used by `crust`; invoke the installed command directly.
 
 | Old location or shape                                 | Status and hand migration                                                                                                                                                                                     |
 | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -452,4 +448,4 @@ The files under `cookbooks/examples/` are documentation, not automatically loade
 | `crust.activities.econ.example.toml`    | Economy model and thinking assignments for the same machine file               |
 | `pi-crust.example.toml`                 | `pi-crust.toml`, with repository commands substituted for the example commands |
 
-Package defaults are read live from `runtime/config/`. Changing the installed package updates the next command without re-stamping a repository; the installer never replaces an existing `pi-crust.toml`, even with its refresh or force flag.
+For setup, refresh flags and preservation guarantees, see [Install](https://github.com/losandes/pi-crust/blob/main/cookbooks/install.md).

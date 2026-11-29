@@ -20,7 +20,7 @@ Only the exact value `false` turns redaction off. To restore it, restart `crust 
 
 **Files are the raw record** (`raw_output.jsonl` streams, `envelope.json`, `agent_map.json`); **SQLite (`crust.db`) is the queryable mirror** the UI reads. `trace-db.ts` writes both. Losing the db loses nothing that can't be rebuilt from files.
 
-One trace per machine lives at `~/.pi-crust/data/crust.db`, alongside repository-grouped `sessions/` ([where a run's files are](#where-a-runs-files-are)). `defaults.data_dir` in the merged TOML layers moves both together; `CRUST_DATA_DIR` overrides it. `CRUST_DB` and supported `--db` flags select a store for one reading command, not where runs write. No install step copies or freezes the defaults.
+The default trace lives at `~/.pi-crust/data/crust.db`, alongside repository-grouped `sessions/` ([placement](#where-a-runs-files-are)). [Choose Where Run Data Lives](../cookbooks/centralize_worktree_data.md) covers location changes and opening earlier history; the [configuration reference](config.md#environment-variables-and-provenance) distinguishes writer and reader overrides.
 
 `sessions.repository_root` records the repository's primary working tree, shared by linked worktrees; `workspace_root` records the particular working tree. An existing database gains the nullable `repository_root` column the first time a run writes to it; earlier rows and events are left unchanged. Read-only commands do not alter a database. Earlier per-repository traces stay untouched under the defaults.
 
@@ -79,7 +79,7 @@ The gate event payload carries `activity_run_id` too, so the `gate_results` tabl
 
 **Repository tasks appear as blocks in the run chart's code row.** The recorder writes a `log` event named `task_start` when the first command starts, with payload `{task, execution, moment, instances}`, and a `task_end` when the last command ends, with `{task, execution, moment, instances, output_artifact, passed}`. The unique `execution` pairs the events across repeated tasks and retries; `moment` is `change`, `after`, `before` or `deliver`, and `passed` is true only if every command passed. The chart shows the start as running while the session is running and no task or Activity Run has started later, then uses the end event's span and verdict for the finished block. An interrupted start with no end is not shown once it is no longer live. These events attach to the same Activity Run as the existing `task:<name>` command events; clicking a task block opens that Activity Run's detail. They add no Activity Run rows and do not affect routing, resume or the run verdict.
 
-**Streaming is solved by construction.** `data/pi-agent.ts` tails pi's JSONL stdout line by line and the tracer inserts each event into `crust.db` **while the agent is still working** — never batched at activity run end (verified in the first smoke run: tool calls visible mid-run). Everything downstream is a poll → render.
+`data/pi-agent.ts` tails pi's JSONL stdout, and the tracer inserts events while the agent is working. Consumers poll the trace to render live progress.
 
 ## Tables
 
@@ -272,9 +272,7 @@ There is no `attempt` column, on any table. A re-executed Activity — a gate fa
 
 A `fail` or `running` row is marked `superseded` once the trace holds a later row of the exact same instance name with status `running`, `success`, `fail` or `waiting`. Different occurrences such as `build` and `build_2` never replace one another. The replaced row keeps its recorded `error` and end time; a never-settled row without them receives an interruption explanation and an end time. Superseded rows remain readable but do not count towards the verdict, summary or delivery decision. A failure with no replacement still fails the run.
 
-`latestByName` already selects the highest `seq` per name, so resume needs no change: the latest record per name is the one that counts.
-
-An envelope is still persisted the moment it PARSES, not after its gates pass, so one Activity Run can write several `envelopes` rows when its JSON had to be corrected in session. The accepted one is the latest valid row for that Activity Run.
+Resume uses the latest record per instance name. An Activity Run's accepted envelope is its latest valid row; see [envelope persistence](handoff.md#when-an-envelope-is-written) for timing.
 
 ## Narration
 
@@ -302,7 +300,7 @@ CRUST_WORKSPACES=/trees/a,api=/trees/b crust observe
 
 ## Ports
 
-`[ports]` in the merged TOML configuration sets `backend` and `frontend`: package defaults first, machine settings under `~/.pi-crust/config/` next, the repository's `pi-crust.toml` last. `observe` and run links use the merged ports. Valid port variables below win over the configuration; malformed port variables leave its value in force.
+`observe` and run links use the configured `[ports]`; see [Database, polling and ports](config.md#database-polling-and-ports) for defaults and precedence. Use environment overrides for one invocation:
 
 | Variable           | Default                 | What it moves                             |
 | ------------------ | ----------------------- | ----------------------------------------- |

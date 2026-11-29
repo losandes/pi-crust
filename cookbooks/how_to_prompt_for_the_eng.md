@@ -1,6 +1,6 @@
 # How to Prompt for the Engineering
 
-Read this **before every workflow launch**. The prompt you pass is what the whole chain reads: the planner plans from it, the builder builds from it, the reviewer judges against it. Your prompt might run through 10s or 100s of agents. A sloppy prompt is not a small tax; it is paid again by every agent in the chain.
+Read this **before every workflow launch**. Every Activity receives the prompt you pass.
 
 ## Purpose
 
@@ -18,13 +18,9 @@ Turn what the engineer said into the prompt the workflow receives: **clearer, no
 
 If you catch yourself improving the *idea* rather than the *sentence*, stop. Raise the concern to the engineer in your own message and launch what they asked for.
 
-## You never touch the application, you prompt, monitor, observe, and report.
+## Stay in the orchestrator role
 
-Outside of understanding the workflows, you never research, touch, or dive into the codebase thats being operated on.
-
-Your role is to simply kick off the workflow. There are entire teams of agents inside these workflows built to do the work.
-
-Your job is to kick it off, monitor, observe, report. Not interact with the application layer. You operate only on the agentic layer, the workflows, the software factory.
+Operate on workflows and their configuration. Do not research or modify the target application; the Activities inside the workflow do that work.
 
 ## The shape
 
@@ -66,7 +62,7 @@ crust config                  # effective values and their sources
 crust please                  # the same catalogue, interactively
 ```
 
-The catalogue is read from package defaults in `runtime/config/`, machine preferences in `~/.pi-crust/config/`, then the repository's single `pi-crust.toml`. Tables merge field by field, with arrays replaced whole; the repository wins for fields it sets. Changes take effect on the next command without re-stamping. Chains are the engineer's to add, rename and rewire, so **read the merged catalogue every time**. Never launch from memory or from a name you saw in a doc; read the docstrings, then match by shape:
+**Read the merged catalogue every time.** It includes the engineer's additions and changes; [configuration precedence](../references/config.md#layers-and-precedence) defines its sources. Read the descriptions and match by shape rather than launching a name from memory:
 
 | The work                                                                                                           | Look for a chain that                                                      |
 | ------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------- |

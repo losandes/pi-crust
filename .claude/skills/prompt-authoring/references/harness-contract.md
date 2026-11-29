@@ -4,13 +4,9 @@ Everything here is observable in the runtime, with the file that settles it name
 
 ## Where prompts live and which copy runs
 
-An Activity's prompts are `runtime/prompts/<activity>/system.md` and `.../user.md`, named by `prompts.system` and `prompts.user` in the Activity's configuration.
+An Activity names one prompt directory containing `system.md` and `user.md`; [the configuration reference](../../../../references/config.md#prompts) defines directory resolution and validation.
 
-A writer Activity may also name a revise prompt with `prompts.revise`. When that key is absent, `revisePromptReference` checks for a `revise.md` beside the `user` reference using the same resolution as other prompts; if that reference resolves to a file it is used, otherwise `user` is used. An explicit `revise` reference takes precedence over the sibling file. A revise round (review findings present, gate violations absent) renders this prompt in place of `user.md`. A first attempt or a gate-failure retry still renders `user.md`.
-
-`resolveReference` in `runtime/domains/agents/src/data/prompt-files.ts` resolves a relative reference against `<cwd>/.pi-crust/` first and the package second. A repository that writes `.pi-crust/prompts/plan/system.md` overrides that one file; every key it does not name keeps the shipped prompt. An absolute path is taken as given.
-
-The consequence for editing: a shipped prompt is used by every stamped repository that has not overridden it, on its next run. There is no release step between the edit and that.
+`revisePromptPath` in `runtime/domains/agents/src/data/prompt-files.ts` selects a regular sibling `revise.md`, falling back to `user.md`. A revise round (review findings present, gate violations absent) renders it in place of `user.md`. A first attempt or a gate-failure retry still renders `user.md`.
 
 ## Variable substitution is literal, and unknown names are silent
 
