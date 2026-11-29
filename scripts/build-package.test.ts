@@ -69,7 +69,6 @@ test.skipIf(SKIP_INTEGRATION)(
           ...actual.filter((path) => path.startsWith('apps/visualizer/dist/')),
           'package.json',
           'templates/pi-crust.toml',
-          'templates/env.example',
           'LICENSE',
         ].toSorted(),
       )
@@ -107,7 +106,6 @@ test.skipIf(SKIP_INTEGRATION)(
       for (const path of [
         ...assets,
         'templates/pi-crust.toml',
-        'templates/env.example',
         'LICENSE',
         'README.md',
         'references/config.md',

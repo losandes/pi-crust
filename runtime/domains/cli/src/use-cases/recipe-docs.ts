@@ -186,7 +186,8 @@ export const RECIPE_DOCS: readonly TRecipeDoc[] = [
     flags: [
       {
         name: '--refresh',
-        detail: 'replace template-owned files; never pi-crust.toml or run data',
+        detail:
+          'accepted for compatibility; setup has nothing to refresh and never replaces pi-crust.toml',
       },
     ],
     env: [],
@@ -811,7 +812,8 @@ export const RECIPE_DOCS: readonly TRecipeDoc[] = [
       repository: true,
     },
     group: 'housekeeping',
-    summary: 'bring this tree up to date with the pi-crust it was stamped from',
+    summary:
+      'repeat setup: add a missing pi-crust.toml, clear obsolete stamped runtime paths',
     usage: 'crust update',
     flags: [],
     env: [],

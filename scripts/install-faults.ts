@@ -1,11 +1,7 @@
 import { parse } from 'smol-toml'
 import { safeParseSettlement } from '../lib/typedefs'
 
-export const FRESH_INSTALL_FILES: readonly string[] = [
-  '.env.pi-crust.example',
-  '.gitignore',
-  'pi-crust.toml',
-]
+export const FRESH_INSTALL_FILES: readonly string[] = ['pi-crust.toml']
 export type TFreshInstall = Readonly<{
   files: readonly string[]
   installed: string

@@ -23,13 +23,11 @@ crust init
 
 ## What is installed
 
-A fresh install creates exactly these files:
+A fresh install creates exactly one file:
 
-| File                    | Ownership                                                                                |
-| ----------------------- | ---------------------------------------------------------------------------------------- |
-| `pi-crust.toml`         | Repository configuration, written only when absent; every example task is commented out. |
-| `.env.pi-crust.example` | Template-owned credential example; the installer does not create `.env`.                 |
-| `.gitignore`            | Gains `.pi-crust/data/`. Existing contents are retained.                                 |
+| File            | Ownership                                                                                |
+| --------------- | ---------------------------------------------------------------------------------------- |
+| `pi-crust.toml` | Repository configuration, written only when absent; every example task is commented out. |
 
 The repository's only pi-crust configuration file is `pi-crust.toml`. Defaults, Activities and lifecycles are read live from `<pi-crust>/runtime/config/`, then `~/.pi-crust/config/`, then that repository file. A package update reaches the next command without re-stamping. See the [configuration reference](../references/config.md).
 
@@ -42,7 +40,7 @@ crust update
 # Or: crust init --refresh
 ```
 
-An existing `pi-crust.toml` is never overwritten, even with `--refresh` or `--force`. Refresh applies only to template-owned files such as the credential example. `--force` is a deprecated alias through 0.1.x, scheduled for removal in 0.2.0.
+An existing `pi-crust.toml` is never overwritten, even with `--refresh` or `--force`. Setup has no other file to refresh, so `--refresh` changes nothing. A `.pi-crust/data/` ignore rule or a credential example written by an earlier setup is left untouched; pi-crust no longer maintains either. `--force` is a deprecated alias through 0.1.x, scheduled for removal in 0.2.0.
 
 Old pointer files are left byte-identical. The explicit cleanup of obsolete stamped runtime paths is unchanged; legacy configuration and prompt directories are not cleanup candidates. The trace database and sessions are never migrated by installation.
 
@@ -61,7 +59,7 @@ If the destination already exists, merge the tables by hand rather than overwrit
 ## Post-install checks
 
 1. Run `crust list`; an unedited installation needs no task commands and lists the shipped catalogue.
-2. Copy `.env.pi-crust.example` to `.env` if needed, then set credentials for the providers named by the effective roster. Confirm the repository ignores credentials; the installer adds only the data ignore entry.
+2. Set credentials for the providers named by the effective roster, in the invoking environment or in `.env` or `.env.local`. Setup writes neither file and adds no ignore rule, so confirm the repository ignores any credential file you create.
 3. Confirm Pi is on `PATH`, or set `PI_PATH`. Check model patterns with `pi --list-models`.
 4. Run `crust config` to inspect effective settings and their sources. Uncomment example task tables in `pi-crust.toml` only after replacing their commands with the repository's real verification commands.
 5. If an end-to-end agent smoke test is wanted, run `crust demo`. It starts agents and uses provider credentials; listing and configuration inspection do not.

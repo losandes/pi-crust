@@ -4,7 +4,7 @@ This directory holds the package code for pi-crust's repeatable **agents plus co
 
 ## The package and the stamp
 
-The runtime ships with pi-crust; it is not copied into a target repository. Setup writes `pi-crust.toml` when absent, the credential example `.env.pi-crust.example`, and the `.pi-crust/data/` entry in `.gitignore`: exactly three files on a fresh setup, nothing under the repository's `.pi-crust/`, no `justfile` and no machine record, leaving an existing `justfile` untouched. It creates no configuration directory or prompt files.
+The runtime ships with pi-crust; it is not copied into a target repository. Setup writes `pi-crust.toml` when absent and nothing else: no Git ignore rule, no credential example, nothing under the repository's `.pi-crust/`, no `justfile` and no machine record. It leaves an existing `.gitignore` and `justfile` untouched. It creates no configuration directory or prompt files.
 
 Configuration is read on every command from `runtime/config/`, then `~/.pi-crust/config/`, then the repository file. Both directories hold `crust.config.toml`, `crust.activities.toml` and `crust.lifecycles.toml`. Tables merge recursively; arrays replace whole. Package updates need no re-stamp. The installer never replaces an existing `pi-crust.toml`, even with `--refresh` or its deprecated `--force` alias. See [the install cookbook](../cookbooks/install.md).
 

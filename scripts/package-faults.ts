@@ -89,7 +89,6 @@ export const archiveFaults = (archive: TArchive): readonly string[] => {
     'README.md',
     'LICENSE',
     'references/config.md',
-    'templates/env.example',
     'templates/pi-crust.toml',
     'runtime/config/crust.config.toml',
     'package.json',

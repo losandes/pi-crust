@@ -29,11 +29,11 @@ Cloning, `bun install` and `bun link` are the [contributor's path](CONTRIBUTING.
 Then set up each repository from its root:
 
 ```sh
-crust init      # writes pi-crust.toml, .env.pi-crust.example, and a .gitignore entry
+crust init      # writes pi-crust.toml when the repository has none
 crust config    # every effective setting, and the file or variable it came from
 ```
 
-- **Credentials** go in `.env` or `.env.local` at the repository root. `.env.pi-crust.example` lists the keys; you need the key for each provider your models name. The package default model is `anthropic/claude-haiku-5-5`, which needs only `ANTHROPIC_API_KEY`
+- **Credentials** are read from the invoking environment, or from `.env` and `.env.local` in the nearest directory at or above where you run `crust` that holds either file. You need the key for each provider your models name. The package default model is `anthropic/claude-haiku-5-5`, which needs only `ANTHROPIC_API_KEY`. [Environment variables](references/config.md#environment-variables-and-provenance) lists every variable pi-crust reads
 - **Models** are usually a machine choice, made once for every repository in `~/.pi-crust/config/crust.activities.toml`
 - **Repository commands**, such as lint and test, go under `[tasks.<name>]` in `pi-crust.toml`, so they run on the files an Activity changes before its work is accepted. The template declares none until you uncomment one
 
@@ -237,7 +237,7 @@ The package and machine directories each hold `crust.config.toml`, `crust.activi
 
 ### `crust init`
 
-`crust init` writes exactly three things on a fresh setup: `pi-crust.toml` when it is absent, the credential example `.env.pi-crust.example`, and a `.pi-crust/data/` entry in `.gitignore`. It never overwrites an existing `pi-crust.toml`, writes nothing under the repository's `.pi-crust/`, creates no configuration directory or prompt files, and leaves an existing `justfile` untouched. Package and machine defaults are read on every command, so `crust update` (or `crust init --refresh`) is needed only to refresh what setup wrote, never to pick up a new release's defaults.
+`crust init` writes `pi-crust.toml` when it is absent and nothing else: no Git ignore rule and no credential example. It never overwrites an existing `pi-crust.toml`, writes nothing under the repository's `.pi-crust/`, creates no configuration directory or prompt files, and leaves an existing `.gitignore` and `justfile` untouched. Package and machine defaults are read on every command, so `crust update` (or `crust init --refresh`) is never needed to pick up a new release's defaults; both repeat setup.
 
 Run data does not live in the repository. The trace database and session directories go to `~/.pi-crust/data/`, shared by every repository on the machine, unless `defaults.data_dir` says otherwise.
 

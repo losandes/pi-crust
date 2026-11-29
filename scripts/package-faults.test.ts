@@ -178,7 +178,6 @@ const valid: TArchive = {
     'README.md',
     'LICENSE',
     'references/config.md',
-    'templates/env.example',
     'templates/pi-crust.toml',
     'runtime/config/crust.config.toml',
     'runtime/prompts/build/system.md',

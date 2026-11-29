@@ -14,6 +14,14 @@ const valid = (): TFreshInstall => ({
 })
 
 for (const [name, transform, message] of [
+  ...['.gitignore', '.env.pi-crust.example'].map(
+    (path) =>
+      [
+        `an unexpected ${path} file`,
+        (value: TFreshInstall) => ({ ...value, files: [...value.files, path] }),
+        'fresh install files differ',
+      ] as const,
+  ),
   [
     'extra file',
     (value: TFreshInstall) => ({
@@ -75,7 +83,7 @@ for (const [name, transform, message] of [
 ] as const) {
   test(
     [
-      `given @SC24 a fresh install with ${name}`,
+      `given a fresh install with ${name}`,
       'when install invariants are checked',
       `it should report ${message}`,
     ].join(', '),

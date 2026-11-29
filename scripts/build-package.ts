@@ -91,7 +91,6 @@ export const buildPackageWith =
       ),
       ...[
         'templates/pi-crust.toml',
-        'templates/env.example',
         'LICENSE',
         'README.md',
         'references/config.md',
