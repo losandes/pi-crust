@@ -69,6 +69,7 @@ const inRepo = async (
     git(root, 'config', 'user.name', 'tester')
     git(root, 'config', 'user.email', 'tester@example.com')
     git(root, 'config', 'commit.gpgsign', 'false')
+    git(root, 'config', 'core.quotePath', 'true')
     mkdirSync(join(root, '.pi-crust', 'config'), { recursive: true })
     writeFileSync(join(root, '.gitignore'), '.pi-crust/data/\n')
     writeFileSync(join(root, 'pi-crust.toml'), configText(settings))
@@ -96,7 +97,11 @@ const log = (root: string) =>
     'utf8',
   )
 
-for (const path of ['tracked file.ts', "a b; echo pwned $HOME's.ts"]) {
+for (const path of [
+  'tracked file.ts',
+  "a b; echo pwned $HOME's.ts",
+  'café.ts',
+]) {
   test.skipIf(SKIP_INTEGRATION)(
     [
       `given a change to ${path}`,

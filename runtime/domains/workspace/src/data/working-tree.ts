@@ -8,19 +8,30 @@ import { normaliseFromGit } from './roots'
 
 export type TTreeSnapshot = Readonly<Record<string, string>>
 
+/**
+ * The records of a `-z` listing.
+ *
+ * Git's line output C-quotes a name that holds a non-ASCII byte, a tab, a
+ * newline, a double quote or a backslash, and the quoted spelling names no
+ * file. `-z` output is verbatim and NUL-terminated.
+ */
+const records = (output: string): readonly string[] =>
+  output.split('\0').filter((record) => record !== '')
+
+/** One `--numstat --no-renames -z` record: added, removed, then the path. */
+const NUMSTAT_RECORD = /^([^\t]*)\t([^\t]*)\t([\s\S]+)$/
+
 export const historyPaths =
   (roots: TRoots) =>
   (from: string, to: string): readonly string[] =>
     from === '' || to === '' || from === to
       ? []
-      : gitOutput(
-          ['diff', '--name-only', '--no-renames', from, to, '--'],
-          roots.vcsRoot,
-        )
-          .split('\n')
-          .flatMap((line) =>
-            line.trim() ? [normaliseFromGit(roots, line.trim())] : [],
-          )
+      : records(
+          gitOutput(
+            ['diff', '--name-only', '--no-renames', '-z', from, to, '--'],
+            roots.vcsRoot,
+          ),
+        ).map((path) => normaliseFromGit(roots, path))
 
 /**
  * Fingerprint every path the working tree currently differs on.
@@ -40,30 +51,24 @@ export const historyPaths =
  * See specs/todos/FIX-WORKSPACE-AND-VCS-ROOTS.md.
  */
 export const snapshotTree = (roots: TRoots): TTreeSnapshot => {
-  const tracked = gitOutput(['diff', 'HEAD', '--numstat'], roots.vcsRoot)
-    .split('\n')
-    .flatMap((line) => {
-      const fields = line.split('\t')
-      const path = fields.at(-1)?.trim() ?? ''
-      return fields.length >= 3 && path
-        ? [
-            [
-              normaliseFromGit(roots, path),
-              `${fields[0]},${fields[1]}`,
-            ] as const,
-          ]
-        : []
-    })
-  const untracked = gitOutput(
-    ['ls-files', '--others', '--exclude-standard'],
-    roots.vcsRoot,
-  )
-    .split('\n')
-    .flatMap((line) =>
-      line.trim()
-        ? [[normaliseFromGit(roots, line.trim()), 'untracked'] as const]
-        : [],
-    )
+  const tracked = records(
+    gitOutput(
+      ['diff', 'HEAD', '--numstat', '--no-renames', '-z'],
+      roots.vcsRoot,
+    ),
+  ).flatMap((record) => {
+    const [, added = '', removed = '', path = ''] =
+      NUMSTAT_RECORD.exec(record) ?? []
+    return path === ''
+      ? []
+      : [[normaliseFromGit(roots, path), `${added},${removed}`] as const]
+  })
+  const untracked = records(
+    gitOutput(
+      ['ls-files', '--others', '--exclude-standard', '-z'],
+      roots.vcsRoot,
+    ),
+  ).map((path) => [normaliseFromGit(roots, path), 'untracked'] as const)
   return Object.fromEntries([...tracked, ...untracked])
 }
 
