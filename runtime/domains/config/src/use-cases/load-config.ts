@@ -14,7 +14,6 @@ import { layerFaults } from './layer-faults'
 import { legacyConfigNotices } from './legacy-config-notices'
 import { tableOf } from './merge-layers'
 import { removedSettingFaults } from './removed-settings'
-import { retiredActivityFaults } from './retired-activities'
 import { themeNotices } from './theme-notices'
 
 const INHERITED = [
@@ -98,13 +97,11 @@ export const loadConfigWithNotes = (
   const read = readConfigLayers(repositoryPath, env)
   if (read.status === 'error') throw read.error
   const { layers, machineDirectory, legacy } = read.data
-  const documents = layers.flatMap((layer) =>
-    layer.files.map((file) => ({ file: file.path, document: file.document })),
+  const removed = removedSettingFaults(
+    layers.flatMap((layer) =>
+      layer.files.map((file) => ({ file: file.path, document: file.document })),
+    ),
   )
-  const removed = [
-    ...removedSettingFaults(documents),
-    ...retiredActivityFaults(documents),
-  ]
   if (removed.length > 0)
     throw new Error(
       `this configuration still carries settings pi-crust has removed:\n- ${removed.join('\n- ')}`,

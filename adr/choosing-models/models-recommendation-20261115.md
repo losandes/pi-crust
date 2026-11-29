@@ -23,10 +23,10 @@ Bindings follow what an Activity *does* rather than where it sits, which is the 
 | Group      | Activities                                                                                                | What it needs                                                                                                   |
 | ---------- | --------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
 | Decide     | `plan`, `identify`, `conceptualize`, `design`, `ux-design`                                                | The strongest available judgement. Short documents, nominal gates, and every later Activity inherits the result |
-| Research   | `domain-research`, `technical-research`, `security-research`, `data-research`, `ux-research`              | Resistance to confident invention. Bounded by source quality rather than by reasoning depth                     |
+| Research   | `domain-research`, `technical-research`, `security-research`, `data-research`                             | Resistance to confident invention. Bounded by source quality rather than by reasoning depth                     |
 | Judge      | `code-review`, `outcome-review`, `plan-readiness`, `plan-comprehension`, `operator`, `triage`, `diagnose` | Comparison against a stated standard — bounded judgement, not open-ended reasoning                              |
 | Execute    | `build`, `test`, `test-tdd`, `scout`                                                                      | Fidelity across a long tool loop. The decisions were made upstream, so budget here re-opens them                |
-| Synthesize | `document`, `gh-issue`, `gh-pull-request`                                                                 | Almost nothing. A transform of outputs that already exist                                                       |
+| Synthesize | `gh-issue`, `gh-pull-request`                                                                             | Almost nothing. A transform of outputs that already exist                                                       |
 
 ## The bindings
 
@@ -41,7 +41,6 @@ Bindings follow what an Activity *does* rather than where it sits, which is the 
 | `technical-research` | `anthropic/claude-fable-5-2` | `high`   | Research   | As above; repository code is primary evidence and a wrong claim propagates unchecked         |
 | `security-research`  | `anthropic/claude-fable-5-2` | `high`   | Research   | Must separate demonstrated from speculative, which is the same axis                          |
 | `data-research`      | `anthropic/claude-fable-5-2` | `high`   | Research   | Prepares queries nobody runs against a live database; a wrong premise is invisible           |
-| `ux-research`        | `anthropic/claude-fable-5-2` | `high`   | Research   | Distinguishing a user need from a proposed feature is a hallucination-adjacent judgement     |
 | `code-review`        | `anthropic/claude-opus-5-5`  | `medium` | Judge      | Reads a diff against ratified records; comparison rather than open-ended reasoning           |
 | `outcome-review`     | `anthropic/claude-opus-5-5`  | `medium` | Judge      | Confirms the work matches the request; the standard is stated, not discovered                |
 | `plan-readiness`     | `anthropic/claude-opus-5`    | `high`   | Judge      | Checks the plan against the working tree with a shell; its gate only checks verdict shape    |
@@ -53,7 +52,6 @@ Bindings follow what an Activity *does* rather than where it sits, which is the 
 | `test`               | `openai/gpt-6.1-sol`         | `medium` | Execute    | Proves an implemented request; decisions already made                                        |
 | `test-tdd`           | `openai/gpt-6.1-sol`         | `medium` | Execute    | Same family of work, before the implementation exists                                        |
 | `scout`              | `openai/gpt-6.1-sol`         | `medium` | Execute    | Retrieval. The next Activity discovers a miss by opening the file                            |
-| `document`           | `openai/gpt-6.1-sol`         | `low`    | Synthesize | Writes up a diff that already exists                                                         |
 | `gh-issue`           | `openai/gpt-6.1-sol`         | `low`    | Synthesize | Assembles findings the chain already produced                                                |
 | `gh-pull-request`    | `openai/gpt-6.1-sol`         | `low`    | Synthesize | Describes a branch that already exists                                                       |
 
@@ -69,7 +67,7 @@ Bindings follow what an Activity *does* rather than where it sits, which is the 
 
 ## Deliberate exclusions
 
-**Gemini 4 Argon leaves the roster.** It held the three Synthesize Activities on human-preference writing scores and a low guess-rate on unknowns. It is replaced by direct experience of the same task shape, which is better targeted even though the published evidence is broader. Revisit if issue and pull-request bodies start reading thin.
+**Gemini 4 Argon leaves the roster.** It held the Synthesize Activities on human-preference writing scores and a low guess-rate on unknowns. It is replaced by direct experience of the same task shape, which is better targeted even though the published evidence is broader. Revisit if issue and pull-request bodies start reading thin.
 
 **GPT-6 Astra leaves the roster.** It held `ux-design` on frontend preference alone. Fable 5.2 is second on that axis and first on the research measures, so one model now covers both.
 
@@ -79,6 +77,6 @@ Bindings follow what an Activity *does* rather than where it sits, which is the 
 
 `test-tdd` is grouped with execution but writes the tests that define correctness, before any implementation exists, and it has no `checks` gate for that reason. If its tests come back shallow or tautological, it is the first row to raise.
 
-Ten Activities on Fable 5.2 is a real premium per token. It is bounded because those Activities write documents rather than loop over a repository, but a lifecycle running several research Activities plus planning and design pays it repeatedly. The cheapest retreat is the five Research rows to Opus 5.5 at `medium`, keeping Fable where the decisions are.
+Fable 5.2 carries a real premium per token. It is bounded because those Activities write documents rather than loop over a repository, but a lifecycle running several research Activities plus planning and design pays it repeatedly. The cheapest retreat is the Research rows to Opus 5.5 at `medium`, keeping Fable where the decisions are.
 
 None of this is measured on this repository's work. The number that would settle the most consequential row — `plan` — is first-attempt gate pass rate on `build` across two configurations, which the trace database already records.

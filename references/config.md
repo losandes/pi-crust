@@ -432,8 +432,6 @@ Migrate older configuration by hand to the TOML layers above. Setup preserves le
 | `override:`                                           | Removed. Put its settings at the top level of the same TOML file. The repository now always wins over the machine for the same setting.                                                                       |
 | `prompts = { system, user, revise }`                  | Not accepted. Use one directory holding `system.md`, `user.md` and optional `revise.md`.                                                                                                                      |
 | `.pi-crust/prompts/`                                  | Not read. Shipped entries use their first-declaring layer's root, not repository prompt lookup. Change package prompts in a fork, or define a new machine Activity with prompts under `~/.pi-crust/prompts/`. |
-| `[activities.document]`, `[activities.ux-research]`   | Removed Activities. Delete the table. A table left without `writes` is a load error naming the file; a table that states every field a new Activity needs is an Activity of your own.                         |
-| `input = "changes"`, `output = "documentOutput"`      | Removed. `"upstream"` is the only input; choose another published `output`. An Activity that sets either is refused at run start, naming the Activity and the values available.                               |
 
 A loading command that finds legacy repository YAML files announces the directory and filenames and says they are not read. It also announces an old machine YAML file or a file-valued `CRUST_MACHINE_CONFIG`. An ignored old file never contributes settings. Unsupported keys in an active TOML file are load errors rather than silent overrides.
 

@@ -86,7 +86,7 @@ const cfg = crustConfigSchema.parse({
       prompts: '.',
     },
     {
-      name: 'document',
+      name: 'follow-up',
       output: 'buildOutput',
       purpose: 'Write up the change for the people who did not run it',
       prompts: '.',
@@ -148,7 +148,7 @@ test(
     // given
     const chains = [
       ['build', 'test'],
-      ['review', 'document'],
+      ['review', 'follow-up'],
     ]
 
     // when
@@ -313,7 +313,7 @@ test(
       'build',
       'test',
       'code-review',
-      'document',
+      'follow-up',
     ]
 
     // when

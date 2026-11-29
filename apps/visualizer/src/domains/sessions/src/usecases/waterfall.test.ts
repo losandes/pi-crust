@@ -42,7 +42,7 @@ test(
     const activityRuns = [
       activityRun('build', at(0), at(60)),
       activityRun('commit', at(60), at(60)),
-      activityRun('document', at(60), at(120)),
+      activityRun('follow-up', at(60), at(120)),
     ]
 
     // when
@@ -54,16 +54,16 @@ test(
       nowMs: Date.parse(at(120)),
     })
 
-    // then — the floor makes it clickable; `document` still starts when it
+    // then — the floor makes it clickable; `follow-up` still starts when it
     // started, because nudging it right would be the render inventing time
     const commit = layout.commit
-    const document = layout.document
-    if (!(commit && document)) {
+    const followUp = layout['follow-up']
+    if (!(commit && followUp)) {
       throw new Error('every activityRun must be laid out')
     }
     expect(commit.width).toBeGreaterThanOrEqual(MIN_BLOCK_PCT * 0.9)
     // half the track, less the hair of right margin the layout reserves
-    expect(document.left).toBeCloseTo(49.8, 1)
+    expect(followUp.left).toBeCloseTo(49.8, 1)
   },
 )
 

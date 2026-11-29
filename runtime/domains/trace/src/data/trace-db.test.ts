@@ -139,7 +139,7 @@ test(
 
     // when
     const second = createTracer(dbPath, join(dir, 'events.jsonl'))
-    second.sessionStart('a1b2c3d4', 'tester', 'document')
+    second.sessionStart('a1b2c3d4', 'tester', 'follow-up')
     second.close()
 
     // then
@@ -150,7 +150,7 @@ test(
       )
       .get()
     db.close()
-    expect(row).toEqual({ lifecycle: 'quality + document', status: 'running' })
+    expect(row).toEqual({ lifecycle: 'quality + follow-up', status: 'running' })
   },
 )
 
@@ -355,7 +355,7 @@ test(
 
     // when — a resume that did not repeat --name
     const second = createTracer(dbPath, join(dir, 'events.jsonl'))
-    second.sessionStart('a1b2c3d4', 'tester', 'document')
+    second.sessionStart('a1b2c3d4', 'tester', 'follow-up')
     second.close()
 
     // then

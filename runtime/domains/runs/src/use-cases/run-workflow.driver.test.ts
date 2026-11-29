@@ -1124,7 +1124,7 @@ test(
     using _environment = workflowEnvironment()
     /*
      * 'build' is resumed and replays; 'review' is NOT resumed, so
-     * it actually runs, through `fakeAgentPorts` rather than `pi`; 'document'
+     * it actually runs, through `fakeAgentPorts` rather than `pi`; 'follow-up'
      * follows it, so the Authority Rule applies \u2014 a later stage would
      * otherwise have to invent the answer \u2014 and the gate fires.
      */
@@ -1145,7 +1145,7 @@ test(
         commit: false,
       },
       {
-        name: 'document',
+        name: 'follow-up',
         purpose: 'Write it up',
         output: 'buildOutput',
         attempts: 1,
@@ -1230,19 +1230,19 @@ test(
         {
           name: 'implement',
           strategy: 'serial',
-          activities: ['build', 'review', 'document'],
+          activities: ['build', 'review', 'follow-up'],
         },
       ],
       ports,
       fixtureModel,
     )
 
-    // then \u2014 waiting, not accepted or failed; 'document' never reached
+    // then \u2014 waiting, not accepted or failed; 'follow-up' never reached
     expect(exitCode).toEqual(EXIT.WAITING)
     const after = createTracer(dbPath, join(sessionDir, 'events.jsonl'))
     expect(
       after.activityRunsFor(runId).map((one) => one.params.name),
-    ).not.toContain('document')
+    ).not.toContain('follow-up')
     after.close()
   },
 )
@@ -1266,7 +1266,7 @@ test(
         commit: false,
       },
       {
-        name: 'document',
+        name: 'follow-up',
         purpose: 'Write it up',
         output: 'buildOutput',
         attempts: 1,
@@ -1307,7 +1307,7 @@ test(
     // when
     const actual = await runPlannedChain(
       run,
-      ['review', 'document'],
+      ['review', 'follow-up'],
       {},
       {
         run,
@@ -1326,13 +1326,13 @@ test(
       fixtureModel,
     )
 
-    // then \u2014 stopped for a person; 'document' never reached
+    // then \u2014 stopped for a person; 'follow-up' never reached
     expect(actual).toBeUndefined()
     expect(
       run.tracer.eventsNamed(run.runId, 'human_gate_open').length,
     ).toBeGreaterThan(0)
     expect(run.activityRuns().map((one) => one.params.name)).not.toContain(
-      'document',
+      'follow-up',
     )
   },
 )
