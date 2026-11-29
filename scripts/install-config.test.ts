@@ -2,7 +2,6 @@ import { expect, test } from 'bun:test'
 import { execFileSync, spawnSync } from 'node:child_process'
 import {
   copyFileSync,
-  existsSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -43,7 +42,6 @@ const fixture = () => {
     join(home, 'templates/pi-crust.toml'),
     readFileSync(join(import.meta.dir, '../templates/pi-crust.toml'), 'utf8'),
   )
-  put(join(home, 'templates/env.example'), 'KEY=template\n')
   return {
     root,
     home,
@@ -67,9 +65,9 @@ const fixture = () => {
 for (const args of MODES) {
   test.skipIf(SKIP_INTEGRATION)(
     [
-      `given @SC1 @SC2 a fresh repository and installer flags ${args.join(' ')}`,
+      `given a fresh repository and installer flags ${args.join(' ')}`,
       'when installed',
-      'it should create exactly three files with one empty TOML configuration and no prompt or configuration directory',
+      'it should create only the repository configuration file with one empty TOML configuration',
     ].join(', '),
     () => {
       // given
@@ -91,13 +89,6 @@ for (const args of MODES) {
           ),
         }),
       ).toEqual([])
-      expect(existsSync(join(f.root, '.pi-crust/config'))).toBe(false)
-      expect(existsSync(join(f.root, '.pi-crust/prompts'))).toBe(false)
-      expect(
-        readFileSync(join(f.root, '.gitignore'), 'utf8')
-          .split('\n')
-          .filter((line) => line !== '' && !line.startsWith('#')),
-      ).toEqual(['.pi-crust/data/'])
       expect(report.includes('--force is deprecated')).toBe(
         args.some((arg) => arg === '--force'),
       )
@@ -147,20 +138,20 @@ for (const args of MODES) {
     [
       `given an edited credential example and flags ${args.join(' ')}`,
       'when reinstalling',
-      'it should refresh only template-owned files when requested',
+      'it should preserve its bytes and announce that it is no longer maintained',
     ].join(', '),
     () => {
       // given
       using f = fixture()
       f.install()
       put(join(f.root, '.env.pi-crust.example'), 'KEY=repository\r\n')
-      put(join(f.home, 'templates/env.example'), 'KEY=updated\n')
       // when
-      f.install(...args)
+      const report = f.install(...args)
       // then
       expect(readFileSync(join(f.root, '.env.pi-crust.example'), 'utf8')).toBe(
-        args.length === 0 ? 'KEY=repository\r\n' : 'KEY=updated\n',
+        'KEY=repository\r\n',
       )
+      expect(report).toContain('no longer written or refreshed')
     },
   )
 }

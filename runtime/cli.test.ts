@@ -308,21 +308,13 @@ for (const repository of [true, false]) {
       // then
       expect(result.status).toBe(0)
       expect(existsSync(join(f.root, 'pi-crust.toml'))).toBe(true)
-      expect(existsSync(join(f.root, '.env.pi-crust.example'))).toBe(true)
-      expect(readFileSync(join(f.root, '.gitignore'), 'utf8')).toContain(
-        '.pi-crust/data/',
-      )
       if (!repository)
-        expect(readdirSync(f.root).toSorted()).toEqual([
-          '.env.pi-crust.example',
-          '.gitignore',
-          'pi-crust.toml',
-        ])
+        expect(readdirSync(f.root).toSorted()).toEqual(['pi-crust.toml'])
       expect(result.stdout).toContain('crust demo')
       expect(result.stdout).toContain('crust sessions')
       expect(result.stdout).toContain('crust observe')
       expect(result.stdout).toContain('pi-crust.toml')
-      expect(result.stdout).toContain('.env.pi-crust.example')
+      expect(result.stdout).toContain('references/config.md')
       if (repository) expect(readdirSync(cwd)).toEqual([])
     },
     INTEGRATION_TIMEOUT_MS,
@@ -334,12 +326,13 @@ for (const argv of [['init'], ['init', '--refresh'], ['update']]) {
     [
       'given an unconfigured Git repository',
       `when crust ${argv.join(' ')}`,
-      'it should create the three setup files',
+      'it should create only the repository configuration file',
     ].join(', '),
     () => {
       // given
       using f = fixture()
       f.git()
+      const exclude = readFileSync(join(f.root, '.git/info/exclude'))
       // when
       const result = f.invoke(argv)
       // then
@@ -348,7 +341,44 @@ for (const argv of [['init'], ['init', '--refresh'], ['update']]) {
         readdirSync(f.root)
           .filter((name) => name !== '.git')
           .toSorted(),
-      ).toEqual(['.env.pi-crust.example', '.gitignore', 'pi-crust.toml'])
+      ).toEqual(['pi-crust.toml'])
+      expect(readFileSync(join(f.root, '.git/info/exclude'))).toEqual(exclude)
+    },
+    INTEGRATION_TIMEOUT_MS,
+  )
+}
+
+for (const argv of [['init'], ['init', '--refresh'], ['update']]) {
+  test.skipIf(SKIP_INTEGRATION)(
+    [
+      'given an earlier setup with repository-owned files',
+      `when crust ${argv.join(' ')}`,
+      'it should preserve every file and announce the unmaintained example once',
+    ].join(', '),
+    () => {
+      // given
+      using f = fixture()
+      f.git()
+      const files = [
+        ['pi-crust.toml', '# repository settings\r\n'],
+        ['.gitignore', 'dist/\n\n# crust runtime\n.pi-crust/data/\n'],
+        ['.env.pi-crust.example', 'KEY=repository\r\n'],
+      ] as const
+      for (const [path, bytes] of files)
+        writeFileSync(join(f.root, path), bytes)
+      const before = readdirSync(f.root).toSorted()
+      // when
+      const result = f.invoke(argv)
+      // then
+      expect(result.status).toBe(0)
+      expect(readdirSync(f.root).toSorted()).toEqual(before)
+      for (const [path, bytes] of files)
+        expect(readFileSync(join(f.root, path), 'utf8')).toBe(bytes)
+      const notices = result.stdout
+        .split('\n')
+        .filter((line) => line.includes('.env.pi-crust.example'))
+      expect(notices).toHaveLength(1)
+      expect(notices[0]).toContain('no longer written or refreshed')
     },
     INTEGRATION_TIMEOUT_MS,
   )

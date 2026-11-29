@@ -75,7 +75,7 @@ for (const [name, transform, message] of [
 ] as const) {
   test(
     [
-      `given @SC24 a fresh install with ${name}`,
+      `given a fresh install with ${name}`,
       'when install invariants are checked',
       `it should report ${message}`,
     ].join(', '),

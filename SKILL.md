@@ -113,19 +113,19 @@ Stages may send the run BACKWARDS. Any stage can set `regress_to` when evidence 
 
 Each does one thing. Public commands use `crust`; `make-config.ts` is invoked by path. `<pi-crust>` below is this skill's own directory, whose absolute path is in the skill listing — pi-crust is a package and may be installed anywhere, so there is no fixed path to quote:
 
-| Task                                                                                | Command                                                                |
-| ----------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| Set pi-crust up in the current repo; `crust update` refreshes template-owned files. | `crust init`                                                           |
-| Inspect effective settings and their source                                         | `crust config`                                                         |
-| Write just the roster, when the rest is already there                               | `bun <pi-crust>/scripts/make-config.ts`                                |
-| Add a Lifecycle or an Activity                                                      | edit the appropriate table in `~/.pi-crust/config/` or `pi-crust.toml` |
-| Boot the trace UI                                                                   | `crust observe`                                                        |
+| Task                                                               | Command                                                                |
+| ------------------------------------------------------------------ | ---------------------------------------------------------------------- |
+| Set pi-crust up in the current repo; `crust update` repeats setup. | `crust init`                                                           |
+| Inspect effective settings and their source                        | `crust config`                                                         |
+| Write just the roster, when the rest is already there              | `bun <pi-crust>/scripts/make-config.ts`                                |
+| Add a Lifecycle or an Activity                                     | edit the appropriate table in `~/.pi-crust/config/` or `pi-crust.toml` |
+| Boot the trace UI                                                  | `crust observe`                                                        |
 
-`crust init` writes `pi-crust.toml` only when absent. Its example tasks are all commented out, so a fresh repository runs with no tasks declared and no placeholder command executed. Setup also writes the credential example `.env.pi-crust.example` and appends `.pi-crust/data/` to `.gitignore`: exactly three files on a fresh setup, nothing under the repository's `.pi-crust/`, no `justfile` and no machine record, leaving an existing `justfile` untouched. It creates no configuration directory or prompt files.
+`crust init` creates `pi-crust.toml`, the repository's pi-crust configuration file, when absent. Uncomment its example tasks and supply the repository's verification commands to enable them.
 
 The package's `runtime/config/` defaults are read live, then `~/.pi-crust/config/`, then the repository file. Each package or machine directory holds `crust.config.toml`, `crust.activities.toml` and `crust.lifecycles.toml`. Tables merge recursively and arrays replace whole; the repository wins on the fields it states. Tasks are declared only in `pi-crust.toml`. Lists group entries by first declaration, package then machine then repository, sorting names within each group.
 
-`crust update`, or `crust init --refresh`, updates template-owned files, never an existing `pi-crust.toml` or execution history. `--force` is a deprecated alias through 0.1.x, scheduled for removal in 0.2.0. Legacy `.pi-crust/config/` and `.pi-crust/prompts/` directories are left untouched and no longer read for runtime configuration or prompt overrides; viewer settings and added themes live in the machine configuration. A leftover `.pi-crust/config/crust.observe.yaml` or `.pi-crust/data/pi-crust-home` is not read or deleted. Migrate by hand following [references/config.md](references/config.md). No code or shipped defaults are copied into a repository.
+`crust update`, or `crust init --refresh`, repeats setup: it writes `pi-crust.toml` only when absent and clears runtime files that earlier versions stamped into `.pi-crust/`. It never replaces an existing `pi-crust.toml` and never touches execution history. `--force` is a deprecated alias through 0.1.x, scheduled for removal in 0.2.0. Legacy `.pi-crust/config/` and `.pi-crust/prompts/` directories are left untouched and no longer read for runtime configuration or prompt overrides; viewer settings and added themes live in the machine configuration. A leftover `.pi-crust/config/crust.observe.yaml` or `.pi-crust/data/pi-crust-home` is not read or deleted. Migrate by hand following [references/config.md](references/config.md). No code or shipped defaults are copied into a repository.
 
 ## Hard rules (enforced across everything the factory generates)
 

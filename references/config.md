@@ -213,17 +213,28 @@ This lookup does not contact a remote or repair refs. A run's recorded starting 
 
 ## Environment variables and provenance
 
-| Variable                         | Meaning                                                                                                                                    |
-| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `CRUST_CONFIG`                   | Repository TOML file; `--config` wins. Default `pi-crust.toml`.                                                                            |
-| `CRUST_PACKAGE_CONFIG`           | Directory containing the package layer's three files; normally `runtime/config/`, derived from the loader's location.                      |
-| `CRUST_MACHINE_CONFIG`           | Directory containing the machine layer's three files; normally `~/.pi-crust/config/`. It no longer names one file.                         |
-| `CRUST_DATA_DIR`                 | Overrides `defaults.data_dir`.                                                                                                             |
-| `CRUST_DB`                       | Per-command reader override; a supported `--db` flag wins. Never moves where a run writes or its session directories.                      |
-| `CRUST_BE_PORT`, `CRUST_FE_PORT` | Valid positive port numbers override configured ports. Invalid values leave the configured value in force.                                 |
-| `CRUST_POLL_MS`                  | Launcher-to-server channel, not a user override. The launcher replaces any existing value with the loaded polling interval.                |
-| `CRUST_HOME`                     | Another pi-crust checkout whose runtime carries out the whole command instead of this package's; a directory without a runtime is refused. |
-| `CRUST_REDACT_PATHS`             | Only `false` shows full filesystem paths in the visualizer. Any other value, or none, hides home and run-root prefixes by default.         |
+| Variable                         | Meaning                                                                                                                                                                                                                                         |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CRUST_CONFIG`                   | Repository TOML file; `--config` wins. Default `pi-crust.toml`.                                                                                                                                                                                 |
+| `CRUST_PACKAGE_CONFIG`           | Directory containing the package layer's three files; normally `runtime/config/`, derived from the loader's location.                                                                                                                           |
+| `CRUST_MACHINE_CONFIG`           | Directory containing the machine layer's three files; normally `~/.pi-crust/config/`. It no longer names one file.                                                                                                                              |
+| `CRUST_DATA_DIR`                 | Overrides `defaults.data_dir`.                                                                                                                                                                                                                  |
+| `CRUST_DB`                       | Per-command reader override; a supported `--db` flag wins. Never moves where a run writes or its session directories.                                                                                                                           |
+| `CRUST_BE_PORT`, `CRUST_FE_PORT` | Valid positive port numbers override configured ports. Invalid values leave the configured value in force.                                                                                                                                      |
+| `CRUST_POLL_MS`                  | Launcher-to-server channel, not a user override. The launcher replaces any existing value with the loaded polling interval.                                                                                                                     |
+| `CRUST_HOME`                     | Another pi-crust checkout whose runtime carries out the whole command instead of this package's; a directory without a runtime is refused.                                                                                                      |
+| `CRUST_REDACT_PATHS`             | Only `false` shows full filesystem paths in the visualizer. Any other value, or none, hides home and run-root prefixes by default.                                                                                                              |
+| `PI_PATH`                        | The pi binary to run. Default `pi`, found on `PATH`.                                                                                                                                                                                            |
+| `PI_MODELS_PATH`                 | pi's model registry file, read for a model's context ceiling. Default `~/.pi/agent/models.json`.                                                                                                                                                |
+| `CRUST_TRUST_LEVEL`              | Trust level when `--trust-level` is absent: `none`, `low`, `medium` or `high`, or a number from 0 to 100. Default `medium`.                                                                                                                     |
+| `ENGINEER_NAME`                  | Label of the engineer lane. Default: Git's `user.name`, then `USER`, then `engineer`.                                                                                                                                                           |
+| `CRUST_TOKEN`                    | Secret the viewer's API requires on every write, sent as the `x-crust-token` header. Unset, every write answers 503; a wrong value answers 401. Reading never needs it.                                                                         |
+| `CRUST_WORKSPACES`               | Comma-separated stores the viewer opens instead of the shared trace, each `label=path` or `path`. A directory means `.pi-crust/data/crust.db` beneath it.                                                                                       |
+| `CRUST_ALL_WORKTREES`            | Any non-blank value adds every Git worktree holding a database at the same relative path as the selected one. Ignored when `CRUST_WORKSPACES` or `--workspace` names a store; no effect when the selected database is outside a Git repository. |
+
+Every variable is read from the invoking environment. `crust` also reads `.env` and `.env.local` from the nearest directory, starting where it is run and walking upward, that holds either file. Both are read from that one directory; `.env.local` overrides `.env`, and the invoking environment overrides both. Setup writes neither file and no example of one.
+
+Provider credentials are environment variables too. The provider half of each `provider/model-id` decides which key is needed, and pi, not pi-crust, reads it. Before a run starts, every Activity's model is resolved against `pi --list-models`, and a model that is not listed refuses the run.
 
 Blank directory and path overrides read as unset. The machine home is `HOME` when present, otherwise the operating-system home directory.
 
@@ -232,6 +243,8 @@ Blank directory and path overrides read as unset. The machine home is `HOME` whe
 ### The `{primary_worktree}` token
 
 The token remains available for keeping one repository's data in its main clone: set `[defaults] data_dir = "{primary_worktree}/.pi-crust/data"`. It resolves per repository to its main clone, including from linked worktrees. Without Git it falls back to the repository root; a bare repository is refused rather than writing beside it. Leading `~` expands to the user's home; absolute paths remain absolute and relative paths resolve from the repository root.
+
+When using this directory, add `.pi-crust/data/` to the repository's `.gitignore` before the first run to keep the trace database and session files out of Git.
 
 `CRUST_DATA_DIR` moves the database and session directories together. `CRUST_DB` selects only the store a reading command opens. See [Choose Where Run Data Lives](../cookbooks/centralize_worktree_data.md).
 
