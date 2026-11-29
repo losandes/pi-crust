@@ -291,7 +291,7 @@ test(
     // given
     const text = readPrompt('gh-issue')
     const bulletStart = text.indexOf('Only when nothing ran before you')
-    const bulletEnd = text.indexOf('5. Create the issue')
+    const bulletEnd = text.indexOf('\n5. ', bulletStart)
 
     // when
     const bullet = text.slice(bulletStart, bulletEnd)
