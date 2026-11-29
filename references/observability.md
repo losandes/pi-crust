@@ -6,7 +6,7 @@ The event schema, the nine SQLite tables, and the polling contract — the one d
 
 The visualizer hides the home directory and each run's recorded repository and working-tree roots in displayed text and tooltips by default. It uses `<repo>` for the repository, `<worktree>` for a different working tree, `~` for home, and `<path>` for a cut-off root. Repository and branch tooltips show shortened display locations; repository filters still select by the recorded root.
 
-The label of a store whose tree is the home directory is shown as `~` in the breadcrumb, the tree filter and tooltips. The address bar keeps the real label.
+The label of a store whose tree is the home directory is shown as `~` in the tree filter and tooltips. The breadcrumb omits that `~` label and shows only the session id. Other store labels remain in the breadcrumb, and the address bar keeps the real label.
 
 To see full filesystem paths, start it with:
 

@@ -59,7 +59,7 @@ export const createDefaultLayout =
                       : 'text-dim!',
                   )}
                 >
-                  {workspaceLabel === undefined
+                  {workspaceLabel === undefined || workspaceLabel === '~'
                     ? route.runId
                     : `${workspaceLabel} · ${route.runId}`}
                 </a>

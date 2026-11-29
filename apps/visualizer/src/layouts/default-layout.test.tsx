@@ -54,16 +54,30 @@ for (const { hash, label, current, runText, workspace } of [
   {
     hash: '#/ada:run1',
     label: '~',
-    current: '~ · run1',
-    runText: '~ · run1',
+    current: 'run1',
+    runText: 'run1',
     workspace: 'ada',
   },
   {
     hash: '#/ada:run1/act1',
     label: '~',
     current: 'act1',
-    runText: '~ · run1',
+    runText: 'run1',
     workspace: 'ada',
+  },
+  {
+    hash: '#/tree-b:run1',
+    label: 'tree-b',
+    current: 'tree-b · run1',
+    runText: 'tree-b · run1',
+    workspace: 'tree-b',
+  },
+  {
+    hash: '#/ada-2:run1',
+    label: '~-2',
+    current: '~-2 · run1',
+    runText: '~-2 · run1',
+    workspace: 'ada-2',
   },
 ]) {
   test(
@@ -114,7 +128,7 @@ for (const { hash, label, current, runText, workspace } of [
           const crumb = container.querySelectorAll('nav a')[1]
           expect(crumb?.textContent).toBe(runText)
           expect(crumb?.getAttribute('href')).toBe(
-            workspace ? '#/ada:run1' : '#/run1',
+            workspace ? `#/${workspace}:run1` : '#/run1',
           )
         }
       } finally {
