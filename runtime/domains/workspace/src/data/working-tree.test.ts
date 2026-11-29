@@ -12,6 +12,130 @@ import { join } from 'node:path'
 import { SKIP_INTEGRATION } from '../../../../testing/integration'
 import { historyPaths, snapshotTree } from './working-tree'
 
+const NAMES = [
+  'src/ascii.ts',
+  'src/café.ts',
+  'src/ leading space.ts',
+  'src/trailing space.ts ',
+  'src/tab\tname.ts',
+  'src/line\nbreak.ts',
+] as const
+
+test.skipIf(SKIP_INTEGRATION)(
+  [
+    'given untracked filenames that Git quotes or whitespace trimming alters',
+    'when snapshotting the working tree',
+    'it should preserve every filename verbatim',
+  ].join(', '),
+  () => {
+    // given
+    const dir = aRepo()
+    try {
+      mkdirSync(join(dir, 'src'))
+      for (const name of NAMES) writeFileSync(join(dir, name), 'a\n')
+
+      // when
+      const actual = snapshotTree({ workspaceRoot: dir, vcsRoot: dir })
+
+      // then
+      expect(actual).toEqual(
+        Object.fromEntries(NAMES.map((name) => [name, 'untracked'])),
+      )
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  },
+)
+
+test.skipIf(SKIP_INTEGRATION)(
+  [
+    'given edited tracked filenames that Git quotes or whitespace trimming alters',
+    'when snapshotting the working tree',
+    'it should preserve every filename and its numstat counts',
+  ].join(', '),
+  () => {
+    // given
+    const dir = aRepo()
+    try {
+      mkdirSync(join(dir, 'src'))
+      for (const name of NAMES) writeFileSync(join(dir, name), 'a\n')
+      git(dir, 'add', '-A')
+      git(dir, 'commit', '-qm', 'add filenames')
+      for (const name of NAMES) writeFileSync(join(dir, name), 'b\n')
+
+      // when
+      const actual = snapshotTree({ workspaceRoot: dir, vcsRoot: dir })
+
+      // then
+      expect(actual).toEqual(
+        Object.fromEntries(NAMES.map((name) => [name, '1,1'])),
+      )
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  },
+)
+
+test.skipIf(SKIP_INTEGRATION)(
+  [
+    'given a staged rename of a tracked three-line file',
+    'when snapshotting the working tree',
+    'it should fingerprint the old and new filenames separately',
+  ].join(', '),
+  () => {
+    // given
+    const dir = aRepo()
+    try {
+      mkdirSync(join(dir, 'src'))
+      writeFileSync(join(dir, 'src/old.ts'), '1\n2\n3\n')
+      git(dir, 'add', '-A')
+      git(dir, 'commit', '-qm', 'add old file')
+      git(dir, 'mv', 'src/old.ts', 'src/renamed.ts')
+
+      // when
+      const actual = snapshotTree({ workspaceRoot: dir, vcsRoot: dir })
+
+      // then
+      expect(actual).toEqual({
+        'src/old.ts': '0,3',
+        'src/renamed.ts': '3,0',
+      })
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  },
+)
+
+test.skipIf(SKIP_INTEGRATION)(
+  [
+    'given committed filenames that Git quotes or whitespace trimming alters',
+    'when comparing the commits',
+    'it should return every filename verbatim',
+  ].join(', '),
+  () => {
+    // given
+    const dir = aRepo()
+    try {
+      const from = git(dir, 'rev-parse', 'HEAD')
+      mkdirSync(join(dir, 'src'))
+      for (const name of NAMES) writeFileSync(join(dir, name), 'a\n')
+      git(dir, 'add', '-A')
+      git(dir, 'commit', '-qm', 'add filenames')
+
+      // when
+      const actual = historyPaths({ workspaceRoot: dir, vcsRoot: dir })(
+        from,
+        git(dir, 'rev-parse', 'HEAD'),
+      )
+
+      // then
+      expect(actual.toSorted()).toEqual(NAMES.toSorted())
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  },
+)
+
 test.skipIf(SKIP_INTEGRATION)(
   [
     'given data/working-tree::historyPaths with modified, deleted, new and renamed paths',
@@ -156,6 +280,7 @@ const aRepo = (): string => {
   git(dir, 'config', 'user.email', 'tester@example.com')
   git(dir, 'config', 'user.name', 'tester')
   git(dir, 'config', 'commit.gpgsign', 'false')
+  git(dir, 'config', 'core.quotePath', 'true')
   writeFileSync(join(dir, 'README.md'), 'before\n')
   git(dir, 'add', '-A')
   git(dir, 'commit', '-qm', 'first')
