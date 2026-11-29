@@ -112,7 +112,6 @@ const acceptanceFixture = (
     push: () => {
       if (refused) throw new Error('SSH agent unavailable')
     },
-    uncommitted: () => [],
     forge: {
       authenticated: () => true,
       whoami: () => 'tester',

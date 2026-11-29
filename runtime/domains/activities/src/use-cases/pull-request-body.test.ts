@@ -8,12 +8,10 @@ import type { TBodyFacts } from './pull-request-body'
 import {
   activitiesSection,
   agentProse,
-  checksSection,
   composedBody,
   ISSUE_LINK_LIMIT,
   issueLine,
   issueRefs,
-  MAX_LEDGER_ITEMS,
   titleWithIssues,
 } from './pull-request-body'
 
@@ -71,8 +69,6 @@ const aFacts = (overrides: Readonly<Partial<TBodyFacts>> = {}): TBodyFacts => ({
   runId: 'aaaa1111',
   prompt: '',
   state: undefined,
-  declaredChecks: [],
-  uncommitted: [],
   composedBy: 'gh-pull-request',
   ...overrides,
 })
@@ -265,8 +261,8 @@ test(
 test(
   [
     'given pull-request-body::activitiesSection',
-    'when an Activity has an envelope with decisions, assumptions and questions',
-    'it should render the groups from the payload',
+    'when an Activity has an envelope with a summary and a ledger',
+    'it should render one line with its status and summary and nothing from the ledger',
   ].join(', '),
   () => {
     // given
@@ -289,15 +285,6 @@ test(
           payload: {
             summary: 'Implemented the thing.',
             decisions: [{ decision: 'Used a map', rationale: 'fast lookup' }],
-            assumptions: [
-              {
-                assumption: 'inputs are trimmed',
-                invalidated_by: 'a counter-example',
-              },
-            ],
-            unresolved: [
-              { question: 'should this retry?', consequential: true },
-            ],
           },
         }),
       ],
@@ -308,17 +295,11 @@ test(
     const actual = activitiesSection(facts)
 
     // then
-    expect(actual).toContain('### build')
-    expect(actual).toContain('- Answer: Implemented the thing.')
-    expect(actual).toContain('- Status: success')
-    expect(actual).toContain('- Decisions')
-    expect(actual).toContain('  - Used a map')
-    expect(actual).toContain('- Assumptions')
-    expect(actual).toContain('  - inputs are trimmed')
-    expect(actual).toContain('- Questions')
-    expect(actual).toContain('  - should this retry?')
-    expect(actual).toContain('- Gates')
-    expect(actual).toContain('  - checks: passed')
+    expect(actual).toEqual(
+      ['## Activities', '', '- build (success): Implemented the thing.'].join(
+        '\n',
+      ),
+    )
   },
 )
 
@@ -326,7 +307,7 @@ test(
   [
     'given pull-request-body::activitiesSection',
     'when an Activity has no envelope recorded',
-    'it should say so rather than inventing an answer',
+    'it should render its name and status without inventing a summary',
   ].join(', '),
   () => {
     // given
@@ -337,24 +318,42 @@ test(
     const actual = activitiesSection(facts)
 
     // then
-    expect(actual).toContain('- Answer: (no envelope recorded)')
+    expect(actual).toContain('- build (success)')
+    expect(actual).not.toContain('- build (success):')
   },
 )
 
 test(
   [
     'given pull-request-body::activitiesSection',
-    'when a Decisions list has more than 5 items',
-    'it should cap it at 5 and say how many more there are',
+    'when an Activity has a failed gate',
+    'it should name the failed gate on that line',
   ].join(', '),
   () => {
     // given
-    const decisions = Array.from({ length: 7 }, (_, i) => ({
-      decision: `d${i}`,
-    }))
     const state = aState({
-      activityRuns: [activityRun()],
-      envelopes: [envelope({ payload: { decisions } })],
+      activityRuns: [
+        activityRun({
+          status: 'fail',
+          gates: [
+            {
+              gate: 'tasks',
+              activityRun: 'build',
+              passed: false,
+              violations: ['task lint failed'],
+              checks: [],
+            },
+            {
+              gate: 'json_parses',
+              activityRun: 'build',
+              passed: true,
+              violations: [],
+              checks: [],
+            },
+          ],
+        }),
+      ],
+      envelopes: [envelope({ payload: { summary: 'Tried.' } })],
     })
     const facts = aFacts({ state })
 
@@ -362,22 +361,21 @@ test(
     const actual = activitiesSection(facts)
 
     // then
-    expect(actual.match(/ {2}- d\d/g)?.length).toEqual(MAX_LEDGER_ITEMS)
-    expect(actual).toContain('- … and 2 more')
+    expect(actual).toContain('- build (fail): Tried. Failed gates: tasks.')
   },
 )
 
 test(
   [
     'given pull-request-body::activitiesSection',
-    "when an envelope's decisions payload is malformed",
-    'it should omit the Decisions group rather than throw',
+    "when an envelope's summary is not a string",
+    'it should render the line without a summary rather than throw',
   ].join(', '),
   () => {
     // given
     const state = aState({
       activityRuns: [activityRun()],
-      envelopes: [envelope({ payload: { decisions: 'not an array' } })],
+      envelopes: [envelope({ payload: { summary: 42 } })],
     })
     const facts = aFacts({ state })
 
@@ -386,7 +384,7 @@ test(
 
     // then
     expect(actual).not.toThrow()
-    expect(actual()).not.toContain('- Decisions')
+    expect(actual()).toContain('- build (success)')
   },
 )
 
@@ -410,8 +408,8 @@ test(
     const actual = activitiesSection(facts)
 
     // then
-    expect(actual).not.toContain('### gh-pull-request')
-    expect(actual).toContain('### build')
+    expect(actual).not.toContain('gh-pull-request')
+    expect(actual).toContain('- build (success)')
   },
 )
 
@@ -430,237 +428,6 @@ test(
 
     // then
     expect(actual).toEqual('')
-  },
-)
-
-// ── '## Checks' ──────────────────────────────────────────────────────────
-
-test(
-  [
-    'given pull-request-body::checksSection',
-    'when a gate recorded a failing check',
-    'it should render an unchecked box',
-  ].join(', '),
-  () => {
-    // given
-    const state = aState({
-      activityRuns: [
-        activityRun({
-          gates: [
-            {
-              gate: 'checks',
-              activityRun: 'build',
-              passed: false,
-              violations: ['lint: exited 1'],
-              checks: [
-                { item: 'lint', ok: false, note: '`biome lint` exited 1' },
-              ],
-            },
-          ],
-        }),
-      ],
-    })
-    const facts = aFacts({ state })
-
-    // when
-    const actual = checksSection(facts)
-
-    // then
-    expect(actual).toContain(
-      '- [ ] lint — `biome lint` exited 1 (checks gate, build)',
-    )
-  },
-)
-
-test(
-  [
-    'given pull-request-body::checksSection',
-    'when a declared task never ran',
-    'it should render it unchecked and say so',
-  ].join(', '),
-  () => {
-    // given
-    const facts = aFacts({
-      state: aState(),
-      declaredChecks: ['task typecheck'],
-    })
-
-    // when
-    const actual = checksSection(facts)
-
-    // then
-    expect(actual).toContain(
-      '- [ ] task typecheck — declared as a task; it did not run in this run',
-    )
-  },
-)
-
-test(
-  [
-    'given pull-request-body::checksSection',
-    'when the same (gate, item) appears in two Activity Runs',
-    'it should keep only the highest-seq occurrence',
-  ].join(', '),
-  () => {
-    // given
-    const state = aState({
-      activityRuns: [
-        activityRun({
-          seq: 1,
-          name: 'build',
-          gates: [
-            {
-              gate: 'checks',
-              activityRun: 'build',
-              passed: false,
-              violations: [],
-              checks: [{ item: 'lint', ok: false, note: 'exited 1' }],
-            },
-          ],
-        }),
-        activityRun({
-          seq: 2,
-          name: 'code-review',
-          gates: [
-            {
-              gate: 'checks',
-              activityRun: 'code-review',
-              passed: true,
-              violations: [],
-              checks: [{ item: 'lint', ok: true, note: 'exited 0' }],
-            },
-          ],
-        }),
-      ],
-    })
-    const facts = aFacts({ state })
-
-    // when
-    const actual = checksSection(facts)
-
-    // then
-    const lintLines = actual
-      .split('\n')
-      .filter((line) => line.includes('] lint —'))
-    expect(lintLines.length).toEqual(1)
-    expect(lintLines[0]).toContain('[x]')
-    expect(lintLines[0]).toContain('code-review')
-  },
-)
-
-test(
-  [
-    'given pull-request-body::checksSection',
-    'when the working tree has uncommitted paths',
-    'it should render an unchecked box naming them',
-  ].join(', '),
-  () => {
-    // given
-    const facts = aFacts({ uncommitted: ['runtime/a.ts', 'runtime/b.ts'] })
-
-    // when
-    const actual = checksSection(facts)
-
-    // then
-    expect(actual).toContain(
-      '- [ ] every change committed — 2 path(s) are not in this pull request: runtime/a.ts, runtime/b.ts',
-    )
-  },
-)
-
-test(
-  [
-    'given pull-request-body::checksSection',
-    'when the working tree is clean',
-    'it should render a checked box',
-  ].join(', '),
-  () => {
-    // given
-    const facts = aFacts({ uncommitted: [] })
-
-    // when
-    const actual = checksSection(facts)
-
-    // then
-    expect(actual).toContain(
-      '- [x] every change committed — nothing uncommitted or untracked',
-    )
-  },
-)
-
-test(
-  [
-    'given pull-request-body::checksSection',
-    'when a gate failed and recorded no per-item checks',
-    'it should still render an unchecked line carrying its violations',
-  ].join(', '),
-  () => {
-    // given
-    const state = aState({
-      activityRuns: [
-        activityRun({
-          gates: [
-            {
-              gate: 'diff_matches_claims',
-              activityRun: 'build',
-              passed: false,
-              violations: ['claimed files do not match the diff'],
-              checks: [],
-            },
-          ],
-        }),
-      ],
-    })
-    const facts = aFacts({ state })
-
-    // when
-    const actual = checksSection(facts)
-
-    // then
-    expect(actual).toContain(
-      '- [ ] diff_matches_claims — claimed files do not match the diff',
-    )
-  },
-)
-
-test(
-  [
-    'given a failed check followed by a passing check in one Activity Run',
-    'when rendering the delivered checks',
-    'it should retain only the later passing verdict at equal sequence',
-  ].join(', '),
-  () => {
-    // given
-    const state = aState({
-      activityRuns: [
-        activityRun({
-          gates: [
-            {
-              gate: 'artifacts_exist',
-              activityRun: 'build',
-              passed: false,
-              violations: ['missing'],
-              checks: [{ item: 'artifact.md', ok: false, note: 'missing' }],
-            },
-            {
-              gate: 'artifacts_exist',
-              activityRun: 'build',
-              passed: true,
-              violations: [],
-              checks: [{ item: 'artifact.md', ok: true, note: 'exists' }],
-            },
-          ],
-        }),
-      ],
-    })
-    // when
-    const actual = checksSection(aFacts({ state }))
-    // then
-    expect(actual).toContain(
-      '- [x] artifact.md — exists (artifacts_exist gate, build)',
-    )
-    expect(actual).not.toContain('- [ ] artifact.md')
-    expect(actual.match(/artifact\.md/g)).toHaveLength(1)
   },
 )
 
@@ -706,7 +473,7 @@ test(
   [
     'given pull-request-body::composedBody',
     "when the agent's body has an '## Out of scope' heading",
-    'it should insert the harness sections immediately before it',
+    'it should insert the Activities section immediately before it',
   ].join(', '),
   () => {
     // given
@@ -727,12 +494,11 @@ test(
 
     // then
     const activitiesIndex = actual.indexOf('## Activities')
-    const checksIndex = actual.indexOf('## Checks')
     const outOfScopeIndex = actual.indexOf('## Out of scope')
     expect(actual.startsWith('closes #54')).toBe(true)
     expect(activitiesIndex).toBeGreaterThan(0)
-    expect(checksIndex).toBeGreaterThan(activitiesIndex)
-    expect(outOfScopeIndex).toBeGreaterThan(checksIndex)
+    expect(outOfScopeIndex).toBeGreaterThan(activitiesIndex)
+    expect(actual).not.toContain('## Checks')
   },
 )
 
@@ -740,20 +506,20 @@ test(
   [
     'given pull-request-body::composedBody',
     "when the agent's body has no '## Out of scope' heading",
-    'it should append the harness sections at the end',
+    'it should append the Activities section at the end',
   ].join(', '),
   () => {
     // given
     const body = ['## What changed', '', 'Did the thing.'].join('\n')
-    const facts = aFacts()
+    const facts = aFacts({ state: aState({ activityRuns: [activityRun()] }) })
 
     // when
     const actual = composedBody(body, facts)
 
     // then
     const changedIndex = actual.indexOf('Did the thing.')
-    const checksIndex = actual.indexOf('## Checks')
-    expect(checksIndex).toBeGreaterThan(changedIndex)
+    const activitiesIndex = actual.indexOf('## Activities')
+    expect(activitiesIndex).toBeGreaterThan(changedIndex)
   },
 )
 

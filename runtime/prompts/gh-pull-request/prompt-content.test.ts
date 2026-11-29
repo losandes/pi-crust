@@ -5,7 +5,7 @@
  * exercise the harness's own rendering, not what the agent is told. These
  * assertions are the behavioural contract the harness depends on the agent
  * honouring: that it has been told the harness owns the issue link and the
- * `## Activities`/`## Checks` sections, that lobbying language is
+ * `## Activities` section and discards any `## Checks`, that lobbying language is
  * forbidden, and that the pre-existing instructions the plan requires to
  * survive (no attribution line, no envelope JSON, no git/`gh` command,
  * `read`-only) still do.
@@ -27,7 +27,8 @@ test(
     'it should forbid arguing the change is safe, ready, or should be merged (1.2.1)',
   ].join(', '),
   () => {
-    // given / when
+    // given
+    // when
     const actual = systemMd()
 
     // then
@@ -40,10 +41,11 @@ test(
   [
     'given prompts/gh-pull-request/system.md',
     'when read',
-    'it should tell the agent the harness owns the issue link and the Activities and Checks sections (1.7.2)',
+    'it should tell the agent the harness owns the issue link and Activities, and discards Activities and Checks it writes (1.7.2)',
   ].join(', '),
   () => {
-    // given / when
+    // given
+    // when
     const actual = systemMd()
 
     // then
@@ -61,7 +63,8 @@ test(
     'it should preserve the pre-existing no-attribution, no-envelope-JSON, no-git/gh, and read-only instructions (1.7.5)',
   ].join(', '),
   () => {
-    // given / when
+    // given
+    // when
     const actual = systemMd()
 
     // then
@@ -79,7 +82,8 @@ test(
     'it should tell the agent not to put an issue number in the title (1.7.4)',
   ].join(', '),
   () => {
-    // given / when
+    // given
+    // when
     const actual = userMd()
 
     // then
@@ -96,7 +100,8 @@ test(
     "it should tell the agent to write outcome-level '## What changed' bullets, not file-by-file or line-level mechanics (1.7.3)",
   ].join(', '),
   () => {
-    // given / when
+    // given
+    // when
     const actual = userMd()
 
     // then
@@ -110,10 +115,11 @@ test(
   [
     'given prompts/gh-pull-request/user.md',
     'when read',
-    'it should tell the agent the harness owns the issue link, Activities and Checks and discards anything it writes there (1.7.2)',
+    'it should tell the agent the harness owns the issue link and Activities and discards anything it writes there (1.7.2)',
   ].join(', '),
   () => {
-    // given / when
+    // given
+    // when
     const actual = userMd()
 
     // then

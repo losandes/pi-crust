@@ -101,7 +101,6 @@ const workflowFixture = (
     baseRef: () => 'main',
     commitsAhead: () => 1,
     push: () => undefined,
-    uncommitted: () => [],
     forge: {
       authenticated: () => true,
       whoami: () => 'tester',

@@ -1,7 +1,7 @@
 /**
- * The harness-owned parts of a pull request body: the issue link, the
- * `## Activities` record of what the whole run found, and the `## Checks`
- * task list computed from recorded gate outcomes.
+ * The harness-owned parts of a pull request body: the issue link and the
+ * `## Activities` list, one line per Activity. Both are kept short on
+ * purpose: the full record of a run lives in its trace, not the PR.
  *
  * Every function here is pure: a facts record in, markdown out. `deliver`
  * (`gh-pull-request.ts`) assembles the record from `TRunState`, the config
@@ -13,7 +13,6 @@
 import type {
   TActivityRunState,
   TEnvelopeRecord,
-  TGateOutcome,
   TRunState,
 } from '../../../../lib/contracts'
 import { latestByName } from '../../../trace'
@@ -23,18 +22,12 @@ export type TBodyFacts = Readonly<{
   /** the Activity's prompt, one of two places an issue number may be named */
   prompt: string
   state: TRunState | undefined
-  /** Declared task items, so one that never ran is unchecked */
-  declaredChecks: readonly string[]
-  /** uncommitted + untracked paths at delivery time */
-  uncommitted: readonly string[]
   /** the terminal Activity's own name, excluded from `## Activities` */
   composedBy: string
 }>
 
 /** More than this many issues and no closing keyword is used (1.1.2). */
 export const ISSUE_LINK_LIMIT = 3
-/** Decisions, assumptions and questions are capped per Activity (1.3.5). */
-export const MAX_LEDGER_ITEMS = 5
 
 // ── issue linking (1.1) ──────────────────────────────────────────────────
 
@@ -104,7 +97,7 @@ export const titleWithIssues = (
 const ISSUE_LINE_PATTERN =
   /^\s*(close[sd]?|fix(e[sd])?|resolve[sd]?|refs?)\b.*#\d+.*$/i
 
-// ── '## Activities' (1.3) ────────────────────────────────────────────────
+// ── '## Activities' ──────────────────────────────────────────────────────
 
 const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
   typeof value === 'object' && value !== null
@@ -117,49 +110,7 @@ const stringField = (value: unknown, field: string): string | undefined => {
   return typeof raw === 'string' && raw.trim() !== '' ? raw.trim() : undefined
 }
 
-/** Every item in `payload[listField]` whose `[textField]` is a non-empty string. */
-const listOfField = (
-  payload: Readonly<Record<string, unknown>>,
-  listField: string,
-  textField: string,
-): readonly string[] => {
-  const raw = payload[listField]
-  if (!Array.isArray(raw)) {
-    return []
-  }
-  return raw.flatMap((item: unknown) => {
-    const text = stringField(item, textField)
-    return text === undefined ? [] : [text]
-  })
-}
-
-const ledgerGroup = (
-  title: string,
-  items: readonly string[],
-): readonly string[] => {
-  if (items.length === 0) {
-    return []
-  }
-  const shown = items.slice(0, MAX_LEDGER_ITEMS)
-  const rest = items.length - shown.length
-  return [
-    `- ${title}`,
-    ...shown.map((text) => `  - ${text}`),
-    ...(rest > 0 ? [`  - … and ${rest} more`] : []),
-  ]
-}
-
-const gatesGroup = (gates: readonly TGateOutcome[]): readonly string[] =>
-  gates.length === 0
-    ? []
-    : [
-        '- Gates',
-        ...gates.map(
-          (gate) => `  - ${gate.gate}: ${gate.passed ? 'passed' : 'failed'}`,
-        ),
-      ]
-
-/** The envelope for an Activity Run: last valid record, else last, else none (1.3.3). */
+/** The envelope for an Activity Run: last valid record, else last, else none. */
 const envelopeFor = (
   state: TRunState | undefined,
   activityRunName: string,
@@ -171,34 +122,28 @@ const envelopeFor = (
   return valid.at(-1) ?? records.at(-1)
 }
 
-const activitySubsection = (
+/** `- build (success): <summary> Failed gates: x.` — one line per Activity. */
+const activityLine = (
   activityRun: TActivityRunState,
   state: TRunState | undefined,
 ): string => {
   const envelope = envelopeFor(state, activityRun.name)
-  const answer =
+  const summary =
     envelope === undefined
-      ? '(no envelope recorded)'
-      : (stringField(envelope.payload, 'summary') ?? '(no summary recorded)')
-  const payload = envelope?.payload ?? {}
-
-  const lines = [
-    `### ${activityRun.name}`,
-    '',
-    `- Answer: ${answer}`,
-    `- Status: ${activityRun.status}`,
-    ...ledgerGroup('Decisions', listOfField(payload, 'decisions', 'decision')),
-    ...ledgerGroup(
-      'Assumptions',
-      listOfField(payload, 'assumptions', 'assumption'),
-    ),
-    ...ledgerGroup('Questions', listOfField(payload, 'unresolved', 'question')),
-    ...gatesGroup(activityRun.gates),
-  ]
-  return lines.join('\n')
+      ? undefined
+      : stringField(envelope.payload, 'summary')
+  const failed = activityRun.gates
+    .filter((gate) => !gate.passed)
+    .map((gate) => gate.gate)
+  const failedNote =
+    failed.length === 0
+      ? ''
+      : ` Failed gates: ${[...new Set(failed)].join(', ')}.`
+  const head = `- ${activityRun.name} (${activityRun.status})`
+  return `${summary === undefined ? head : `${head}: ${summary}`}${failedNote}`
 }
 
-/** '## Activities' and its subsections, '' when there is nothing to render. */
+/** '## Activities', one line per Activity; '' when there is nothing to render. */
 export const activitiesSection = (facts: TBodyFacts): string => {
   const activityRuns = facts.state?.activityRuns ?? []
   const latest = latestByName(activityRuns)
@@ -207,117 +152,10 @@ export const activitiesSection = (facts: TBodyFacts): string => {
   if (latest.length === 0) {
     return ''
   }
-  const subsections = latest.map((activityRun) =>
-    activitySubsection(activityRun, facts.state),
+  const lines = latest.map((activityRun) =>
+    activityLine(activityRun, facts.state),
   )
-  return ['## Activities', '', subsections.join('\n\n')].join('\n')
-}
-
-// ── '## Checks' (1.4) ────────────────────────────────────────────────────
-
-type TCheckRow = Readonly<{
-  seq: number
-  activityRun: string
-  gate: string
-  item: string
-  ok: boolean
-  note: string
-}>
-
-/** One row per recorded `TGateCheck`, plus one for a checkless failed gate (1.4.3). */
-const collectChecks = (state: TRunState | undefined): readonly TCheckRow[] =>
-  (state?.activityRuns ?? []).flatMap((activityRun) =>
-    activityRun.gates.flatMap((gate): readonly TCheckRow[] => {
-      if (gate.checks.length > 0) {
-        return gate.checks.map((check) => ({
-          seq: activityRun.seq,
-          activityRun: activityRun.name,
-          gate: gate.gate,
-          item: check.item,
-          ok: check.ok,
-          note: check.note,
-        }))
-      }
-      return gate.passed
-        ? []
-        : [
-            {
-              seq: activityRun.seq,
-              activityRun: activityRun.name,
-              gate: gate.gate,
-              item: gate.gate,
-              ok: false,
-              note: gate.violations.join('; ') || 'failed',
-            },
-          ]
-    }),
-  )
-
-/** Keep the highest-`seq` occurrence of each `(gate, item)`, ordered (1.4.2). */
-const dedupChecks = (rows: readonly TCheckRow[]): readonly TCheckRow[] => {
-  const byKey = new Map<string, TCheckRow>()
-  for (const row of rows) {
-    const key = `${row.gate}\u0000${row.item}`
-    const existing = byKey.get(key)
-    if (existing === undefined || row.seq >= existing.seq) {
-      byKey.set(key, row)
-    }
-  }
-  return [...byKey.values()].toSorted(
-    (a, b) =>
-      a.seq - b.seq ||
-      a.gate.localeCompare(b.gate) ||
-      a.item.localeCompare(b.item),
-  )
-}
-
-const NOTE_LIMIT = 200
-
-/** First line only, whitespace-collapsed, truncated at 200 characters (1.4.2). */
-const normaliseNote = (note: string): string => {
-  const collapsed = (note.split('\n')[0] ?? '').replace(/\s+/g, ' ').trim()
-  return collapsed.length > NOTE_LIMIT
-    ? `${collapsed.slice(0, NOTE_LIMIT)}…`
-    : collapsed
-}
-
-const checkLine = (row: TCheckRow): string =>
-  `- [${row.ok ? 'x' : ' '}] ${row.item} — ${normaliseNote(row.note)} (${row.gate} gate, ${row.activityRun})`
-
-const UNCOMMITTED_SHOWN = 10
-
-/** The working-tree line the section always ends with (1.4.5). */
-const workingTreeLine = (uncommitted: readonly string[]): string => {
-  const unique = [...new Set(uncommitted)].filter((path) => path !== '')
-  if (unique.length === 0) {
-    return '- [x] every change committed — nothing uncommitted or untracked'
-  }
-  const shown = unique.slice(0, UNCOMMITTED_SHOWN)
-  const rest = unique.length - shown.length
-  const names =
-    rest > 0 ? `${shown.join(', ')}, and ${rest} more` : shown.join(', ')
-  return `- [ ] every change committed — ${unique.length} path(s) are not in this pull request: ${names}`
-}
-
-/** '## Checks' as a task list; never empty — the working-tree line always renders. */
-export const checksSection = (facts: TBodyFacts): string => {
-  const rows = collectChecks(facts.state)
-  const deduped = dedupChecks(rows)
-  const recordedItems = new Set(rows.map((row) => row.item))
-  const missingDeclared = facts.declaredChecks
-    .filter((name) => !recordedItems.has(name))
-    .toSorted()
-    .map(
-      (name) =>
-        `- [ ] ${name} — declared as a task; it did not run in this run`,
-    )
-
-  const lines = [
-    ...deduped.map(checkLine),
-    ...missingDeclared,
-    workingTreeLine(facts.uncommitted),
-  ]
-  return ['## Checks', '', ...lines].join('\n')
+  return ['## Activities', '', ...lines].join('\n')
 }
 
 // ── body assembly (1.5) ──────────────────────────────────────────────────
@@ -348,7 +186,11 @@ const removeSections = (body: string, names: readonly string[]): string => {
   return lines.filter((_, idx) => !doomed.has(idx)).join('\n')
 }
 
-/** The agent's body, with issue lines and any '## Activities'/'## Checks' removed. */
+/**
+ * The agent's body, with issue lines and any '## Activities'/'## Checks'
+ * removed. The agent cannot see check outcomes, so a '## Checks' it writes
+ * would be an unverified claim; the harness renders none of its own.
+ */
 export const agentProse = (body: string): string =>
   removeSections(body, ['activities', 'checks'])
     .split('\n')
@@ -359,7 +201,7 @@ export const agentProse = (body: string): string =>
 
 const OUT_OF_SCOPE_HEADING = /^##\s+out of scope\s*$/i
 
-/** Insert the harness sections before '## Out of scope', else append them (1.5.2). */
+/** Insert the harness section before '## Out of scope', else append it (1.5.2). */
 const withHarnessSections = (prose: string, harness: string): string => {
   if (harness === '') {
     return prose
@@ -376,13 +218,10 @@ const withHarnessSections = (prose: string, harness: string): string => {
     : `${before}\n\n${harness}\n\n${after}`
 }
 
-/** The delivered body: issue line, agent prose, harness sections (1.5.1, 1.5.2). */
+/** The delivered body: issue line, agent prose, '## Activities' (1.5.1, 1.5.2). */
 export const composedBody = (body: string, facts: TBodyFacts): string => {
   const issue = issueLine(issueRefs(facts))
   const prose = agentProse(body)
-  const harness = [activitiesSection(facts), checksSection(facts)]
-    .filter((section) => section !== '')
-    .join('\n\n')
-  const withSections = withHarnessSections(prose, harness)
+  const withSections = withHarnessSections(prose, activitiesSection(facts))
   return [issue, withSections].filter((part) => part !== '').join('\n\n')
 }

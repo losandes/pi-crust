@@ -37,7 +37,13 @@ Read `{{context_handoff_dir}}/pull_request.md` — the harness has already writt
 Write a better title and body than the draft, in your own words:
 
 - `title`: at most 72 characters, naming the outcome this run produced rather than the Activity that produced it. Do not put an issue number in it — the harness appends that reference itself, from the request and the run's own envelopes, not from your title.
-- `body`: markdown. Write `## What changed` as outcome-level bullets describing what changed and why, and `## Out of scope` when the run established one — do not restate file-by-file or line-level mechanics, which the reviewer already gets from the diff and the code review. Do **not** include an attribution line — the harness adds one to every body it delivers, before and after yours, and a second one you wrote would contradict it. Do **not** write a `closes #N` / `fixes #N` / `refs #N` line, a `## Activities` heading, or a `## Checks` heading — the harness owns the issue link and both of those sections, computes them from the run's recorded gate outcomes, and discards anything you write under those headings. Never argue that the change is safe, ready, or should be merged.
+- `body`: markdown, at most 250 words, in this order:
+  1. A summary of two to four sentences, with no heading, stating what becomes true for the people the change affects. When `{{context_handoff_dir}}/identify.md` exists, base the summary on its `## Outcome` section. Otherwise derive it from the envelopes and the draft.
+  2. `## Before` and `## After`, one or two sentences each, only when the change alters behaviour a user sees, such as CLI output or the visualizer. Omit both headings otherwise. Do not reference screenshots or images; you cannot produce them.
+  3. `## What changed`: at most five outcome-level bullets describing what changed and why. Do not restate file-by-file or line-level mechanics, which the reviewer already gets from the diff and the code review.
+  4. `## Out of scope`, only when the run established one.
+
+  Do **not** include an attribution line — the harness adds one to every body it delivers, before and after yours, and a second one you wrote would contradict it. Do **not** write a `closes #N` / `fixes #N` / `refs #N` line, a `## Activities` heading, or a `## Checks` heading — the harness owns the issue link and `## Activities`, computes them from the run's recorded outcomes, and discards anything you write under any of those headings. Never argue that the change is safe, ready, or should be merged.
 
 You run no git or `gh` command, and you push nothing. Every git and `gh` operation is the harness's; your only output is the two strings above.
 
