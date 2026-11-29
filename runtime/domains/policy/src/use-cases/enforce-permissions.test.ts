@@ -972,3 +972,59 @@ for (const scenario of [
     },
   )
 }
+
+const GLOBSTAR_CASES = [
+  { pattern: '**/*.ts', path: 'index.ts', expected: true },
+  { pattern: '**/*.ts', path: 'src/index.ts', expected: true },
+  { pattern: '**/*.ts', path: 'a/b/c.ts', expected: true },
+  { pattern: '**/*.ts', path: 'index.tsx', expected: false },
+  {
+    pattern: 'packages/api/**/*.ts',
+    path: 'packages/api/x.ts',
+    expected: true,
+  },
+  {
+    pattern: 'packages/api/**/*.ts',
+    path: 'packages/api/a/b/x.ts',
+    expected: true,
+  },
+  {
+    pattern: 'packages/api/**/*.ts',
+    path: 'packages/apix.ts',
+    expected: false,
+  },
+  {
+    pattern: 'packages/api/**/*.ts',
+    path: 'packages/api2/x.ts',
+    expected: false,
+  },
+  { pattern: '**/tests/**', path: 'tests/a.ts', expected: true },
+  { pattern: '**/tests/**', path: 'mytests/a.ts', expected: false },
+  { pattern: '**/tests/**', path: 'src/mytests/a.ts', expected: false },
+  { pattern: '**/.env*', path: '.env', expected: true },
+  { pattern: '**/.env*', path: 'a/.env.local', expected: true },
+  { pattern: 'db/**', path: 'db/a/b', expected: true },
+  { pattern: 'db/**', path: 'db', expected: false },
+  { pattern: 'a**/c', path: 'ab/c', expected: true },
+  { pattern: '**', path: 'anything/at/all', expected: true },
+] as const
+
+for (const scenario of GLOBSTAR_CASES) {
+  test(
+    [
+      `given use-cases/enforce-permissions::matchesPattern with ${scenario.pattern}`,
+      `when matching ${scenario.path}`,
+      `it should return ${scenario.expected}`,
+    ].join(', '),
+    () => {
+      // given
+      const { path, pattern, expected } = scenario
+
+      // when
+      const actual = matchesPattern(path, pattern)
+
+      // then
+      expect(actual).toEqual(expected)
+    },
+  )
+}
