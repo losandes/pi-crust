@@ -4,6 +4,7 @@ import {
   crustConfigSchema,
   DEFAULT_ACTIVITY_OPTIONS,
 } from '../../../../lib/contracts'
+import { shippedConfig } from '../../../../testing/shipped-layer'
 import { resolveActivities } from './activity-registry'
 import {
   offeredActivities,
@@ -361,5 +362,39 @@ test(
 
     // then
     expect(actual).toEqual(['build', 'review'])
+  },
+)
+
+test(
+  [
+    'given @SC2 the shipped Activities',
+    'when a Lifecycle names ux-research',
+    'it should refuse the unknown Activity and list what is offered',
+  ].join(', '),
+  () => {
+    // given
+    const config = shippedConfig()
+    // when
+    const actual = () => runnableActivities(['ux-research'], config)
+    // then
+    expect(actual).toThrow(/unknown activity\(s\): ux-research[\s\S]*offers/)
+  },
+)
+
+test(
+  [
+    'given @SC6 an Activity requesting the retired diff input',
+    'when making the chain runnable',
+    'it should refuse before any agent starts',
+  ].join(', '),
+  () => {
+    // given
+    const config = aConfig([anActivity('mine', { input: 'changes' })])
+    // when
+    const actual = () => runnableActivities(['mine'], config)
+    // then
+    expect(actual).toThrow(
+      /the Activity registry cannot run[\s\S]*activity 'mine': input 'changes'/,
+    )
   },
 )

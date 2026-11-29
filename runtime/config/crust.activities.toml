@@ -50,15 +50,6 @@ color = "purple"
 purpose = "Reproduce the reported behaviour and name its cause, with evidence."
 writes = ["{handoff}/diagnosis.md","**/*.test.*","**/*_test.*","**/test/**","**/tests/**","**/spec/**"]
 
-[activities.document]
-output = "documentOutput"
-succession = "supersedes"
-input = "changes"
-commit = true
-color = "blue"
-purpose = "Write up the change that was just made, from the diff; document only."
-writes = ["{handoff}/document.md","**/adr/","**/docs/","**/*.md","*.md"]
-
 # Distinguish established domain rules from local interpretations.
 [activities.domain-research]
 output = "researchOutput"
@@ -151,7 +142,7 @@ succession = "supersedes"
 commit = true
 color = "teal"
 purpose = "Write the tests that prove the request was implemented (after build); implement nothing else."
-writes = ["**/*.test.ts","**/*.test.tsx","**/*.spec.ts","**/__tests__/","**/tests/"]
+writes = ["*.test.*","**/*.test.*","*.spec.*","**/*.spec.*","*_test.*","**/*_test.*","test_*.py","**/test_*.py","test/","**/test/**","tests/","**/tests/**","spec/","**/spec/**","__tests__/","**/__tests__/**"]
 
 # Author tests before implementation; list test-tdd in `skip` for change tasks that require passing tests.
 [activities.test-tdd]
@@ -160,7 +151,7 @@ succession = "supersedes"
 commit = true
 color = "teal"
 purpose = "Write the tests that would prove the request was implemented (before build); implement nothing else."
-writes = ["**/*.test.ts","**/*.test.tsx","**/*.spec.ts","**/__tests__/","**/tests/"]
+writes = ["*.test.*","**/*.test.*","*.spec.*","**/*.spec.*","*_test.*","**/*_test.*","test_*.py","**/test_*.py","test/","**/test/**","tests/","**/tests/**","spec/","**/spec/**","__tests__/","**/__tests__/**"]
 prompts = "prompts/test"
 
 [activities.ux-design]
@@ -169,15 +160,6 @@ succession = "supersedes"
 color = "orange"
 purpose = "Specify an interface precisely enough to implement without inventing UX."
 writes = ["{handoff}/ux-design.md"]
-tools = ["bash","edit","read","write","web_enable","web_search","fetch_content","source_check"]
-
-# Distinguish user needs from proposed features.
-[activities.ux-research]
-output = "researchOutput"
-succession = "supersedes"
-color = "cyan"
-purpose = "Establish what users need, experience, and struggle with."
-writes = ["{handoff}/ux-research.md"]
 tools = ["bash","edit","read","write","web_enable","web_search","fetch_content","source_check"]
 
 # Select and execute the smallest suitable Activity chain.

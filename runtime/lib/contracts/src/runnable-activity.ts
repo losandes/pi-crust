@@ -64,8 +64,6 @@ export type TActivityContext = Readonly<{
    * only question an interval cannot answer once two things share it.
    */
   cohort: readonly string[]
-  /** HEAD as it was before this run committed anything, for `document` */
-  baseline: string
   /**
    * What each activity decided, in order — the record, not a running total.
    *

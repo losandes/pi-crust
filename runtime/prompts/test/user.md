@@ -10,6 +10,10 @@
 
 {{previous_envelope}}
 
+### previous_envelopes
+
+{{previous_envelopes}}
+
 ### context_handoff_dir
 
 {{context_handoff_dir}}
@@ -28,7 +32,7 @@ Do not reject over style, completeness you do not need, or work you would have d
 
 ## Task
 
-Write the tests that would prove the work described in `prompt` was done correctly, guided by `previous_envelope` if it carries a plan.
+Write the tests that would prove the work described in `prompt` was done correctly, guided by the plan when `previous_envelopes` carries one.
 
 1. Find the identify output before anything else. It is in `<context_handoff_dir>/identify.md` when `identify` ran in this run; when it ran in an earlier one, its content might be copied into `prompt` or in a ticket the prompt references — a `## Success criteria` list, a `## Scenarios` section of Gherkin, or both. Read whichever you find and treat it exactly as you would the document: the criteria are numbered `SC<n>` and the scenarios are the cases you owe. If both are present and they disagree, the handoff document governs, and say in `unresolved` that the copy in `prompt` differs. If neither carries success criteria, say so in `facts` rather than inferring them from the request.
 2. A `## Scenarios` section holds Gherkin written before anything was built, each `Scenario` tagged `@SC<n>` with the success criterion it refines. Those scenarios are the cases you owe: write one test per scenario, in this repository's own test style rather than in Gherkin, and name the criterion in the test name or a comment so a reviewer can trace it. They are stated in the vocabulary of whoever is affected, so translating a step into a call at the boundary is your job — changing what the step claims is not. Cover what the scenarios do not reach as well; they are a floor, not the whole suite.
@@ -37,9 +41,17 @@ Write the tests that would prove the work described in `prompt` was done correct
 5. Run them, and read which case you are in rather than assuming one. If the implementation is not there yet they will fail: that red is the work product, so report it and do not weaken them to make it go away. If the change has already been built they will pass, and a test that has passed from the moment it was written has not yet been shown to test anything — so for each test covering a reported defect, or guarding against its return, prove the red: revert or mutate the behaviour under test, confirm the test fails and that the failure names the cause rather than an import error, then restore it and re-run to confirm green before you report. Record what you reverted and what failed in `facts`. Leaving the implementation reverted fails the activity run, so restore it even if you abandon the attempt.
 6. Emit your `Report` JSON.
 
+### Earlier work in this run
+
+`previous_envelopes` carries the latest report of every Activity that ran before you in this run, each under a `## from <activity>` heading. `previous_envelope` is only the most recent of them, and after a build it is the build's report, not the plan. Read every entry before you write anything.
+
+- When there is a `## from plan` entry: write your tests from that plan. Read in full the plan document its `artifacts` lists. This applies when `build` ran after `plan`.
+- When there is a `## from diagnose` entry: its `reproducing_test` is the test the next section governs. This applies when `plan` ran after `diagnose`.
+- When `previous_envelopes` is `(none)`, no Activity ran before you: work from `prompt`. An Activity named above that did not run is not a reason to report `status: "fail"`.
+
 ### When a diagnosis came first
 
-A bug-fix chain reaches you after a diagnosis, and its context may carry `reproducing_test` — the path to a test a diagnostician already wrote and already watched fail for the cause it found.
+A bug-fix chain reaches you after a diagnosis, and the `## from diagnose` entry of `previous_envelopes` carries `reproducing_test` — the path to a test a diagnostician already wrote and already watched fail for the cause it found.
 
 That test is evidence, not a draft. **Do not rewrite it, rename it, move it, or soften it.** It is the one artifact proving the bug exists, and a second test written from the same symptom either duplicates it or quietly contradicts it — and a contradiction here is a builder told two different things about what "fixed" means.
 

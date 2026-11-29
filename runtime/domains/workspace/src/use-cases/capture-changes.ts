@@ -4,8 +4,7 @@
  * "What changed since main" is not a judgement call — it is two git commands
  * and a subtraction. So it is code, and an agent is only handed the result. The
  * capture writes the full diff into `context_handoff/` and returns a
- * TChangeSet; `changesAsEnvelope` adapts that into the one door every agent
- * handoff uses.
+ * TChangeSet.
  *
  * The base is resolved, not assumed. Off the base branch the diff covers the
  * whole branch plus the working tree; on it, the uncommitted tree; and on a
@@ -20,7 +19,6 @@ import type {
   TBaseRef,
   TChangeCapture,
   TChangeSet,
-  TChangesOutput,
   TRun,
 } from '../../../../lib/contracts'
 import { baseRefLabel } from '../../../../lib/contracts'
@@ -124,28 +122,5 @@ export const captureChanges = (
     stat,
     diffPath,
     truncated,
-  }
-}
-
-/** Wrap a captured change so an agent can be handed it directly. */
-export const changesAsEnvelope = (
-  changes: TChangeSet,
-  notes = '',
-): TChangesOutput => {
-  const total = changes.files.length + changes.untracked.length
-  const label = baseRefLabel(changes.base)
-  return {
-    status: 'success',
-    summary:
-      `${total} file(s) changed since ${label} ` +
-      `(+${changes.insertions} -${changes.deletions})`,
-    artifacts: [changes.diffPath],
-    notes_for_next_agent: notes,
-    base: `${label} @ ${git.shortSha(changes.base.commit)} — ${changes.base.reason}`,
-    changed_files: [...changes.files, ...changes.untracked],
-    insertions: changes.insertions,
-    deletions: changes.deletions,
-    stat: changes.stat,
-    diff_path: changes.diffPath,
   }
 }

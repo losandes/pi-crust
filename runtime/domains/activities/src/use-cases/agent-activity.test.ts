@@ -224,7 +224,6 @@ const aCtx = (
   previousStep: undefined,
   upstream: [],
   cohort: [],
-  baseline: '',
   outcomes: [],
   feedback: [],
   ...overrides,
@@ -274,81 +273,6 @@ test.skipIf(SKIP_INTEGRATION)(
       /'build' will not start/,
     )
     expect(calls).toEqual([])
-  },
-)
-
-test.skipIf(SKIP_INTEGRATION)(
-  [
-    'given use-cases/activities/agent-activity::agentActivity',
-    "when config.input is 'changes' and something changed since the baseline",
-    'it should capture the change, log it, and hand the agent the diff as its previous envelope',
-  ].join(', '),
-  async () => {
-    // given
-    const repoRoot = aRepo()
-    writeFileSync(join(repoRoot, 'README.md'), 'after\n')
-    const run = aRun(repoRoot)
-    const logs: Record<string, unknown>[] = []
-    const handle: TActivityRunHandle = {
-      activityRun: anActivityRun(),
-      log: (payload) => {
-        // biome-ignore lint/plugin/no-array-mutation: recording what was logged is the test
-        logs.push(payload)
-      },
-    }
-    const { ports } = fakePorts({
-      run: async () => aPiResult(JSON.stringify(aContextEnvelope())),
-    })
-    const activity = agentActivity(
-      anActivity({ input: 'changes' }),
-      OPTIONS,
-      ports,
-    )
-    const was = process.cwd()
-    process.chdir(repoRoot)
-
-    try {
-      // when
-      const result = await activity.execute(aCtx(run), handle)
-
-      // then
-      expect(result.accepted).toBe(true)
-      expect(logs[0]?.files).toBe(1)
-    } finally {
-      process.chdir(was)
-    }
-  },
-)
-
-test.skipIf(SKIP_INTEGRATION)(
-  [
-    'given use-cases/activities/agent-activity::agentActivity',
-    "when config.input is 'changes' and nothing has changed since the baseline",
-    'it should throw before any agent call',
-  ].join(', '),
-  async () => {
-    // given — a clean repo, never touched after its first commit
-    const repoRoot = aRepo()
-    const run = aRun(repoRoot)
-    const handle = aHandle(anActivityRun())
-    const { ports, calls } = fakePorts()
-    const activity = agentActivity(
-      anActivity({ input: 'changes' }),
-      OPTIONS,
-      ports,
-    )
-    const was = process.cwd()
-    process.chdir(repoRoot)
-
-    try {
-      // when, then
-      await expect(activity.execute(aCtx(run), handle)).rejects.toThrow(
-        /nothing changed since/,
-      )
-      expect(calls).toEqual([])
-    } finally {
-      process.chdir(was)
-    }
   },
 )
 
@@ -491,7 +415,6 @@ for (const entry of [
   {
     name: 'a judge with a run change',
     judge: true,
-    captured: false,
     base: '',
     changed: true,
     expected: 'run.ts',
@@ -500,7 +423,6 @@ for (const entry of [
   {
     name: 'a judge with no remaining run change',
     judge: true,
-    captured: false,
     base: '',
     changed: false,
     expected: 'working.ts',
@@ -509,7 +431,6 @@ for (const entry of [
   {
     name: 'a judge with an explicit scope',
     judge: true,
-    captured: false,
     base: 'README.md',
     changed: true,
     expected: 'README.md',
@@ -518,37 +439,9 @@ for (const entry of [
   {
     name: 'a non-judging Activity',
     judge: false,
-    captured: false,
     base: '',
     changed: true,
     expected: 'working.ts',
-    reads: 0,
-  },
-  {
-    name: 'a judge that also captures changes',
-    judge: true,
-    captured: true,
-    base: '',
-    changed: true,
-    expected: 'run.ts',
-    reads: 1,
-  },
-  {
-    name: 'a capturing judge with no remaining run change',
-    judge: true,
-    captured: true,
-    base: '',
-    changed: false,
-    expected: 'README.md',
-    reads: 1,
-  },
-  {
-    name: 'a capturing judge with an explicit scope',
-    judge: true,
-    captured: true,
-    base: 'README.md',
-    changed: true,
-    expected: 'README.md',
     reads: 0,
   },
 ]) {
@@ -599,7 +492,6 @@ for (const entry of [
         anActivity(
           {
             output: entry.judge ? 'reviewOutput' : 'genericOutput',
-            input: entry.captured ? 'changes' : 'upstream',
           },
           entry.judge ? reviewOutput : genericOutput,
         ),
@@ -611,10 +503,7 @@ for (const entry of [
         process.chdir(repoRoot)
         writeFileSync(join(repoRoot, 'README.md'), 'after\n')
         // when
-        await activity.execute(
-          aCtx(run, { baseline: 'HEAD' }),
-          aHandle(anActivityRun()),
-        )
+        await activity.execute(aCtx(run), aHandle(anActivityRun()))
         // then
         expect(renders[0]?.changed_files).toBe(entry.expected)
         expect(reads).toHaveLength(entry.reads)

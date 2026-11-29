@@ -55,7 +55,6 @@ export const terminalContext = (run: TRun): TActivityContext => ({
   previousStep: undefined,
   upstream: [],
   cohort: [],
-  baseline: '',
   outcomes: [],
   feedback: [],
 })

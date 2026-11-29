@@ -7,7 +7,7 @@ import { configText, tomlText } from '../../../../testing/config-document'
 /**
  * `run-workflow.ts` (COVERAGE-WORKFLOW-DRIVERS.md).
  *
- * `spentAlready`, `pinBaseline` and `runPlannedChain` are unit-tested
+ * `spentAlready` and `runPlannedChain` are unit-tested
  * directly. `runWorkflow` itself builds its Activities from
  * `crust.activities.toml` through `runnableActivities`, which resolves to
  * `agentActivity` with its live `TAgentPorts` default. Most scenarios here
@@ -35,7 +35,6 @@ import { configText, tomlText } from '../../../../testing/config-document'
  */
 
 import { expect, test } from 'bun:test'
-import { execFileSync } from 'node:child_process'
 import {
   existsSync,
   mkdirSync,
@@ -65,7 +64,6 @@ import { emptyUsage } from '../../../agents'
 import { createTracer } from '../../../trace'
 import {
   ledgerSeed,
-  pinBaseline,
   runPlannedChain,
   runWorkflow,
   spentAlready,
@@ -213,17 +211,6 @@ test.skipIf(SKIP_INTEGRATION)(
 
 const MODEL = 'anthropic/claude-haiku-4-5'
 
-/** `process.cwd()`-sensitive helpers (`isRepo`, `rev`) need a real chdir. */
-const inDir = <TResult>(dir: string, body: () => TResult): TResult => {
-  const was = process.cwd()
-  process.chdir(dir)
-  try {
-    return body()
-  } finally {
-    process.chdir(was)
-  }
-}
-
 test(
   [
     'given use-cases/run-workflow::spentAlready',
@@ -304,42 +291,6 @@ test(
     // --run-id join carries what the trace already spent
     expect(ledgerSeed(cfg, 'aaaa1111', true)).toEqual([])
     expect(ledgerSeed(cfg, 'aaaa1111', false)).toEqual(['build'])
-  },
-)
-
-test.skipIf(SKIP_INTEGRATION)(
-  [
-    'given use-cases/run-workflow::pinBaseline',
-    'when the chain names document and the workspace is a git repository',
-    'it should pin HEAD; off a repository, it should pin nothing',
-  ].join(', '),
-  () => {
-    // given — a repository with one commit, and a bare directory with none
-    const repo = realpathSync(
-      mkdtempSync(join(tmpdir(), 'crust-run-workflow-pin-repo-')),
-    )
-    const git = (...args: readonly string[]) =>
-      execFileSync('git', args, { cwd: repo, encoding: 'utf8' })
-    git('init', '-q', '-b', 'main')
-    git('config', 'user.email', 'tester@example.com')
-    git('config', 'user.name', 'tester')
-    git('config', 'commit.gpgsign', 'false')
-    writeFileSync(join(repo, 'README.md'), 'hello\n')
-    git('add', '-A')
-    git('commit', '-qm', 'first')
-    const notARepo = mkdtempSync(
-      join(tmpdir(), 'crust-run-workflow-pin-plain-'),
-    )
-
-    // when
-    const pinned = inDir(repo, () => pinBaseline(['build', 'document']))
-    const unpinned = inDir(notARepo, () => pinBaseline(['build', 'document']))
-    const noDocument = inDir(repo, () => pinBaseline(['build']))
-
-    // then
-    expect(pinned.length).toBeGreaterThan(0)
-    expect(unpinned).toEqual('')
-    expect(noDocument).toEqual('')
   },
 )
 
@@ -1365,7 +1316,6 @@ test(
         previousStep: undefined,
         upstream: [],
         cohort: [],
-        baseline: '',
         outcomes: [],
         feedback: [],
       },
@@ -2109,7 +2059,6 @@ test(
         previousStep: undefined,
         upstream: [],
         cohort: [],
-        baseline: '',
         outcomes: [],
         feedback: [],
       },
@@ -2164,7 +2113,6 @@ test(
         previousStep: undefined,
         upstream: [],
         cohort: [],
-        baseline: '',
         outcomes: [],
         feedback: [],
       },

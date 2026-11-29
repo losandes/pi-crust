@@ -45,7 +45,7 @@ CRUST_CONFIG=path/to/pi-crust.toml crust run "<prompt>" --lifecycle <name>
 
 Confirm the selected repository file declares real [verification tasks](../references/config.md#tasks) before relying on the run's checks.
 
-`--scope` says what the judging Activities judge: `outcome-review`, `code-review` and `document` all read it, and so does `crust verify`.
+`--scope` says what the judging Activities judge: `outcome-review` and `code-review` read it, and so does `crust verify`.
 
 ```bash
 crust run "the stats refactor" --activities code-review --scope HEAD~3..HEAD   # a range

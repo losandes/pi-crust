@@ -26,10 +26,6 @@ thinking = "high"
 model = "anthropic/claude-opus-5-5"
 thinking = "medium"
 
-[activities.document]
-model = "openai/gpt-6.2-sol"
-thinking = "low"
-
 [activities.domain-research]
 model = "anthropic/claude-fable-5-2"
 thinking = "high"
@@ -75,10 +71,6 @@ model = "openai/gpt-6.2-sol"
 thinking = "medium"
 
 [activities.ux-design]
-model = "anthropic/claude-fable-5-2"
-thinking = "high"
-
-[activities.ux-research]
 model = "anthropic/claude-fable-5-2"
 thinking = "high"
 

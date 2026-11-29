@@ -167,7 +167,6 @@ Any Activity can run on its own or in a chain you name with `--activities`, whet
 | `test`           | Write the tests that prove the request was implemented (after build); implement nothing else        |
 | `outcome-review` | Confirm that what was built is what was asked for; change nothing                                   |
 | `code-review`    | Judge the change against this repository's ratified conventions, through its own review skill       |
-| `document`       | Write up the change that was just made, from the diff; document only                                |
 
 **Research, when the problem is that nobody knows yet.** Each discipline establishes what is true in its own subject and decides nothing — "find out" and "decide" are different jobs, and a stage asked to do both will quietly do the second while appearing to do the first.
 
@@ -175,7 +174,6 @@ Any Activity can run on its own or in a chain you name with `--activities`, whet
 | -------------------- | ----------------------------------------------------------- |
 | `technical-research` | Establish what is technically true, feasible, and evidenced |
 | `domain-research`    | Model the domain and the rules that actually govern it      |
-| `ux-research`        | Establish what users need, experience, and struggle with    |
 | `security-research`  | Establish how this could fail, be misused, or be attacked   |
 | `data-research`      | Establish what the data can show, and what it cannot        |
 

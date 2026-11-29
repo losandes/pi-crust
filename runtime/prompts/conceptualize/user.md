@@ -10,6 +10,10 @@
 
 {{previous_envelope}}
 
+### previous_envelopes
+
+{{previous_envelopes}}
+
 ### context_handoff_dir
 
 {{context_handoff_dir}}
@@ -29,6 +33,14 @@ Do not reject over style, completeness you do not need, or work you would have d
 ## Task
 
 Decide what the solution must mean and do, compare the approaches worth comparing, and write it to `{{output_document}}`. Then emit your `Report` JSON.
+
+### Earlier work in this run
+
+`previous_envelopes` carries the latest report of every Activity that ran before you in this run, each under a `## from <activity>` heading. `previous_envelope` is only the most recent of them. Read every entry before you decide anything.
+
+- When there is a `## from identify` entry: satisfy every entry of its `success_criteria`, respect every entry of its `constraints`, and leave what its `out_of_scope` lists outside your architecture. `{{context_handoff_dir}}/identify.md` states the same criteria numbered `SC<n>`; read it.
+- When there is a `## from scout` entry, or an entry whose Activity name ends in `-research`: use its `findings` as what is already established, and name in `facts` each one your architecture depends on.
+- When `previous_envelopes` is `(none)`, no Activity ran before you: work from `prompt`. An Activity named above that did not run is not a reason to report `status: "fail"`.
 
 ## Report
 

@@ -5,6 +5,7 @@ import {
   mkdirSync,
   mkdtempSync,
   rmSync,
+  writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -26,6 +27,7 @@ for (const [name, destination] of [
   ['crust.lifecycles.machine.example.toml', 'crust.lifecycles.toml'],
   ['crust.activities.bic.example.toml', 'crust.activities.toml'],
   ['crust.activities.econ.example.toml', 'crust.activities.toml'],
+  ['crust.activities.value.example.toml', 'crust.activities.toml'],
   ['pi-crust.example.toml', 'pi-crust.toml'],
 ] as const) {
   test(
@@ -108,7 +110,7 @@ test(
     // then
     expect(faults).toEqual([])
     expect(missing).toEqual([])
-    expect(cfg.activities).toHaveLength(21)
+    expect(cfg.activities).toHaveLength(19)
     expect(cfg.planners).toHaveLength(2)
     expect(cfg.terminal).toHaveLength(1)
   },
@@ -251,3 +253,43 @@ test(
     )
   },
 )
+
+for (const complete of [false, true]) {
+  test(
+    [
+      `given @SC3 a ${complete ? 'complete custom' : 'leftover assignment-only'} document table`,
+      'when loading the machine configuration over the shipped package',
+      `it should ${complete ? 'offer the custom Activity' : 'name the file and explain the retired Activity'}`,
+    ].join(', '),
+    () => {
+      // given
+      const directory = mkdtempSync(join(tmpdir(), 'crust-retired-activity-'))
+      try {
+        const path = join(directory, 'crust.activities.toml')
+        writeFileSync(
+          path,
+          complete
+            ? '[activities.document]\npurpose = "Write our docs"\nwrites = ["docs/"]\n'
+            : '[activities.document]\nmodel = "provider/model"\nthinking = "high"\n',
+        )
+        const env = { ...shippedEnv(), CRUST_MACHINE_CONFIG: directory }
+        // when
+        const actual = () => loadConfigWithNotes(EMPTY_REPOSITORY_PATH, env)
+        // then
+        if (complete) {
+          const config = actual().config
+          expect(config.activities).toHaveLength(20)
+          expect(config.activities.map((entry) => entry.name)).toContain(
+            'document',
+          )
+        } else {
+          expect(actual).toThrow(path)
+          expect(actual).toThrow('activities.document')
+          expect(actual).toThrow('no longer ships')
+        }
+      } finally {
+        rmSync(directory, { recursive: true, force: true })
+      }
+    },
+  )
+}

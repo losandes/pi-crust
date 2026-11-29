@@ -15,7 +15,6 @@ import {
   activityRunParams,
   crustConfigSchema,
   DEFAULT_ACTIVITY_OPTIONS,
-  genericOutput,
   reviewOutput,
 } from '../../../../lib/contracts'
 import { SKIP_INTEGRATION } from '../../../../testing/integration'
@@ -174,7 +173,6 @@ const ctxFor = (run: TRun): TActivityContext => ({
   previousStep: undefined,
   upstream: [],
   cohort: [],
-  baseline: '',
   outcomes: [],
   feedback: [],
 })
@@ -243,13 +241,7 @@ const deliver = async (run: TRun, terminal = shippedTerminal()) => {
   ).deliver(ctxFor(traced), aHandle())
   return { result, created, pushes, updated, events }
 }
-const execute = async (
-  run: TRun,
-  judge: boolean,
-  base = '',
-  baseline = '',
-  calls: string[] = [],
-) => {
+const execute = async (run: TRun, base = '', calls: string[] = []) => {
   const renders: Readonly<Record<string, string>>[] = []
   const logs: Record<string, unknown>[] = []
   const ports: TAgentPorts = {
@@ -282,7 +274,9 @@ const execute = async (
           risks: [],
           objective_met: { met: true, evidence: 'fixture' },
           regress_to: { activity: '', because: '' },
-          ...(judge ? { approved: true, findings: [], blocking: [] } : {}),
+          approved: true,
+          findings: [],
+          blocking: [],
         }),
         returncode: 0,
         sessionId: 's1',
@@ -300,25 +294,24 @@ const execute = async (
         name: 'build',
         purpose: 'Implement the requested change',
         prompts: '.',
-        output: judge ? 'reviewOutput' : 'genericOutput',
-        input: judge ? 'upstream' : 'changes',
+        output: 'reviewOutput',
         commit: false,
       }),
-      spec: judge ? reviewOutput : genericOutput,
+      spec: reviewOutput,
       gates: [],
     },
     { ...DEFAULT_ACTIVITY_OPTIONS, base },
     ports,
   )
-  await activity.execute({ ...ctxFor(run), baseline }, aHandle(logs))
+  await activity.execute(ctxFor(run), aHandle(logs))
   return { renders, logs, calls }
 }
 
-for (const scenario of [2, 3, 4, 5]) {
+for (const scenario of [2, 3, 5]) {
   test.skipIf(SKIP_INTEGRATION)(
     [
       `given @SC${scenario} a clone whose default branch is dev and has no main`,
-      `when ${scenario === 2 ? 'delivering feature' : scenario === 3 ? 'delivering dev itself' : scenario === 4 ? 'measuring the run without a baseline' : 'judging an omitted-left range'}`,
+      `when ${scenario === 2 ? 'delivering feature' : scenario === 3 ? 'delivering dev itself' : 'judging an omitted-left range'}`,
       'it should use dev without any operator configuration',
     ].join(', '),
     async () => {
@@ -344,15 +337,9 @@ for (const scenario of [2, 3, 4, 5]) {
             expect(actual.created).toEqual([])
             expect(actual.updated).toEqual([])
           }
-        } else if (scenario === 4) {
-          const actual = await execute(run, false)
-          // then
-          expect(actual.logs[0]?.base).toMatch(/^dev @/)
-          expect(actual.logs[0]?.reason).toContain('dev')
-          expect(actual.renders[0]?.changed_files).toBe('feature.txt')
         } else {
-          const explicit = await execute(run, true, 'dev...HEAD')
-          const actual = await execute(run, true, '...HEAD')
+          const explicit = await execute(run, 'dev...HEAD')
+          const actual = await execute(run, '...HEAD')
           // then
           expect(actual.renders[0]?.changed_files).toBe(
             explicit.renders[0]?.changed_files,
@@ -367,11 +354,11 @@ for (const scenario of [2, 3, 4, 5]) {
   )
 }
 
-for (const scenario of [2, 3, 4, 5]) {
+for (const scenario of [2, 3, 5]) {
   test.skipIf(SKIP_INTEGRATION)(
     [
       `given @SC7 a dev clone with main older than dev (SC${scenario})`,
-      'when delivering, measuring or judging with no explicit base',
+      'when delivering or judging with no explicit base',
       'it should ignore both main and origin/main',
     ].join(', '),
     async () => {
@@ -402,16 +389,9 @@ for (const scenario of [2, 3, 4, 5]) {
             expect(actual.pushes).toEqual([])
             expect(actual.created).toEqual([])
           }
-        } else if (scenario === 4) {
-          const actual = await execute(run, false)
-          // then
-          expect(actual.logs[0]?.base).toMatch(/^dev @/)
-          expect(actual.logs[0]?.reason).toContain('dev')
-          expect(JSON.stringify(actual.logs)).not.toContain('main')
-          expect(actual.renders[0]?.changed_files).toBe('feature.txt')
         } else {
-          const explicit = await execute(run, true, 'dev...HEAD')
-          const actual = await execute(run, true, '...HEAD')
+          const explicit = await execute(run, 'dev...HEAD')
+          const actual = await execute(run, '...HEAD')
           // then
           expect(actual.renders[0]?.changed_files).toBe(
             explicit.renders[0]?.changed_files,
@@ -504,7 +484,7 @@ const terminalForTier = (source: string, missing = false): TTerminalConfig => {
   }
 }
 
-for (const operation of ['delivery', 'measurement', 'range']) {
+for (const operation of ['delivery', 'range']) {
   for (const tier of tiers.filter(
     (one) => operation !== 'delivery' || one.source !== 'flag',
   )) {
@@ -534,19 +514,9 @@ for (const operation of ['delivery', 'measurement', 'range']) {
             expect(actual.events.at(-1)?.payload).toMatchObject({
               base: tier.name,
             })
-          } else if (operation === 'measurement') {
-            const actual = await execute(
-              run,
-              false,
-              tier.source === 'flag' ? 'hotfix' : '',
-            )
-            // then
-            expect(actual.logs[0]?.base).toMatch(new RegExp(`^${tier.name} @`))
-            expect(actual.logs[0]?.reason).toContain(tier.name)
-            expect(actual.renders[0]?.changed_files).toBe(tier.paths.join('\n'))
           } else {
             const scope = tier.source === 'flag' ? 'hotfix...HEAD' : '...HEAD'
-            const actual = await execute(run, true, scope)
+            const actual = await execute(run, scope)
             const selection = selectRange(resolveBaseBranch(cfg, ''))(scope)
             // then
             expect(selection.from).toBe(tier.name)
@@ -601,23 +571,12 @@ for (const operation of ['delivery', 'measurement', 'range']) {
             expect(actual.events.at(-1)?.payload).toMatchObject({
               base: missing,
             })
-          } else if (operation === 'measurement') {
-            const actual = execute(
-              run,
-              false,
-              tier.source === 'flag' ? 'gone' : '',
-              '',
-              calls,
-            )
-            await expect(actual).rejects.toThrow(`base ref '${missing}'`)
-            await expect(actual).rejects.toThrow(tier.phrase)
-            expect(calls).toEqual([])
           } else {
             const scope = tier.source === 'flag' ? 'gone...HEAD' : '...HEAD'
             const actual = () => selectRange(resolveBaseBranch(cfg, ''))(scope)
             expect(actual).toThrow(`base ref '${missing}'`)
             expect(actual).toThrow(tier.phrase)
-            await expect(execute(run, true, scope, '', calls)).rejects.toThrow(
+            await expect(execute(run, scope, calls)).rejects.toThrow(
               tier.phrase,
             )
             expect(calls).toEqual([])
@@ -651,12 +610,10 @@ for (const noRemote of [false, true]) {
         const actual = select('...HEAD')
         const explicit = select('main...HEAD')
         const delivery = await deliver(run)
-        const measurement = await execute(run, false)
         // then
         expect({ ...actual, spec: '' }).toEqual({ ...explicit, spec: '' })
         expect(actual.paths).toEqual(['feature.txt'])
         expect(actual.from).toBe('main')
-        expect(measurement.logs[0]?.base).toMatch(/^main @/)
         expect(delivery.events.at(-1)?.payload).toMatchObject({ base: 'main' })
         if (noRemote) {
           expect(delivery.result.action).toBe('refused')
@@ -673,33 +630,3 @@ for (const noRemote of [false, true]) {
     },
   )
 }
-
-test.skipIf(SKIP_INTEGRATION)(
-  [
-    'given @SC9 a recorded run baseline and a conflicting explicit base',
-    'when measuring the change',
-    'it should keep the pinned baseline ahead of all branch tiers',
-  ].join(', '),
-  async () => {
-    // given
-    const { root, work } = devRepo({ tiered: true })
-    const cwd = process.cwd()
-    try {
-      process.chdir(work)
-      const run = aRun(root, work, cfgWith(terminalForTier('configuration')))
-      // when
-      const actual = await execute(
-        run,
-        false,
-        'gone',
-        git(work, 'rev-parse', 'hotfix'),
-      )
-      // then
-      expect(actual.renders[0]?.changed_files).toBe('feature.txt')
-      expect(actual.logs[0]?.base).toMatch(/^[a-f0-9]{7} @/)
-    } finally {
-      process.chdir(cwd)
-      rmSync(root, { recursive: true, force: true })
-    }
-  },
-)

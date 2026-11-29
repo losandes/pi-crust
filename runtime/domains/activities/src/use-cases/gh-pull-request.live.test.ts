@@ -228,7 +228,6 @@ const aCtx = (
     previousStep: undefined,
     upstream: [],
     cohort: [],
-    baseline: '',
     outcomes: [],
     feedback: [],
     ...extra,

@@ -67,7 +67,6 @@ export {
 } from './src/config'
 export type {
   TBuildOutput,
-  TChangesOutput,
   TEnvelopeBase,
   TEnvelopeSpec,
   TImportOutput,

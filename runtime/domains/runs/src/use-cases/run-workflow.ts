@@ -3,8 +3,8 @@
  *
  * A workflow built from activities is its activity list and nothing else, so the list is
  * the only thing each script declares. Everything structural — validating the
- * roster before anything spawns, minting or resuming the session, pinning the
- * baseline, recording the ask, folding the activities, settling the run — happens
+ * roster before anything spawns, minting or resuming the session, recording
+ * the ask, folding the activities, settling the run — happens
  * here, once.
  *
  * Hand-written workflows still exist, and should: a conditional tail is real
@@ -54,13 +54,7 @@ import {
 } from '../../../planning'
 import { recordRunStart } from '../../../policy'
 import { readRunState, runLink, visualizerIsUp } from '../../../trace'
-import {
-  isRepo,
-  repoRoot,
-  resolveDataPaths,
-  rev,
-  shortSha,
-} from '../../../workspace'
+import { repoRoot, resolveDataPaths } from '../../../workspace'
 import { resolveDecisionAnswer } from '../data/resolve-decision-answer'
 import type { TAttemptLedger } from './attempts'
 import { attemptLedger } from './attempts'
@@ -134,15 +128,6 @@ export const ledgerSeed = (
   resuming: boolean,
   root: string = resolve(repoRoot()),
 ): readonly string[] => (resuming ? [] : spentAlready(cfg, runId, root))
-
-/**
- * HEAD before this run commits anything, for the documenter's diff.
- *
- * Only pinned when a activity needs it: a repository with no commit yet cannot
- * resolve HEAD, and a chain that never documents should not fail on that.
- */
-export const pinBaseline = (names: readonly string[]): string =>
-  names.includes('document') && isRepo() ? rev('HEAD') : ''
 
 /**
  * Run the chain an operator planned, inside the run that planned it.
@@ -437,8 +422,6 @@ export const runWorkflow = async (
       ])
     }
 
-    const baseline = pinBaseline(names)
-
     const wholeChain = [
       ...(importing ? [IMPORT_NAME] : []),
       ...names,
@@ -447,9 +430,7 @@ export const runWorkflow = async (
     await recordRequest(
       run,
       args.prompt,
-      baseline === ''
-        ? { activities: wholeChain.join(' -> ') }
-        : { activities: wholeChain.join(' -> '), baseline: shortSha(baseline) },
+      { activities: wholeChain.join(' -> ') },
       (handle) =>
         recordRunStart(agentPorts ?? liveAgent)(
           run,
@@ -481,7 +462,6 @@ export const runWorkflow = async (
         ...(replayed?.upstream ?? []),
       ],
       cohort: [],
-      baseline,
       outcomes: [],
       feedback: [],
     }

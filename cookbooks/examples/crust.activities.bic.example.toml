@@ -30,10 +30,6 @@ thinking = "xhigh"
 model = "anthropic/claude-opus-5-5"
 thinking = "xhigh"
 
-[activities.document]
-model = "google/gemini-4-argon"
-thinking = "high"
-
 [activities.domain-research]
 model = "anthropic/claude-fable-5-2"
 thinking = "xhigh"
@@ -85,10 +81,6 @@ thinking = "max"
 [activities.ux-design]
 model = "openai/gpt-6-astra"
 thinking = "xhigh"
-
-[activities.ux-research]
-model = "anthropic/claude-fable-5-2"
-thinking = "high"
 
 [planners.operator]
 model = "anthropic/claude-opus-5-5"
