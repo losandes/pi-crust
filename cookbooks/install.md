@@ -23,11 +23,7 @@ crust init
 
 ## What is installed
 
-A fresh install creates exactly one file:
-
-| File            | Ownership                                                                                |
-| --------------- | ---------------------------------------------------------------------------------------- |
-| `pi-crust.toml` | Repository configuration, written only when absent; every example task is commented out. |
+A fresh install creates `pi-crust.toml`, the pi-crust configuration file for the repository. Its example tasks are commented out.
 
 The repository's only pi-crust configuration file is `pi-crust.toml`. Defaults, Activities and lifecycles are read live from `<pi-crust>/runtime/config/`, then `~/.pi-crust/config/`, then that repository file. A package update reaches the next command without re-stamping. See the [configuration reference](../references/config.md).
 
@@ -40,9 +36,7 @@ crust update
 # Or: crust init --refresh
 ```
 
-An existing `pi-crust.toml` is never overwritten, even with `--refresh` or `--force`. Setup has no other file to refresh, so `--refresh` changes nothing. A `.pi-crust/data/` ignore rule or a credential example written by an earlier setup is left untouched; pi-crust no longer maintains either. `--force` is a deprecated alias through 0.1.x, scheduled for removal in 0.2.0.
-
-Old pointer files are left byte-identical. The explicit cleanup of obsolete stamped runtime paths is unchanged; legacy configuration and prompt directories are not cleanup candidates. The trace database and sessions are never migrated by installation.
+Repeated setup creates `pi-crust.toml` when absent and clears obsolete stamped runtime paths. Existing repository files and run history are preserved. `--refresh` is accepted for compatibility; `--force` is its deprecated alias through 0.1.x, scheduled for removal in 0.2.0.
 
 To generate the repository file separately, use `make-config.ts`. Unlike the installer, that command's explicit `--force` replaces the one TOML file; review and preserve existing contents first.
 

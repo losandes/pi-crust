@@ -237,7 +237,7 @@ The package and machine directories each hold `crust.config.toml`, `crust.activi
 
 ### `crust init`
 
-`crust init` writes `pi-crust.toml` when it is absent and nothing else: no Git ignore rule and no credential example. It never overwrites an existing `pi-crust.toml`, writes nothing under the repository's `.pi-crust/`, creates no configuration directory or prompt files, and leaves an existing `.gitignore` and `justfile` untouched. Package and machine defaults are read on every command, so `crust update` (or `crust init --refresh`) is never needed to pick up a new release's defaults; both repeat setup.
+`crust init` creates `pi-crust.toml`, the pi-crust configuration file for the repository, when absent. Commands read package and machine defaults on every invocation. `crust update` (or `crust init --refresh`) repeats setup and clears obsolete stamped runtime paths.
 
 Run data does not live in the repository. The trace database and session directories go to `~/.pi-crust/data/`, shared by every repository on the machine, unless `defaults.data_dir` says otherwise.
 

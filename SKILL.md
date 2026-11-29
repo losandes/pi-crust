@@ -121,7 +121,7 @@ Each does one thing. Public commands use `crust`; `make-config.ts` is invoked by
 | Add a Lifecycle or an Activity                                     | edit the appropriate table in `~/.pi-crust/config/` or `pi-crust.toml` |
 | Boot the trace UI                                                  | `crust observe`                                                        |
 
-`crust init` writes `pi-crust.toml` only when absent. Its example tasks are all commented out, so a fresh repository runs with no tasks declared and no placeholder command executed. Setup writes nothing else: no Git ignore rule, no credential example, nothing under the repository's `.pi-crust/`, no `justfile` and no machine record, leaving an existing `.gitignore` and `justfile` untouched. It creates no configuration directory or prompt files.
+`crust init` creates `pi-crust.toml`, the repository's pi-crust configuration file, when absent. Uncomment its example tasks and supply the repository's verification commands to enable them.
 
 The package's `runtime/config/` defaults are read live, then `~/.pi-crust/config/`, then the repository file. Each package or machine directory holds `crust.config.toml`, `crust.activities.toml` and `crust.lifecycles.toml`. Tables merge recursively and arrays replace whole; the repository wins on the fields it states. Tasks are declared only in `pi-crust.toml`. Lists group entries by first declaration, package then machine then repository, sorting names within each group.
 

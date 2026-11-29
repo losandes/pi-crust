@@ -41,7 +41,7 @@ The package finds its own files from the nearest ancestor of its executing modul
 
 Under Node, environment files are read only by the ancestor-directory rule above. In a clone, bun additionally performs its implicit loading of `.env`, `.env.<NODE_ENV>` and `.env.local` from each process's working directory.
 
-`crust` is the command people type, and every command pi-crust prints or documents is written `crust <command>`. Setting a repository up, through `crust init` or `crust update`, writes `pi-crust.toml` when absent and nothing else. It writes no Git ignore rule, no credentials example, no `justfile` recipe and no machine record of where the package lives, and it leaves an existing `.gitignore`, `justfile` or record untouched. `CRUST_HOME` is how another checkout's runtime is run.
+`crust` is the command people type, and every command pi-crust prints or documents is written `crust <command>`. `crust init` and `crust update` create `pi-crust.toml` when absent. `CRUST_HOME` is how another checkout's runtime is run.
 
 Logic a test or a second command needs to import belongs in the capability domain and is exposed through that domain's index. Shared argument parsing, help and menus belong in `domains/cli/`; composing capabilities into a process entry point does not. Commands read process inputs, compose domain calls, print and return an exit code.
 

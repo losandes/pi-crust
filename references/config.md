@@ -244,7 +244,7 @@ Blank directory and path overrides read as unset. The machine home is `HOME` whe
 
 The token remains available for keeping one repository's data in its main clone: set `[defaults] data_dir = "{primary_worktree}/.pi-crust/data"`. It resolves per repository to its main clone, including from linked worktrees. Without Git it falls back to the repository root; a bare repository is refused rather than writing beside it. Leading `~` expands to the user's home; absolute paths remain absolute and relative paths resolve from the repository root.
 
-Setup does not add a Git ignore rule for this directory. Add `.pi-crust/data/` to the repository's `.gitignore` yourself before the first run; otherwise the trace database and session files appear as untracked changes.
+When using this directory, add `.pi-crust/data/` to the repository's `.gitignore` before the first run to keep the trace database and session files out of Git.
 
 `CRUST_DATA_DIR` moves the database and session directories together. `CRUST_DB` selects only the store a reading command opens. See [Choose Where Run Data Lives](../cookbooks/centralize_worktree_data.md).
 

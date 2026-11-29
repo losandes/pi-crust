@@ -114,7 +114,7 @@ This is about working on pi-crust's own source, in THIS clone — `CRUST_HOME` i
 
 ## Never destroy a user's data
 
-`~/.pi-crust/data/` holds the trace database and every session directory by default. A repository's own `.pi-crust/data/` holds the history of runs from before that default, and is still where runs write when `data_dir` is set to `{primary_worktree}/.pi-crust/data`. The installer adds no ignore rule for it: a repository that keeps run data there adds `.pi-crust/data/` to its own `.gitignore`, and a rule an earlier setup wrote is left in place. Neither location may be deleted by installation or update. Run data is worth more than any config file, because it cannot be regenerated.
+`~/.pi-crust/data/` holds the trace database and session directories by default. Setting `data_dir` to `{primary_worktree}/.pi-crust/data` stores run data in the repository's main clone; add `.pi-crust/data/` to that repository's `.gitignore` when using this setting. Neither location may be deleted by installation or update. Run data is worth more than any config file, because it cannot be regenerated.
 
 `install.ts` deletes only the paths named in its `ORPHANED` list — runtime files earlier versions stamped into `.pi-crust/`, which no code reads any more. The only thing it writes is a copy of `templates/pi-crust.toml` when the repository has none; it never creates or edits a `.gitignore`, a credential example or a `justfile`, and it writes no machine record. `data` is not on that list and has no counterpart in `templates/`, so there is nothing for an update to remove or overwrite. Keep it that way:
 

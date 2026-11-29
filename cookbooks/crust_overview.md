@@ -36,7 +36,7 @@ Each domain exposes `index.ts` over `src/{data,typedefs,use-cases}`. Cross-domai
 
 ## Repository layout
 
-Setup writes `pi-crust.toml` when absent and nothing else: no Git ignore rule, no credential example, nothing under the repository's `.pi-crust/`, no `justfile` and no machine record. It leaves an existing `.gitignore` and `justfile` untouched. Runs create `crust.db`, [repository-grouped session directories](../references/observability.md#where-a-runs-files-are) and command logs under `~/.pi-crust/data/` by default, shared across repositories.
+Setup creates `pi-crust.toml`, the repository's pi-crust configuration file, when absent. Runs create `crust.db`, [repository-grouped session directories](../references/observability.md#where-a-runs-files-are) and command logs under `~/.pi-crust/data/` by default, shared across repositories.
 
 Configuration is read on every command in three layers: package `runtime/config/`, machine `~/.pi-crust/config/`, repository `pi-crust.toml`. The two directories each hold the same three TOML filenames. Tables merge recursively; arrays, including lifecycle stages, replace whole. The repository wins for fields it states. Lists group entries by first-declaring layer and sort names inside each group.
 
