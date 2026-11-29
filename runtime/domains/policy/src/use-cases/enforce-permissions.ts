@@ -62,11 +62,21 @@ export const changedPaths = (
  * A plain glob would let `*` cross `/`, which quietly widens every pattern:
  * `.pi-crust/config/*.yaml` would match `.pi-crust/config/nested/x.yaml` as
  * well as the files it means. `**` is the way to say "cross directories".
+ *
+ * A `**` segment followed by a slash, at the start of the pattern or straight
+ * after a slash, matches zero or more directories: a globstar segment in front
+ * of `*.ts` names `index.ts` at the root as well as `src/index.ts`.
  */
 export const globToRegExp = (pattern: string): RegExp => {
   const translate = (index: number): readonly string[] => {
     if (index >= pattern.length) {
       return []
+    }
+    if (
+      pattern.startsWith('**/', index) &&
+      (index === 0 || pattern[index - 1] === '/')
+    ) {
+      return ['(?:.*/)?', ...translate(index + 3)]
     }
     if (pattern.startsWith('**', index)) {
       return ['.*', ...translate(index + 2)]

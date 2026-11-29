@@ -87,3 +87,34 @@ test(
     ).toEqual(['a.ts'])
   },
 )
+
+test(
+  [
+    'given a change task matching TypeScript globstars',
+    'when selecting root-level and nested changed paths',
+    'it should include matching files at either depth and exclude other extensions',
+  ].join(', '),
+  () => {
+    // given
+    const task = taskSchema.parse({
+      when: [{ on: 'change' }],
+      match: ['**/*.ts', '**/*.tsx'],
+      run: 'true',
+    })
+    const paths = ['index.ts', 'src/index.ts', 'app.tsx', 'README.md']
+
+    // when
+    const actual = selectTaskPaths(
+      [],
+      (paths) => paths,
+      task,
+    )({
+      instance: 'build',
+      activity: 'build',
+      paths,
+    })
+
+    // then
+    expect(actual).toEqual(['index.ts', 'src/index.ts', 'app.tsx'])
+  },
+)
