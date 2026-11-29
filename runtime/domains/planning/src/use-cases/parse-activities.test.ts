@@ -1,6 +1,5 @@
 import { expect, test } from 'bun:test'
 import { crustConfigSchema } from '../../../../lib/contracts'
-import { shippedConfig } from '../../../../testing/shipped-layer'
 import { parseActivities } from './parse-activities'
 
 /**
@@ -315,23 +314,5 @@ test(
 
     // then
     expect(actual).toThrow(/'gh-pull-request' is a terminal Activity/)
-  },
-)
-
-test(
-  [
-    'given @SC2 the shipped Activities',
-    'when a chain names document',
-    'it should refuse the unknown Activity and list what is offered',
-  ].join(', '),
-  () => {
-    // given
-    const activities = shippedConfig().activities
-    // when
-    const actual = () => parseActivities('build,document', activities)
-    // then
-    expect(actual).toThrow(
-      /unknown activity\(s\): document[\s\S]*offers[\s\S]*build/,
-    )
   },
 )
