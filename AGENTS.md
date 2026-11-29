@@ -91,26 +91,22 @@ Before the first edit of a task, confirm where you are with `git rev-parse --sho
 
 ## Editing while runs are in flight
 
-A run executes from this clone. Setting pi-crust up in a repository writes `pi-crust.toml` from `templates/pi-crust.toml` when absent and nothing else, and that file holds no runtime code. It writes no Git ignore rule, no credential example, nothing under the repository's `.pi-crust/`, no `justfile` and no machine record, and leaves an existing `.gitignore` and `justfile` untouched. Package defaults live in `runtime/config/`, and `runtime/` (including its `domains/`, `lib/` and `extensions/`), `cookbooks/` and `SKILL.md` all live in this clone. The `crust` on the PATH is the link `bun link` made to this clone's `runtime/cli.ts`, not a copy. It runs this package's runtime unless `CRUST_HOME` names another pi-crust checkout to carry out the whole command; a directory without a runtime is refused. An edit to any of them is live for every process a stamped repository starts after the write — including the agent spawned for the next Activity of a run already going, and including the prompts under `runtime/prompts/`.
+A linked clone executes its working source directly; [CONTRIBUTING.md](CONTRIBUTING.md#running-your-clone-as-crust) describes `bun link` and `CRUST_HOME`. Edits to `runtime/`, including `runtime/prompts/`, affect every process started from this clone after the write, including the next Activity of an in-flight run. Repository setup is documented in [Install](cookbooks/install.md).
 
-The corollary is the trap this file used to walk a reader into: a process already running keeps the modules it imported at startup. A fix a run writes to `runtime/` does not govern the run that wrote it — it has to be re-run before it is exercised. A run that dies against the bug it is fixing in the same breath is not a sign the fix is wrong.
+A process already running keeps the modules it imported at startup. Re-run it to exercise a runtime fix; the run that wrote the fix still uses its earlier imports.
 
 Two more things reach back here while a run is live, beyond the runtime code every Activity already resolves out of this clone:
 
 - `apps/visualizer/` — the `observe` recipe runs the web app out of this repository, so an edit restarts the dev server and the API underneath a UI somebody is watching.
 - Running `bun link` from a worktree repoints the `crust` on the PATH, so every `crust` command started afterwards in every repository on the machine runs that worktree's runtime. Use `CRUST_HOME` to run a worktree instead.
 
-So the question is never "is this change big". It is "am I editing the visualizer while a run is being watched, or about to run `bun link` from another checkout while a run is in flight". Both are checkable; neither needs a forecast.
-
-When the answer is yes and the work cannot wait, take a worktree rather than a second clone, and point `CRUST_HOME` at it so the live checkout stays frozen:
+If either would disturb an in-flight run and the work cannot wait, use a worktree and point `CRUST_HOME` at it:
 
 ```sh
 git worktree add ../pi-crust-wip -b <topic>
 ```
 
-This should be rare. Most changes are invisible to a running run.
-
-This is about working on pi-crust's own source, in THIS clone — `CRUST_HOME` is set explicitly above so the worktree deliberately does not fall back to the live checkout it was branched from. A worktree of an ordinary target repository needs no setup of its own: `crust` is on the PATH, and `git worktree add` followed by `crust run ...` is supported.
+Set `CRUST_HOME` when invoking `crust` to test pi-crust's worktree. A worktree of an ordinary target repository uses the installed `crust` without additional setup.
 
 ## Never destroy a user's data
 
@@ -216,7 +212,7 @@ Because coverage is judged per file, a package whose total is 96% still fails on
 
 Lint is `biome.json` at the root, with the convention plugins in `.biome/`. `mise run lint` is `biome check` over `apps`, `lib`, `runtime`, `scripts` and `templates`. The first four are the roots the test tasks name, for the same reason: a root nobody names is a root nobody checks. `templates` now holds only `pi-crust.toml`, which Biome does not process. mise appends anything after `--` to the command, so `mise run lint -- --max-diagnostics=500` raises the cap when it truncates the report, and `mise run lint -- --fix` applies Biome's fixes.
 
-It is green, and it stays green: a change that reports a diagnostic is not finished. The backlog Biome found when the configuration first landed was repaid in five stages, so there is no longer a standing exception anyone can point at, and a new report is a regression rather than an inheritance.
+Resolve diagnostics introduced by the change before reporting it complete.
 
 Repository-wide lint is settled by the gate's `mise run lint` with no path argument. An agent's scoped `bunx biome check <changed paths>` settles only the paths it names and is reported that way, and narrowing `includes` to make a job pass is ruled out by `.biome/README.md`. Read the exit code rather than counting lines — Biome prints a diagnostic header in several shapes, including `path format` with no line or column and `path:line:column <rule>  FIXABLE` with doubled spaces, and every pattern written to count them has missed one of those at least once.
 

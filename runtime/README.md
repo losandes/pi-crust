@@ -2,27 +2,13 @@
 
 This directory holds the package code for pi-crust's repeatable **agents plus code** workflows. Deterministic TypeScript owns sequencing, retries, and acceptance; coding agents work inside bounded activity runs; typed JSON envelopes carry context between them; every event streams into SQLite as it happens.
 
-## The package and the stamp
+## Runtime execution
 
-Commands execute the runtime shipped with the pi-crust package. Setup creates `pi-crust.toml`, the repository's pi-crust configuration file, when absent.
+Commands execute this package's runtime. See [Install](../cookbooks/install.md) for repository setup, [configuration](../references/config.md) for settings and migration, and [Contributing](../CONTRIBUTING.md#running-your-clone-as-crust) for running a source clone.
 
-Configuration is read on every command from `runtime/config/`, then `~/.pi-crust/config/`, then the repository file. Both directories hold `crust.config.toml`, `crust.activities.toml` and `crust.lifecycles.toml`. Tables merge recursively; arrays replace whole. Package updates need no re-stamp. The installer never replaces an existing `pi-crust.toml`, even with `--refresh` or its deprecated `--force` alias. See [the install cookbook](../cookbooks/install.md).
+## Agent-assisted operation
 
-Viewer settings and added themes live in the machine configuration. Leftover `.pi-crust/config/crust.observe.yaml` and `.pi-crust/data/pi-crust-home` files are not read or deleted.
-
-## The `/skill:crust` capability
-
-There is a skill behind this directory, and it is how you drive it. Invoke it with `/skill:crust` (or just ask your agent to "use the crust skill").
-
-Reach for it when you want to:
-
-- install or re-install the factory into a repository
-- create a new workflow, or change an existing chain
-- add an agent, retune a model, or change what an agent is allowed to write
-- run a workflow and have the run watched and reported on
-- understand a trace — which activity run failed, what a gate rejected, what a run cost
-
-The skill carries cookbooks for each of those and will load only the one your request needs. It also knows the rules this code enforces, which is why asking it beats editing by hand the first few times.
+Load [the pi-crust skill](../SKILL.md) to set up, configure, launch or observe workflows. It routes each request to its task cookbook.
 
 ## Layout
 
@@ -57,19 +43,6 @@ runtime/
 └── tsconfig.json
 ```
 
-| Entry           | Holds                                                                                                                 |
-| --------------- | --------------------------------------------------------------------------------------------------------------------- |
-| `cli.ts`        | The crust command; starts each program with its own executable: bun/TypeScript in a clone, Node/JavaScript in a build |
-| `commands/`     | Command programs and their tests                                                                                      |
-| `config/`       | The package's three default TOML files                                                                                |
-| `domains/`      | Capability-owned logic exposed through domain indexes                                                                 |
-| `lib/`          | Packages used across domains                                                                                          |
-| `testing/`      | Shared fixtures and capture helpers                                                                                   |
-| `prompts/`      | Shipped Activity prompts and tests of their content                                                                   |
-| `extensions/`   | Host-loaded adapters; every agent loads the package path policy                                                       |
-| `README.md`     | Runtime usage and layout documentation                                                                                |
-| `tsconfig.json` | The runtime compiler project; extensions are checked against pi separately                                            |
-
 The [runtime layout record](../adr/runtime-layout/define-each-command-once-and-dispatch-from-cli.md) defines where new files belong and separates command composition from shared CLI behavior.
 
 ## Running something
@@ -90,7 +63,7 @@ crust run "<prompt>" --activities test,build,code-review
 
 There is no separate code registry: a new keyed table registers an Activity. Listings group entries by first-declaring layer and sort names within each group. A name nothing registers is refused before anything spawns, with the available names.
 
-A chain that ends in reviewing Activities — any whose registry entry declares `output: reviewOutput` — ends in a bounded revise loop, and every one of them is re-asked each round: the blocking findings go back to the Activity that wrote the work, which fixes each or disputes it with evidence, and the reviewer rules again. The bound is that Activity's own `attempts`, the same budget a failed gate and a regression spend from. A finding repeated with nothing new on either side stops the loop and is written to `context_handoff/disputes.md` for you.
+Review findings return to the writer in a bounded [revision loop](../references/handoff.md#review-and-revision).
 
 `outcome-review` and `code-review` take `--scope <ref|range>`, so committed work can be judged, and the repository's own checks run on their own with no Lifecycle at all:
 
@@ -125,15 +98,15 @@ crust run "<the original request>" --lifecycle ship --run-id a1b2c3d4 --resume
 | Which repository commands run at `change`                                     | `pi-crust.toml`, under `[tasks.<name>]`                   |
 | A Lifecycle's Stages and Activities                                           | `[lifecycles.<name>]` in the chosen TOML layer            |
 
-**Shipped prompts live in `runtime/prompts/`.** An entry names one directory, default `prompts/<name>`, relative to the root of the layer that first declares it. Machine-only entries normally use `~/.pi-crust/prompts/<name>/`; required prompt files are validated when a run uses them. A repository prompt override directory is no longer read. Change shipped prompts in a package fork.
+Prompt directory resolution and validation are defined in [Prompts](../references/config.md#prompts).
 
 Authored files and runtime files are kept apart on purpose: everything under `data/` is written by a run and is yours to read, never to edit.
 
 The engine derives [output checks](../references/config.md#output-checks) from each Activity's envelope spec; they are not configuration fields.
 
-## What is gitignored, and why
+## Execution history
 
-Execution history lives at `~/.pi-crust/data/` by default, with earlier traces left in repository `.pi-crust/data/` directories. Commit the repository-owned `pi-crust.toml`, not session transcripts or the trace database. Machine preferences stay under `~/.pi-crust/config/`. Runtime code stays in the package this README describes; it is not duplicated in the stamp.
+Commit repository configuration, and keep traces and session transcripts out of Git. [Choose Where Run Data Lives](../cookbooks/centralize_worktree_data.md) covers the shared default and repository-local storage.
 
 ## The one prohibition
 

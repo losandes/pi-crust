@@ -8,7 +8,7 @@ Run a workflow and report on it. **You run and observe — you never step into t
 
 ## The orchestrator's posture
 
-The workflow is the worker. Your job is to launch it, watch the trace, and tell the engineer what happened. Do not read the agent's target files and "help", do not fix the code an agent was supposed to fix, do not edit an envelope. If a run fails, report the failing activity run and its violations — the fix is a config, prompt, or workflow change, made deliberately, and then a re-run.
+Launch, observe and report; do not inspect or fix the target application or edit run records. When a run fails, report the Activity Run and its violations, then arrange a deliberate configuration, prompt or workflow change and re-run.
 
 ## Launch
 
@@ -34,7 +34,7 @@ crust config                 # effective settings and their layer/file sources
 crust list                   # merged Activities and lifecycles
 ```
 
-Configuration is read live from `<pi-crust>/runtime/config/`, then `~/.pi-crust/config/`, then `pi-crust.toml`. Each directory has `crust.config.toml`, `crust.activities.toml` and `crust.lifecycles.toml`. Tables merge field by field; arrays replace whole. There are no automatically discovered filename variants.
+Use the [configuration reference](../references/config.md#layers-and-precedence) for file selection and merge rules.
 
 Pass an engineer-supplied repository-file path with `--config`; `CRUST_CONFIG` supplies it when the flag is absent. This selects the strongest file, not a replacement for the package and machine layers. If a model tier is ambiguous, resolve what the engineer means rather than editing configuration or silently changing cost. A one-run model choice can use the existing `--model <activity>=<provider/model>@<thinking>` override.
 
@@ -43,7 +43,7 @@ crust run "<prompt>" --lifecycle <name> --config path/to/pi-crust.toml
 CRUST_CONFIG=path/to/pi-crust.toml crust run "<prompt>" --lifecycle <name>
 ```
 
-Tasks come only from the selected repository file. Its inactive template examples run nothing until real commands are supplied. Machine and package edits affect the next command without re-stamping; an installer refresh never replaces an existing `pi-crust.toml`.
+Confirm the selected repository file declares real [verification tasks](../references/config.md#tasks) before relying on the run's checks.
 
 `--scope` says what the judging Activities judge: `outcome-review`, `code-review` and `document` all read it, and so does `crust verify`.
 
@@ -54,7 +54,7 @@ crust run "the gateway" --activities code-review --scope apps/gateway         # 
 crust verify --scope 'lib/**/*.ts'                              # a glob
 ```
 
-Omit it and the judging Activities are given everything their run has changed since it started, committed or not; when the run has changed nothing they read the uncommitted working tree, as `crust verify` always does. `--base` is the old name and still works; it became `--scope` when a directory stopped being the base of anything. A ref wins when a branch and a directory share a name.
+Omit it and the judging Activities are given everything their run has changed since it started, committed or not; when the run has changed nothing they read the uncommitted working tree, as `crust verify` always does. `--base` is an alias for `--scope`. A ref wins when a branch and a directory share a name.
 
 A path scope makes `crust verify` consider the tracked files in that scope, not just changed files. The same `change` tasks apply, and the command reports files no task matched without failing on that count.
 
@@ -99,7 +99,7 @@ crust run "<prompt>" --activities test,build,outcome-review
 
 `compose` takes any ordered subset of whatever the merged TOML registry defines, repeats allowed (`build,outcome-review,build,outcome-review` — the second becomes `build_2`, which is also the instance its attempt budget is kept against). An unknown name exits 2 and lists the ones this repository offers; a Planner is refused, because a chain does not contain the thing that chooses it.
 
-A chain that ENDS in reviewing Activities — any whose merged entry declares `output = "reviewOutput"` — ends in the bounded revise loop: the blocking findings go back to the Activity that wrote the work, every reviewer the chain ended in rules again, and the bound is that Activity's `attempts`. A chain ending in `outcome-review + code-review` re-asks both. That applies to a lone `--activities outcome-review` as much as to `ship`, so a roster without a writing Activity fails up front.
+Chains ending in reviewing Activities use the [revision loop](../references/handoff.md#review-and-revision). Budget retries with the writer's `attempts`; every reviewer in the ending review group rules again.
 
 Still prefer a composed chain when the work is real: a lone `build` has nothing checking it. A single Activity is for a narrow ask, or for picking a stopped run up by hand.
 
@@ -131,27 +131,27 @@ Two things to know before reaching for it:
 
 ## Observe
 
-The trace db is `.pi-crust/data/crust.db`. It is WAL, so reads never block the running writers — poll it as often as you like.
+The default trace is `~/.pi-crust/data/crust.db`; substitute the run's configured data directory when different. Query it only when observation is the task and access is authorized. It uses WAL so read-only observation can run alongside writers. The [observability reference](../references/observability.md) owns event fields, table schemas and polling semantics.
 
 ```bash
 # where the run stands
-sqlite3 .pi-crust/data/crust.db \
+sqlite3 ~/.pi-crust/data/crust.db \
   "select seq, name, kind, owner, status from activity_runs where run_id='a1b2c3d4' order by seq;"
 
 # the live tail — cursor on rowid, same query the visualizer polls
-sqlite3 .pi-crust/data/crust.db \
+sqlite3 ~/.pi-crust/data/crust.db \
   "select rowid, type, name, started_at from events where run_id='a1b2c3d4' and rowid > 0 order by rowid limit 50;"
 
 # why a activity run failed
-sqlite3 .pi-crust/data/crust.db \
+sqlite3 ~/.pi-crust/data/crust.db \
   "select activity_run_id, gate, passed, checks_json from gate_results where run_id='a1b2c3d4';"
 
 # session-level status
-sqlite3 .pi-crust/data/crust.db \
+sqlite3 ~/.pi-crust/data/crust.db \
   "select run_id, request, status, total_tokens from sessions order by started_at desc limit 5;"
 
 # what an agent actually did, slowest tool calls first
-sqlite3 .pi-crust/data/crust.db \
+sqlite3 ~/.pi-crust/data/crust.db \
   "select name, tokens, started_at, ended_at from events
    where run_id='a1b2c3d4' and type='tool_call' order by ended_at desc limit 20;"
 ```

@@ -1,6 +1,6 @@
 # Create a Lifecycle
 
-A lifecycle is TOML configuration, not code. Define it in `~/.pi-crust/config/crust.lifecycles.toml` for every repository on this machine, or in a repository's single `pi-crust.toml` for that repository. Package lifecycles live in `<pi-crust>/runtime/config/crust.lifecycles.toml`. The three layers merge in that order, with the repository winning.
+Define a lifecycle in `~/.pi-crust/config/crust.lifecycles.toml` for every repository on this machine, or in `pi-crust.toml` for one repository. It is TOML configuration; [Layers and precedence](../references/config.md#layers-and-precedence) defines how it combines with package defaults.
 
 ## Choose Activities
 

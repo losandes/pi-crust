@@ -1,6 +1,6 @@
 # Update Config
 
-Choose the layer whose scope matches the change. Package defaults live in `<pi-crust>/runtime/config/`; machine preferences live in `~/.pi-crust/config/`; the repository holds one `pi-crust.toml`. Later layers win field by field, and arrays replace whole. An update to the package is read by the next command without re-stamping.
+Retune an existing entry or add an Activity. Choose machine settings for reuse across repositories and `pi-crust.toml` for repository-specific differences; [configuration precedence](../references/config.md#layers-and-precedence) defines how they combine.
 
 ## Retune model, thinking or colour
 
@@ -50,7 +50,7 @@ writes = ["{handoff}/spike.md"]
 
 It defaults to `prompts/spike` relative to `~/.pi-crust/`. The Activity is available in every repository on this machine, without editing those repositories. Both required files are checked before a run uses it; a missing file does not prevent listing.
 
-An Activity may share a directory with `prompts = "prompts/<other-name>"`. The directory's root is the layer that first declares the entry, even if a later layer tunes its fields. Shipped entries therefore retain the package root. For team changes to shipped prompts, use a package fork. Repository prompt override lookup is removed.
+An Activity may share a directory with `prompts = "prompts/<other-name>"`. Check [prompt-root resolution](../references/config.md#prompts) before setting a relative path on an existing entry. For team changes to shipped prompts, use a package fork.
 
 Name the Activity for its work, supply a write boundary and choose a published `output`; the engine derives [output checks](../references/config.md#output-checks). No code registry needs editing. To add package-wide behavior, edit the package's activity table and prompt directory instead. A new entry has no existing fields to inherit except defaults, so a typo in an entry name can fail required-field validation rather than silently do nothing.
 

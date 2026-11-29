@@ -1,6 +1,6 @@
 # Update a Lifecycle
 
-Edit the lifecycle's keyed TOML table. The package reads `<pi-crust>/runtime/config/crust.lifecycles.toml`, then `~/.pi-crust/config/crust.lifecycles.toml`, then the repository's single `pi-crust.toml`. Each later layer wins field by field. Changes are read on the next command without installing again; the installer never overwrites an existing repository TOML file.
+Edit `[lifecycles.<name>]` in the layer that owns the change: `~/.pi-crust/config/crust.lifecycles.toml` for this machine or `pi-crust.toml` for one repository. Follow [Create a Lifecycle](create_lifecycle.md) for a new entry; [configuration precedence](../references/config.md#layers-and-precedence) defines how layers combine.
 
 ## Replace a stage list
 
