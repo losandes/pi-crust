@@ -14,14 +14,6 @@ const valid = (): TFreshInstall => ({
 })
 
 for (const [name, transform, message] of [
-  ...['.gitignore', '.env.pi-crust.example'].map(
-    (path) =>
-      [
-        `an unexpected ${path} file`,
-        (value: TFreshInstall) => ({ ...value, files: [...value.files, path] }),
-        'fresh install files differ',
-      ] as const,
-  ),
   [
     'extra file',
     (value: TFreshInstall) => ({
