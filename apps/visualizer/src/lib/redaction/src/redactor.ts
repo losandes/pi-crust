@@ -11,6 +11,7 @@ export type TRedactor = Readonly<{
   text: (value: string) => string
   json: (raw: string) => string
   location: (path: string) => string
+  label: (value: string) => string
   forRun: (roots: TRunRoots) => TRedactor
 }>
 type TPrefix = Readonly<{ path: string; token: string; home: boolean }>
@@ -130,10 +131,21 @@ const redactorFor = (config: TRedactionConfig, roots: TRunRoots): TRedactor => {
       ? `…/${segments.slice(1).join('/')}`
       : `…${segments[0]}`
   }
+  // Match slugify and uniqueLabel in server/workspaces.ts without its Node imports.
+  const slug =
+    home
+      .slice(home.lastIndexOf('/') + 1)
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '') || 'workspace'
+  const labelPattern = new RegExp(`^${slug}(-[0-9]+)?(?![\\s\\S])`)
+  const label = (value: string): string =>
+    labelPattern.test(value) ? value.replace(slug, '~') : value
   return {
     text: config.enabled ? text : identity,
     json: config.enabled ? json : identity,
     location: config.enabled ? location : identity,
+    label: config.enabled && usable(home) ? label : identity,
     forRun: (next) => redactorFor(config, next),
   }
 }

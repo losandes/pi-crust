@@ -125,6 +125,53 @@ test(
   },
 )
 
+test(
+  [
+    'given home-named and ordinary workspace display labels',
+    'when selecting the safe home option in the tree filter',
+    'it should show safe option text and save the original workspace identity',
+  ].join(', '),
+  async () => {
+    // given
+    const rows = [
+      {
+        ...fixture('one', '/srv/app', '…app'),
+        workspace: 'ada',
+        workspace_label: '~',
+      },
+      {
+        ...fixture('two', '/srv/app', '…app'),
+        workspace: 'tree-b',
+        workspace_label: 'tree-b',
+      },
+    ]
+    await withList(async (container, mount) => {
+      await mount(async () => rows)
+      const tree = [...container.querySelectorAll('button')].find((button) =>
+        button.textContent?.startsWith('tree'),
+      )
+      // when
+      await act(() => tree?.click())
+      // then
+      const options = [...container.querySelectorAll('label')].filter((label) =>
+        label.querySelector('span'),
+      )
+      expect(
+        options.map((option) => option.querySelector('span')?.textContent),
+      ).toEqual(['~', 'tree-b'])
+      expect(options.some((option) => option.textContent === 'ada')).toBe(false)
+      // when
+      await act(() => options[0]?.querySelector('input')?.click())
+      // then
+      expect(cards(container)).toEqual(['one'])
+      expect(
+        JSON.parse(sessionStorage.getItem(FILTER_STORAGE_KEY) ?? '{}')
+          .workspace,
+      ).toEqual(['ada'])
+    })
+  },
+)
+
 for (const initiallyRedacted of [true, false]) {
   test(
     [

@@ -20,6 +20,7 @@ import {
   needsArchived,
   optionsFor,
   toggled,
+  workspaceLabelsOf,
 } from './filters'
 
 test(
@@ -39,6 +40,32 @@ test(
     const actual = locationsOf(rows)
     // then
     expect([...actual]).toEqual([['/srv/a', '…/a']])
+  },
+)
+
+test(
+  [
+    'given rows with and without workspace display labels',
+    'when mapping labels by workspace identity',
+    'it should include only non-empty workspaces with a display label',
+  ].join(', '),
+  () => {
+    // given
+    const rows = [
+      session({ workspace: 'ada', workspace_label: '~' }),
+      session({ workspace: 'tree-b', workspace_label: 'tree-b' }),
+      session({ workspace: 'missing' }),
+      session({ workspace: '', workspace_label: 'ignored' }),
+      session({ workspace: 'empty-display', workspace_label: '' }),
+    ]
+    // when
+    const actual = workspaceLabelsOf(rows)
+    // then
+    expect([...actual]).toEqual([
+      ['ada', '~'],
+      ['tree-b', 'tree-b'],
+      ['empty-display', ''],
+    ])
   },
 )
 

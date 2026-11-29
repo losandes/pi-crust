@@ -104,6 +104,17 @@ export const locationsOf = (
     ),
   )
 
+export const workspaceLabelsOf = (
+  sessions: readonly SessionSummary[],
+): ReadonlyMap<string, string> =>
+  new Map(
+    sessions.flatMap((session) =>
+      session.workspace && session.workspace_label !== undefined
+        ? [[session.workspace, session.workspace_label] as const]
+        : [],
+    ),
+  )
+
 /** Case-insensitive substring match over option rows only. */
 export const matchingOptions = (
   options: readonly string[],

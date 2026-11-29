@@ -2,6 +2,44 @@ import { expect, test } from 'bun:test'
 import { highlightJson } from '@/lib/markdown'
 import { createRedactor, redactFields, redactionConfigOf } from './redactor'
 
+for (const [home, input, expected] of [
+  ['/Users/ada', 'ada', '~'],
+  ['/Users/ada', 'ada-2', '~-2'],
+  ['/Users/ada', 'adam', 'adam'],
+  ['/Users/ada', 'ada-wip', 'ada-wip'],
+  ['/Users/ada', 'pi-crust', 'pi-crust'],
+  ['/Users/ada', '', ''],
+  ['/Users/Ada.Lovelace', 'ada-lovelace', '~'],
+  ['/Users/Ada.Lovelace', 'ada-lovelace-3', '~-3'],
+  ['/Users/Ada.Lovelace', 'ada', 'ada'],
+  ['/Users/---/', 'workspace', '~'],
+  ['/Users/ada///', 'ada-123', '~-123'],
+  ['/Users/ada', 'ada-2-wip', 'ada-2-wip'],
+  ['/Users/ada', 'ada-2\n', 'ada-2\n'],
+  ['', 'workspace', 'workspace'],
+  ['/', 'workspace', 'workspace'],
+  ['relative', 'relative', 'relative'],
+] as const) {
+  for (const enabled of [true, false]) {
+    test(
+      [
+        `given home ${JSON.stringify(home)} and redaction ${enabled}`,
+        `when labelling ${JSON.stringify(input)}`,
+        'it should hide only the home slug and numeric collisions in base and run redactors',
+      ].join(', '),
+      () => {
+        // given
+        const redactor = createRedactor({ enabled, home })
+        // when, then
+        expect(redactor.label(input)).toBe(enabled ? expected : input)
+        expect(
+          redactor.forRun({ repository_root: '/srv/app' }).label(input),
+        ).toBe(enabled ? expected : input)
+      },
+    )
+  }
+}
+
 const base = createRedactor({ enabled: true, home: '/Users/ada' })
 const redactor = base.forRun({
   repository_root: '/Users/ada/src/app',

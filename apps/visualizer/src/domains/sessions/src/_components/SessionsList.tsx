@@ -26,6 +26,7 @@ import {
   matchesFilters,
   needsArchived,
   optionsFor,
+  workspaceLabelsOf,
 } from '../usecases/filters'
 import { lastPathSegment } from '../usecases/resolve-repository-label'
 import { FilterDropdown } from './FilterDropdown'
@@ -99,6 +100,10 @@ export const createSessionsList =
     )
     const roles = useMemo(() => workspaceRoles(labels), [labels])
     const locations = useMemo(() => locationsOf(poll.value), [poll.value])
+    const workspaceLabels = useMemo(
+      () => workspaceLabelsOf(poll.value),
+      [poll.value],
+    )
 
     const ordered = useMemo(
       () =>
@@ -205,7 +210,11 @@ export const createSessionsList =
                       key={key}
                       label={FILTER_LABELS[key]}
                       labelOf={
-                        key === 'repository' ? lastPathSegment : undefined
+                        key === 'repository'
+                          ? lastPathSegment
+                          : key === 'workspace'
+                            ? (option) => workspaceLabels.get(option) ?? ''
+                            : undefined
                       }
                       titleOf={
                         key === 'repository'

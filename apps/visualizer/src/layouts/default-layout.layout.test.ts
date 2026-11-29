@@ -59,6 +59,17 @@ const withShell = (check: (page: Page) => Promise<void>) => {
     async (page, { server, base }) => {
       // This harness mounts only the chrome; no observe API or database runs.
       await page.route('**/api/**', (route) => route.abort())
+      await page.route('**/api/health', (route) =>
+        route.fulfill({
+          contentType: 'application/json',
+          body: JSON.stringify({
+            ok: true,
+            poll_ms: 500,
+            redact_paths: false,
+            home_dir: '',
+          }),
+        }),
+      )
       await page.route('**/api/themes*', (route) =>
         route.fulfill({
           contentType: 'application/json',
@@ -238,6 +249,11 @@ for (const journey of [
           `${page.url().split('#')[0]}${journey.runHref}/${activity}`,
         )
         await nav.getByText(activity, { exact: true }).waitFor()
+        await page.waitForFunction(
+          (label) =>
+            document.querySelector('nav a:last-of-type')?.textContent === label,
+          journey.runLabel,
+        )
         const initial = await readBreadcrumb()
 
         // when

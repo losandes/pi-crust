@@ -226,7 +226,7 @@ export const createSessionCard =
             color: paletteColor(workspaceRole),
             background: paletteColor(workspaceRole, 0.14),
           }}
-          title={session.workspace_location ?? session.workspace}
+          title={session.workspace_location ?? session.workspace_label ?? ''}
         >
           {resolveBranchLabel(session)}
         </span>

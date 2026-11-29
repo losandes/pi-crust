@@ -33,6 +33,9 @@ export const createFetchSessions = (
         ...(row.repository_root
           ? { repository_location: redactor.location(row.repository_root) }
           : {}),
+        ...(typeof row.workspace === 'string' && row.workspace !== ''
+          ? { workspace_label: redactor.label(row.workspace) }
+          : {}),
         ...(row.workspace_root
           ? { workspace_location: redactor.location(row.workspace_root) }
           : {}),

@@ -5,7 +5,7 @@ export const createGetJson =
   (request?: (...args: Parameters<typeof fetch>) => Promise<Response>) =>
   async (url: string): Promise<unknown> => {
     const res = await (request ?? fetch)(url)
-    if (!res.ok) throw new Error(`GET ${url} → ${res.status}`)
+    if (!res.ok) throw new Error(`GET ${url.split('?')[0]} → ${res.status}`)
     return res.json()
   }
 

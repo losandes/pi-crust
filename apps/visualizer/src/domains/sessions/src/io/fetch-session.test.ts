@@ -8,6 +8,39 @@ import {
 } from '@/lib/redaction'
 import { createFetchSession } from './fetch-session'
 
+for (const enabled of [true, false]) {
+  for (const workspace of ['ada', '']) {
+    test(
+      [
+        `given detail in workspace ${JSON.stringify(workspace)} and redaction ${enabled}`,
+        'when fetching the session',
+        'it should add a display label without changing the workspace identity',
+      ].join(', '),
+      async () => {
+        // given
+        const store = createRedactionStore({
+          fetchHealth: async () => ({
+            redact_paths: enabled,
+            home_dir: '/Users/ada',
+          }),
+        })
+        const request = async () =>
+          Response.json({ session: { ...session, workspace } })
+        // when
+        const actual = await createFetchSession(store, request)(
+          'run',
+          workspace,
+        )
+        // then
+        expect(actual.session.workspace).toBe(workspace)
+        expect(actual.session.workspace_label).toBe(
+          workspace === '' ? undefined : enabled ? '~' : 'ada',
+        )
+      },
+    )
+  }
+}
+
 const activityRun = {
   activity_run_id: 'build',
   run_id: 'run',

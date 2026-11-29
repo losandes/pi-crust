@@ -2,6 +2,26 @@ import { expect, mock, test } from 'bun:test'
 import { createRedactor, type TRedactionStore } from '@/lib/redaction'
 import { createGetJson, createPost, scope } from './client'
 
+test(
+  [
+    'given a failed workspace-scoped GET',
+    'when reporting the response status',
+    'it should name only the URL before its first query delimiter',
+  ].join(', '),
+  async () => {
+    // given
+    const request = mock<typeof fetch>().mockResolvedValue(
+      new Response('', { status: 503 }),
+    )
+    const url = '/api/sessions/run1?workspace=ada'
+    // when, then
+    await expect(createGetJson(request)(url)).rejects.toThrow(
+      'GET /api/sessions/run1 → 503',
+    )
+    expect(request).toHaveBeenCalledWith(url)
+  },
+)
+
 const redactor = createRedactor({ enabled: true, home: '/Users/ada' })
 const store: TRedactionStore = {
   base: async () => redactor,

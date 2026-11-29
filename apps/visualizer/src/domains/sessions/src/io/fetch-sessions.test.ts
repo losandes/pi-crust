@@ -8,6 +8,42 @@ import {
 } from '@/lib/redaction'
 import { createFetchSessions } from './fetch-sessions'
 
+for (const enabled of [true, false]) {
+  test(
+    [
+      `given summary workspace labels and redaction ${enabled}`,
+      'when fetching sessions',
+      'it should add display labels for non-empty workspaces and retain their identities',
+    ].join(', '),
+    async () => {
+      // given
+      const store = createRedactionStore({
+        fetchHealth: async () => ({
+          redact_paths: enabled,
+          home_dir: '/Users/ada',
+        }),
+      })
+      const workspaces = ['ada', '']
+      const request = async () =>
+        Response.json(
+          workspaces.map((workspace) => ({
+            run_id: 'run',
+            workspace,
+            activityRuns: [],
+          })),
+        )
+      // when
+      const actual = await createFetchSessions(store, request)()
+      // then
+      expect(actual.map((row) => row.workspace)).toEqual(workspaces)
+      expect(actual.map((row) => row.workspace_label)).toEqual([
+        enabled ? '~' : 'ada',
+        undefined,
+      ])
+    },
+  )
+}
+
 const activityRun = {
   activity_run_id: 'build',
   run_id: 'same',

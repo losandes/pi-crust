@@ -12,3 +12,7 @@ export {
   type TRedactor,
   type TRunRoots,
 } from './src/redactor'
+export {
+  createUseWorkspaceLabel,
+  useWorkspaceLabel,
+} from './src/use-workspace-label'

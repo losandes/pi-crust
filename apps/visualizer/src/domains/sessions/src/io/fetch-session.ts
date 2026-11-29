@@ -29,6 +29,9 @@ export const createFetchSession = (
         ...(session.repository_root
           ? { repository_location: redactor.location(session.repository_root) }
           : {}),
+        ...(typeof session.workspace === 'string' && session.workspace !== ''
+          ? { workspace_label: redactor.label(session.workspace) }
+          : {}),
         ...(session.workspace_root
           ? { workspace_location: redactor.location(session.workspace_root) }
           : {}),

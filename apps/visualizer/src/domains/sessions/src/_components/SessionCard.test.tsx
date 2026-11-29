@@ -15,6 +15,7 @@ const at = (offset: number) => new Date(NOW + offset).toISOString()
 const fixture = (): SessionSummary => ({
   run_id: 'run',
   workspace: 'one',
+  workspace_label: 'one',
   repository: 'app',
   repository_root: '/srv/private/app',
   workspace_root: '/srv/private/tree',
@@ -97,12 +98,16 @@ const withCard = async (
       expect([runId, running, workspace]).toEqual([
         'run',
         session.status === 'running',
-        'one',
+        session.workspace,
       ])
       return events
     },
     archiveSession: (runId, value, workspace) => {
-      expect([runId, value, workspace]).toEqual(['run', true, 'one'])
+      expect([runId, value, workspace]).toEqual([
+        'run',
+        true,
+        session.workspace,
+      ])
       return Promise.resolve(
         refused
           ? { ok: false, problem: 'token refused' }
@@ -224,6 +229,36 @@ test(
       // then
       expect(archived.mock.calls.flat()).toEqual(['run', ''])
       expect(problems.mock.calls.flat()).toEqual(['token refused'])
+    })
+  },
+)
+
+test(
+  [
+    'given a home-named workspace with no display location',
+    'when rendering its card',
+    'it should use the safe workspace label in the branch tooltip',
+  ].join(', '),
+  async () => {
+    // given
+    const session = {
+      ...fixture(),
+      workspace: 'ada',
+      workspace_label: '~',
+      workspace_location: undefined,
+    }
+    // when
+    await withCard(session, [], false, (container) => {
+      // then
+      expect(
+        container
+          .querySelector('[data-testid=session-branch]')
+          ?.getAttribute('title'),
+      ).toBe('~')
+      expect(container.textContent).not.toContain('ada')
+      for (const element of container.querySelectorAll('[title]')) {
+        expect(element.getAttribute('title')).not.toContain('ada')
+      }
     })
   },
 )

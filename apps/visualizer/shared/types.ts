@@ -53,6 +53,8 @@ export interface Session {
   /** Display locations set by browser fetchers; the server never sends these. */
   repository_location?: string
   workspace_location?: string
+  /** Display locations set by browser fetchers; the server never sends these. */
+  workspace_label?: string
   repository_root?: string
   repository?: string
   run_id: string
