@@ -312,12 +312,12 @@ for (const selected of [undefined, 'prepare']) {
         { ...regressionEvent(), name: 'regression_exhausted' },
         regressionEvent(''),
       ]
-      let baseline: unknown
       const marks = (container: HTMLDivElement) =>
         [...container.querySelectorAll('button[title]')].map((button) => [
           button.getAttribute('title'),
           button.querySelector('span > span')?.outerHTML,
         ])
+      let baseline: ReturnType<typeof marks> = []
       await withTrace(
         { ...trace, events: [] },
         (container) => {

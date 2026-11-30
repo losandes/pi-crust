@@ -4,6 +4,7 @@ import {
   deriveRegressions,
   regressionFor,
   regressionTitle,
+  type TRegression,
 } from './derive-regressions'
 
 const event = (patch: Partial<EventRow> = {}): EventRow => ({
@@ -78,9 +79,11 @@ for (const { name, patch, expected } of [
       // given
       const events = [event(patch)]
       // when
-      const actual = deriveRegressions(events)
+      const actual: readonly (readonly [string, TRegression])[] = [
+        ...deriveRegressions(events),
+      ]
       // then
-      expect([...actual]).toEqual(expected)
+      expect(actual).toEqual(expected)
     },
   )
 }
