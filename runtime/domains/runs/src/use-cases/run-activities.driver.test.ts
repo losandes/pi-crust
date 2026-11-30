@@ -21,12 +21,13 @@ import {
   restoreTerminal,
   silenceTerminal,
 } from '../../../../testing/terminal-capture'
+import { readTrace } from '../../../trace/src/data/trace-reader'
 import { runUnits } from './run-activities'
 
 beforeEach(silenceTerminal)
 afterEach(restoreTerminal)
 
-const aRun = (): TRun => {
+const aRun = (resume?: ReadonlySet<string>): TRun => {
   const dir = mkdtempSync(join(tmpdir(), 'crust-activities-driver-'))
   const cfg = crustConfigSchema.parse({
     defaults: { data_dir: join(dir, 'runtime') },
@@ -34,7 +35,7 @@ const aRun = (): TRun => {
     agents: [],
   })
 
-  return runWithTracer(dir, cfg)
+  return runWithTracer(dir, cfg, resume)
 }
 
 const contextEnvelope = (
@@ -211,6 +212,81 @@ test(
     })
   },
 )
+
+for (const replay of [false, true]) {
+  test(
+    [
+      `given an honoured regression from ${replay ? 'replayed' : 'executed'} review`,
+      'when build and review run again',
+      'it should attribute only the real asker before starting the destination',
+    ].join(', '),
+    async () => {
+      // given
+      const run = aRun(replay ? new Set(['review']) : undefined)
+      run.tracer.sessionStart(run.runId, 'tester', 'fixture')
+      const accepted = {
+        kind: 'accepted' as const,
+        envelope: contextEnvelope(),
+      }
+      const build = fakeActivity('build', [accepted, accepted])
+      const review = {
+        ...fakeActivity('review', [
+          {
+            kind: 'accepted',
+            envelope: contextEnvelope({
+              regress_to: { activity: 'build', because: 'tests are missing' },
+            }),
+          },
+          accepted,
+        ]),
+        gates: [],
+      }
+      // when
+      await runUnits({
+        run,
+        units: [unit('build', [build]), unit('review', [review])],
+        start: contextFor(run),
+      })
+      const trace = readTrace(run.tracer.dbPath, run.runId)
+      const events = trace?.events ?? []
+      const regression = events.find((event) => event.name === 'regression')
+      const reviews =
+        trace?.activityRuns.filter((row) => row.name === 'review') ?? []
+      const builds =
+        trace?.activityRuns.filter((row) => row.name === 'build') ?? []
+      // then
+      expect(regression).toBeDefined()
+      expect(JSON.parse(regression?.payload_json ?? '{}')).toEqual({
+        from: 'review',
+        to: 'build',
+        because: 'tests are missing',
+      })
+      expect(regression?.activity_run_id).toBe(
+        replay ? '' : reviews[0]?.activity_run_id,
+      )
+      expect(
+        events.some((event) =>
+          event.activity_run_id?.startsWith(`${run.runId}_replayed_`),
+        ),
+      ).toBe(false)
+      if (!replay) {
+        expect(reviews).toHaveLength(2)
+        expect(reviews[0]?.status).toBe('success')
+        expect(reviews[0]?.activity_run_id).not.toBe(
+          reviews[1]?.activity_run_id,
+        )
+      }
+      const nextStart = events.findIndex(
+        (event) =>
+          event.type === 'activity_run_start' &&
+          event.activity_run_id === builds[1]?.activity_run_id,
+      )
+      expect(nextStart).toBeGreaterThan(
+        events.indexOf(regression as NonNullable<typeof regression>),
+      )
+    },
+  )
+}
 
 test(
   [

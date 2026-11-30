@@ -28,6 +28,17 @@ export {
   requestText,
   violations,
 } from './src/usecases/activity-run-facts'
+export type {
+  TRegression,
+  TRegressions,
+} from './src/usecases/derive-regressions'
+export {
+  deriveRegressions,
+  REGRESSION_EVENT,
+  REGRESSION_GLYPH,
+  regressionFor,
+  regressionTitle,
+} from './src/usecases/derive-regressions'
 export { byStart, startedAfter } from './src/usecases/order'
 export type { TPromptPanel, TPrompts } from './src/usecases/use-prompts'
 export { usePrompts } from './src/usecases/use-prompts'

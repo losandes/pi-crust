@@ -8,7 +8,42 @@ import { createSessionCard } from './SessionCard'
 
 const Dots: Parameters<typeof createSessionCard>[0]['ActivityRunDots'] = ({
   activityRuns,
-}) => <span>{activityRuns.length} activities</span>
+  regressions,
+}) => (
+  <span>
+    {activityRuns.length} activities
+    {[...regressions].map(([id, regression]) => (
+      <span key={id} data-testid={`regression-${id}`}>
+        {regression.to}
+      </span>
+    ))}
+  </span>
+)
+
+test(
+  [
+    'given card events naming a regression asker',
+    'when rendering the card',
+    'it should pass its attributed destination to the dots',
+  ].join(', '),
+  async () => {
+    // given
+    const events = [
+      event('regression', 0, {
+        type: 'log',
+        name: 'regression',
+        payload_json: '{"to":"plan","because":"tests"}',
+      }),
+    ]
+    // when
+    await withCard(fixture(), events, false, (container) => {
+      // then
+      expect(
+        container.querySelector('[data-testid="regression-a0"]')?.textContent,
+      ).toBe('plan')
+    })
+  },
+)
 
 const NOW = Date.parse('2026-11-26T00:02:00Z')
 const at = (offset: number) => new Date(NOW + offset).toISOString()

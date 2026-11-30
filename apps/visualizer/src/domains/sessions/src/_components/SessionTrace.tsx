@@ -8,6 +8,12 @@ import type {
   TreeWarnings as LiveTreeWarnings,
   warningsIn as liveWarningsIn,
 } from '@/domains/activity-runs'
+import {
+  deriveRegressions,
+  REGRESSION_GLYPH,
+  regressionFor,
+  regressionTitle,
+} from '@/domains/activity-runs'
 import type {
   DecisionRequest as LiveDecisionRequest,
   sendDecision as liveSendDecision,
@@ -39,6 +45,7 @@ import {
   toolTickPositions,
 } from '../usecases/waterfall'
 
+import { RegressionNotice } from './RegressionNotice'
 import { RunNotices } from './RunNotices'
 
 // The two lanes nobody configures: the request itself, and the code activityRuns
@@ -172,6 +179,7 @@ export const createSessionTrace =
   }>) => {
     const trace = useTrace(runId, workspace)
     const { session, handoffDir, activityRuns, agents, events, nowMs } = trace
+    const regressions = useMemo(() => deriveRegressions(events), [events])
     const running = session?.status === 'running'
     const tasks = useMemo(
       () => taskBlocks(events, activityRuns, running),
@@ -185,6 +193,10 @@ export const createSessionTrace =
     const selectedActivityRun = activityRuns.find(
       (p) => p.activity_run_id === activityRunId,
     )
+
+    const selectedRegression = selectedActivityRun
+      ? regressionFor(regressions, selectedActivityRun)
+      : undefined
 
     const lanes = useMemo<readonly TLane[]>(() => {
       const starts = startsByOwner(activityRuns, events)
@@ -551,6 +563,10 @@ export const createSessionTrace =
                         (activityRun) => blockGeom(activityRun) !== undefined,
                       )
                       .map((activityRun) => {
+                        const regression = regressionFor(
+                          regressions,
+                          activityRun,
+                        )
                         const duration = blockDurationMs(activityRun)
                         const tone = BLOCK_TONES[activityRun.status ?? '']
                         const selected =
@@ -565,18 +581,22 @@ export const createSessionTrace =
                               selected ? BLOCK_SELECTED : BLOCK_HOVER,
                             )}
                             style={blockStyle(activityRun, lane)}
-                            title={`${activityRun.name} — ${activityRun.status}${activityRun.description ? `\n${activityRun.description}` : ''}`}
+                            title={`${regression ? regressionTitle(activityRun.name ?? '', regression) : `${activityRun.name} — ${activityRun.status}`}${activityRun.description ? `\n${activityRun.description}` : ''}`}
                             onClick={() => selectActivityRun(activityRun)}
                           >
                             <span className="flex min-w-0 items-baseline gap-2.5">
                               <span
                                 className={cx(
                                   'flex-none',
-                                  STATUS_TONES[activityRun.status ?? ''],
+                                  regression
+                                    ? 'text-warn'
+                                    : STATUS_TONES[activityRun.status ?? ''],
                                 )}
                               >
-                                {STATUS_GLYPH[activityRun.status ?? ''] ??
-                                  '\u25cb'}
+                                {regression
+                                  ? REGRESSION_GLYPH
+                                  : (STATUS_GLYPH[activityRun.status ?? ''] ??
+                                    '\u25cb')}
                               </span>
                               <span className="truncate text-[17px] font-bold">
                                 {activityRun.name}
@@ -720,17 +740,25 @@ export const createSessionTrace =
         insight, so the selected activityRun decides whose conversation is on screen.
       */}
         {selectedActivityRun !== undefined && (
-          <ActivityRunDetail
-            activityRun={selectedActivityRun}
-            runId={runId}
-            runStatus={session?.status ?? ''}
-            events={events}
-            envelopes={trace.envelopes}
-            gates={trace.gates}
-            activityRuns={activityRuns}
-            workspace={workspace}
-            onClose={() => navigate(runId, undefined, workspace)}
-          />
+          <>
+            {selectedRegression && (
+              <RegressionNotice
+                name={selectedActivityRun.name ?? ''}
+                regression={selectedRegression}
+              />
+            )}
+            <ActivityRunDetail
+              activityRun={selectedActivityRun}
+              runId={runId}
+              runStatus={session?.status ?? ''}
+              events={events}
+              envelopes={trace.envelopes}
+              gates={trace.gates}
+              activityRuns={activityRuns}
+              workspace={workspace}
+              onClose={() => navigate(runId, undefined, workspace)}
+            />
+          </>
         )}
       </div>
     )

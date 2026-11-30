@@ -5,6 +5,7 @@ import {
   closeBrowserSuite,
   openBrowserSuite,
   phoneViewport,
+  settleTransitions,
   type TViewportTier,
   viewportWidths,
   withSuitePage,
@@ -21,6 +22,8 @@ const HARNESS_HTML = `<!doctype html>
 <div id="multi" style="width:100%"></div>
 <div id="unrecorded" style="width:100%"></div>
 <div id="long" style="width:100%"></div>
+<div id="regression" style="width:100%"></div>
+<div id="success" style="width:100%"></div>
 <script type="module" src="/src/domains/sessions/src/_components/__fixtures__/session-card-harness.tsx"></script>
 </body></html>`
 
@@ -55,6 +58,86 @@ const withCards = <T>(
       await page.evaluate(() => document.fonts.ready)
       return await check(page)
     },
+  )
+}
+
+for (const theme of ['dark', 'light', 'dracula', 'high-contrast']) {
+  test.skipIf(!browserTestsEnabled)(
+    [
+      `given a regression dot in the ${theme} card theme`,
+      'when Chromium measures its glyph and geometry',
+      'it should satisfy all six rendering requirements',
+    ].join(', '),
+    async () => {
+      // given
+      await withCards('xl', async (page) => {
+        await page
+          .locator('#regression [title="plan — sent the run back to request"]')
+          .waitFor()
+        await page.evaluate(
+          (theme) => document.documentElement.setAttribute('data-theme', theme),
+          theme,
+        )
+        await page.evaluate(() => document.fonts.ready)
+        await settleTransitions(page)
+        // when
+        const result = await page
+          .locator('#regression [title="plan — sent the run back to request"]')
+          .evaluate((mark) => {
+            const style = getComputedStyle(mark)
+            const pixels = (glyph: string) => {
+              const canvas = document.createElement('canvas')
+              canvas.width = 96
+              canvas.height = 96
+              const context = canvas.getContext('2d')
+              if (!context) throw new Error('Canvas unavailable')
+              // biome-ignore lint/plugin/no-object-mutation: the canvas API requires setting its drawing font at this browser boundary.
+              context.font = style.font
+              context.fillText(glyph, 16, 48)
+              return [...context.getImageData(0, 0, 96, 96).data].join(',')
+            }
+            const arrow = pixels('↶')
+            const probe = document.createElement('span')
+            probe.setAttribute('style', 'color: var(--warn)')
+            mark.parentElement?.appendChild(probe)
+            const warning = getComputedStyle(probe).color
+            probe.remove()
+            const rect = mark.getBoundingClientRect()
+            const card = mark.closest('a')?.getBoundingClientRect()
+            const successRow = document
+              .querySelector('#success [title="plan — success"]')
+              ?.parentElement?.getBoundingClientRect()
+            return {
+              font: style.fontFamily,
+              measurements: {
+                '1.6.1': mark.textContent === '↶',
+                '1.6.2': style.color === warning,
+                '1.6.3': arrow !== pixels('\uFFFF'),
+                '1.6.4': arrow !== pixels('●') && arrow !== pixels('✗'),
+                '1.6.5':
+                  !!card &&
+                  rect.left >= card.left &&
+                  rect.right <= card.right &&
+                  rect.top >= card.top &&
+                  rect.bottom <= card.bottom,
+                '1.6.6':
+                  mark.parentElement?.getBoundingClientRect().height ===
+                  successRow?.height,
+              },
+            }
+          })
+        // then
+        expect(result.measurements, `${theme}: ${result.font}`).toEqual({
+          '1.6.1': true,
+          '1.6.2': true,
+          '1.6.3': true,
+          '1.6.4': true,
+          '1.6.5': true,
+          '1.6.6': true,
+        })
+      })
+    },
+    30_000,
   )
 }
 

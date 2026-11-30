@@ -7,8 +7,12 @@
 
 import type { SessionSummary } from '@shared/types'
 import { createRoot } from 'react-dom/client'
+import '@fontsource/play/400.css'
+import '@fontsource/play/700.css'
 import '@/style.css'
+import { ActivityRunDots } from '@/domains/activity-runs'
 import { SessionCard } from '../../../index'
+import { createSessionCard } from '../SessionCard'
 
 const now = Date.now()
 const LONG_BRANCH = `feature/${'x'.repeat(112)}`
@@ -80,6 +84,43 @@ const mount = (
       onRefused={() => {}}
     />,
   )
+}
+
+for (const variant of ['regression', 'success'] as const) {
+  const Component = createSessionCard({
+    ActivityRunDots,
+    archiveSession: async () => ({ ok: true, data: {} }),
+    useCardEvents: () =>
+      variant === 'success'
+        ? []
+        : [
+            {
+              rowid: 1,
+              event_id: 'regression',
+              run_id: session.run_id,
+              activity_run_id: 'ar1',
+              parent_id: '',
+              type: 'log',
+              name: 'regression',
+              payload_json:
+                '{"from":"plan","to":"request","because":"missing tests"}',
+              tokens: 0,
+              started_at: session.started_at,
+              ended_at: session.ended_at,
+            },
+          ],
+  })
+  const parent = document.getElementById(variant)
+  if (parent)
+    createRoot(parent).render(
+      <Component
+        session={session}
+        nowMs={now}
+        workspaceRole="blue"
+        onArchived={() => {}}
+        onRefused={() => {}}
+      />,
+    )
 }
 
 mount('single', 'blue')

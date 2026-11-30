@@ -10,11 +10,19 @@ const now = Date.now()
 const LONG_BRANCH = `feature/${'x'.repeat(112)}`
 const at = (seconds: number) => new Date(now + seconds * 1000).toISOString()
 const query = new URLSearchParams(window.location.search)
+export type TLiveMode = 'write-before-rows' | 'write-after-rows'
+export type TLiveTraceWindow = Window & Readonly<{ armRegression: () => void }>
+const liveValue = query.get('live')
+const liveMode: TLiveMode | undefined =
+  liveValue === 'write-before-rows' || liveValue === 'write-after-rows'
+    ? liveValue
+    : undefined
+const regressionFixture = query.has('regression')
 const overflow = query.has('overflow')
 const longId = 'unbroken-identifier-'.repeat(30)
 const longPath = `src/${'long-directory/'.repeat(30)}activity.tsx`
 const runId = overflow ? `trace-layout-${longId}` : 'trace-layout'
-const status = query.get('status') ?? 'waiting'
+const status = liveMode ? 'running' : (query.get('status') ?? 'waiting')
 const state = query.get('state') ?? 'populated'
 const session = {
   run_id: runId,
@@ -79,7 +87,7 @@ const activityRuns = [
     id: 'build',
     kind: 'agent',
     owner: 'builder',
-    status: 'running',
+    status: liveMode || regressionFixture ? 'success' : 'running',
     start: -25,
     end: 0,
   },
@@ -216,6 +224,55 @@ const events = [
   ended_at: at(time),
 }))
 
+const regressionEvent = {
+  rowid: events.length + 1,
+  event_id: 'regression-event',
+  run_id: runId,
+  activity_run_id: 'build',
+  parent_id: '',
+  type: 'log',
+  name: 'regression',
+  payload_json: JSON.stringify({
+    from: 'build',
+    to: 'plan',
+    because: 'the plan omits the migration',
+  }),
+  tokens: 0,
+  started_at: at(1),
+  ended_at: at(1),
+}
+let liveRows = activityRuns.filter((row) =>
+  ['request', 'plan', 'build'].includes(row.activity_run_id),
+)
+let liveEvents: typeof events = []
+let armed = false
+let written = false
+const armRegression: TLiveTraceWindow['armRegression'] = () => {
+  armed = true
+}
+if (liveMode) {
+  // biome-ignore lint/plugin/no-object-mutation: this isolated browser adapter exposes its fixture control on the external window API.
+  Object.defineProperty(window, 'armRegression', { value: armRegression })
+}
+const writeRegression = () => {
+  if (!armed || written) return
+  written = true
+  liveEvents = [regressionEvent]
+  liveRows = [
+    ...liveRows,
+    ...activityRuns
+      .filter((row) => row.name === 'plan')
+      .map((row) => ({
+        ...row,
+        activity_run_id: 'plan2',
+        seq: 7,
+        status: 'running',
+        started_at: at(2),
+        ended_at: '',
+      })),
+  ]
+}
+
 const themes = [
   { name: 'auto', label: 'Auto', builtin: true, css: '' },
   { name: 'dark', label: 'Dark', builtin: true, css: '' },
@@ -240,12 +297,24 @@ window.fetch = new Proxy(window.fetch, {
       return Promise.resolve(
         Response.json({
           ok: true,
-          poll_ms: 500,
+          poll_ms: liveMode ? 25 : 500,
           redact_paths: false,
           home_dir: '',
         }),
       )
     if (url.pathname === `/api/sessions/${runId}`) {
+      if (liveMode) {
+        if (liveMode === 'write-before-rows') writeRegression()
+        const response = Response.json({
+          session,
+          activityRuns: liveRows,
+          agents,
+          usage: { read: 0, written: 0 },
+          handoff_dir: '',
+        })
+        if (liveMode === 'write-after-rows') writeRegression()
+        return Promise.resolve(response)
+      }
       if (state === 'loading') return new Promise<Response>(() => {})
       if (state === 'error') {
         return Promise.resolve(
@@ -295,8 +364,20 @@ window.fetch = new Proxy(window.fetch, {
               ]
             : url.pathname.endsWith('/events')
               ? {
-                  events: url.searchParams.get('after') === '0' ? events : [],
-                  cursor: events.length,
+                  events: (liveMode
+                    ? liveEvents
+                    : regressionFixture
+                      ? [...events, regressionEvent]
+                      : events
+                  ).filter(
+                    (event) =>
+                      event.rowid > Number(url.searchParams.get('after') ?? 0),
+                  ),
+                  cursor: liveMode
+                    ? (liveEvents.at(-1)?.rowid ?? 0)
+                    : regressionFixture
+                      ? regressionEvent.rowid
+                      : events.length,
                   has_more: false,
                 }
               : url.pathname.endsWith('/decision-request')

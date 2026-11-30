@@ -168,6 +168,283 @@ for (const location of ['…/fixture', undefined]) {
   )
 }
 
+const regressionEvent = (
+  id = 'build',
+  to = 'plan',
+  because = 'missing tests',
+): EventRow => ({
+  ...taskEvent(10, 'regression', '', 20, 20, id),
+  payload_json: JSON.stringify({ from: 'build', to, because }),
+})
+
+for (const status of ['success', 'fail'] as const) {
+  test(
+    [
+      `given two build runs with a ${status} asker`,
+      'when rendering its trace with the asker selected',
+      'it should distinguish that run and show its notice only for success',
+    ].join(', '),
+    async () => {
+      // given
+      const trace = {
+        ...fixture(),
+        activityRuns: [
+          activity('build', 'agent', status, 80, 60),
+          {
+            ...activity('build', 'agent', 'success', 40, 20),
+            activity_run_id: 'build2',
+          },
+        ],
+        events: [regressionEvent()],
+      }
+      // when
+      await withTrace(
+        trace,
+        (container) => {
+          const buttons = [
+            ...container.querySelectorAll('button[title^="build —"]'),
+          ]
+          const first = buttons[0]
+          const mark = first?.querySelector('span > span')
+          const notice = container.querySelector(
+            '[data-testid="regression-notice"]',
+          )
+          // then
+          expect(mark?.textContent).toBe(status === 'success' ? '↶' : '✗')
+          expect(
+            mark?.classList.contains(
+              status === 'success' ? 'text-warn' : 'text-red',
+            ),
+          ).toBe(true)
+          expect(buttons[1]?.querySelector('span > span')?.textContent).toBe(
+            '✓',
+          )
+          expect(
+            buttons[1]
+              ?.querySelector('span > span')
+              ?.classList.contains('text-green'),
+          ).toBe(true)
+          if (status === 'success') {
+            expect(first?.getAttribute('title')).toBe(
+              'build — sent the run back to plan\nbuild description',
+            )
+            expect(notice?.textContent).toContain('missing tests')
+            expect(notice?.textContent).toContain('plan')
+            const detail = [...container.querySelectorAll('button')].find(
+              (button) => button.textContent === 'selected detail',
+            )
+            expect(notice?.nextElementSibling).toBe(detail)
+          } else expect(notice).toBeNull()
+        },
+        'build',
+      )
+    },
+  )
+}
+
+test(
+  [
+    'given two asking runs of build',
+    'when rendering their trace',
+    'it should keep each destination and reason separate',
+  ].join(', '),
+  async () => {
+    // given
+    const trace = {
+      ...fixture(),
+      activityRuns: [
+        activity('build', 'agent', 'success', 80, 60),
+        {
+          ...activity('build', 'agent', 'success', 40, 20),
+          activity_run_id: 'build2',
+        },
+      ],
+      events: [
+        regressionEvent(),
+        {
+          ...regressionEvent('build2', 'request', 'wrong approach'),
+          rowid: 11,
+        },
+      ],
+    }
+    // when
+    await withTrace(
+      trace,
+      (container) => {
+        // then
+        expect(
+          container.querySelectorAll(
+            'button[title^="build — sent the run back"]',
+          ),
+        ).toHaveLength(2)
+        expect(
+          container.querySelector('[data-testid="regression-notice"]')
+            ?.textContent,
+        ).toContain('wrong approach')
+        expect(
+          container.querySelector(
+            '[title^="build — sent the run back to plan"]',
+          ),
+        ).not.toBeNull()
+        expect(
+          container.querySelector(
+            '[title^="build — sent the run back to request"]',
+          ),
+        ).not.toBeNull()
+      },
+      'build2',
+    )
+  },
+)
+
+for (const selected of [undefined, 'prepare']) {
+  test(
+    [
+      `given ignored regression requests and selected ${selected}`,
+      'when rendering the trace',
+      'it should preserve every block mark and title without a notice',
+    ].join(', '),
+    async () => {
+      // given
+      const trace = fixture()
+      const ignored = [
+        { ...regressionEvent(), name: 'regression_refused' },
+        { ...regressionEvent(), name: 'regression_exhausted' },
+        regressionEvent(''),
+      ]
+      let baseline: unknown
+      const marks = (container: HTMLDivElement) =>
+        [...container.querySelectorAll('button[title]')].map((button) => [
+          button.getAttribute('title'),
+          button.querySelector('span > span')?.outerHTML,
+        ])
+      await withTrace(
+        { ...trace, events: [] },
+        (container) => {
+          baseline = marks(container)
+        },
+        selected,
+      )
+      // when
+      await withTrace(
+        { ...trace, events: ignored },
+        (container) => {
+          // then
+          expect(marks(container)).toEqual(baseline)
+          expect(
+            container.querySelector('[data-testid="regression-notice"]'),
+          ).toBeNull()
+          expect(container.textContent).not.toContain('↶')
+        },
+        selected,
+      )
+    },
+  )
+}
+
+for (const selected of [undefined, 'plan']) {
+  test(
+    [
+      `given a regression and selected ${selected}`,
+      'when the asker is not selected',
+      'it should retain the regression mark without showing its notice',
+    ].join(', '),
+    async () => {
+      // given
+      const trace = {
+        ...fixture(),
+        events: [regressionEvent()],
+        activityRuns: [
+          activity('build', 'agent', 'success', 80, 60),
+          activity('plan', 'agent', 'success', 50, 30),
+        ],
+      }
+      // when
+      await withTrace(
+        trace,
+        (container) => {
+          // then
+          expect(
+            container
+              .querySelector('button[title^="build —"]')
+              ?.querySelector('span > span')?.textContent,
+          ).toBe('↶')
+          expect(
+            container.querySelector('[data-testid="regression-notice"]'),
+          ).toBeNull()
+        },
+        selected,
+      )
+    },
+  )
+}
+
+test(
+  [
+    'given a mounted trace before a regression',
+    'when one trace commit adds the event and started destination',
+    'it should update the mark without remounting and never show the new row alone',
+  ].join(', '),
+  async () => {
+    // given
+    GlobalRegistrator.register()
+    let trace: TTrace = {
+      ...fixture(),
+      activityRuns: [activity('build', 'agent', 'success', 80, 60)],
+      events: [],
+    }
+    const Component = createSessionTrace({
+      useTrace: () => trace,
+      ActivityRunDetail: Detail,
+      DecisionRequest: Decision,
+      SessionContext: Context,
+      TreeWarnings: Warnings,
+      warningsIn: () => [],
+      sendDecision: async () => ({ ok: true, data: {} }),
+    })
+    const container = document.createElement('div')
+    const root = createRoot(container)
+    const render = () =>
+      act(() =>
+        root.render(
+          <Component
+            runId="run"
+            workspace={undefined}
+            activityRunId={undefined}
+          />,
+        ),
+      )
+    try {
+      await render()
+      expect(
+        container.querySelector('button[title^="build —"]')?.textContent,
+      ).toContain('✓')
+      // when
+      trace = {
+        ...trace,
+        events: [regressionEvent()],
+        activityRuns: [
+          ...trace.activityRuns,
+          activity('plan', 'agent', 'running', 10, 0),
+        ],
+      }
+      await render()
+      // then
+      expect(
+        container
+          .querySelector('button[title^="build —"]')
+          ?.querySelector('span > span')?.textContent,
+      ).toBe('↶')
+      expect(
+        container.querySelector('button[title^="plan — running"]'),
+      ).not.toBeNull()
+    } finally {
+      await act(() => root.unmount())
+      await GlobalRegistrator.unregister()
+    }
+  },
+)
+
 const codeButtons = (container: HTMLDivElement) => {
   const label = [...container.querySelectorAll('span')].find(
     (span) => span.textContent === 'code',

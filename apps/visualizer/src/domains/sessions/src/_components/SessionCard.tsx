@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import type { ActivityRunDots as LiveActivityRunDots } from '@/domains/activity-runs'
+import { deriveRegressions } from '@/domains/activity-runs'
 import { agentColor, dotColor, eventLabel } from '@/domains/events'
 import { StatChip, StatusChip } from '@/lib/_components'
 import { cx } from '@/lib/cx'
@@ -69,6 +70,7 @@ export const createSessionCard =
   }>) => {
     const running = session.status === 'running'
     const events = useCardEvents(session.run_id, running, session.workspace)
+    const regressions = useMemo(() => deriveRegressions(events), [events])
 
     /**
      * The card is an <a> and the button lives inside it, so the click must not
@@ -306,7 +308,10 @@ export const createSessionCard =
         <div className="mt-auto flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-base">
           <span className="inline-flex min-w-0 flex-wrap items-center gap-x-3.5 gap-y-2">
             <StatusChip status={session.status ?? 'fail'} />
-            <ActivityRunDots activityRuns={session.activityRuns ?? []} />
+            <ActivityRunDots
+              activityRuns={session.activityRuns ?? []}
+              regressions={regressions}
+            />
           </span>
           <span className="text-dim">{fmtDate(session.started_at)}</span>
         </div>
