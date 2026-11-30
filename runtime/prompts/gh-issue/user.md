@@ -28,7 +28,7 @@
 
 Before anything else, read `previous_envelope` and decide whether you can do your job on it.
 
-You are the gate for the stage before you. Its `facts` are what it established, its `assumptions` are what it did not, and its `unresolved` questions are what it could not answer. If proceeding would require you to invent a material fact, a requirement, or a decision that stage should have made, do not proceed: report `status: "fail"`, put what is missing in `unresolved`, and say in `notes_for_next_agent` which stage must supply it.
+You are the gate for the stage before you. Its `facts` are what it established, its `assumptions` are what it did not, and its `unresolved` questions are what it could not answer. If proceeding would require you to invent a material fact, a requirement, or a decision an earlier activity should have made, or evidence you gather shows one of its decisions is wrong, do not work around it: send the run back. Set `regress_to.activity` to the earliest affected activity, chosen from the `## from <activity>` labels in `previous_envelopes`; put the evidence in `regress_to.because`; say in `notes_for_next_agent` what that activity must change; and report `status: "success"`. Report `status: "fail"` only when no activity in `previous_envelopes` can supply what is missing: then put what is missing in `unresolved` and say in `notes_for_next_agent` which stage must supply it.
 
 Accepting a context makes its assumptions yours. Carry forward the ones you still depend on, and say so rather than silently inheriting them.
 
@@ -99,7 +99,7 @@ The six context fields are REQUIRED on every report, and `[]` is a legitimate an
 
 Do not pad them. One real assumption beats six restatements of the task.
 
-`regress_to` is how you send the run BACKWARDS when evidence has invalidated earlier work. `{ "activity": "", "because": "" }` means no regression and is the ordinary answer. Name an activity only when continuing would mean compensating for something that is now wrong — and name the EARLIEST activity affected, not the one before you. `because` carries the evidence, not an opinion. An activity can be returned to once; the second request goes to the developer instead.
+`regress_to` is how you send the run BACKWARDS when evidence has invalidated earlier work. `{ "activity": "", "because": "" }` means no regression and is the ordinary answer. Name an activity only when continuing would mean compensating for something that is now wrong — and name the EARLIEST activity affected, not the one before you. `because` carries the evidence, not an opinion. Asking to go back is a completed report, not a failure: report `status: "success"` with it. An activity can be returned to only while it has attempts left in this run; once it has none, the request stops the run for the developer instead.
 
 `issue_url`, `issue_number` and `repo` are REQUIRED and MUST agree with each other: `issue_number` is the URL's trailing number as a bare number (not a quoted string), and `repo` is the URL's `owner/name`. A reference that does not resolve is refused by the gate that reads this envelope — report `status: "fail"` rather than one that does not check out.
 

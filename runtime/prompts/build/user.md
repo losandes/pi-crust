@@ -24,7 +24,7 @@
 
 Before anything else, read `previous_envelope` and decide whether you can do your job on it.
 
-You are the gate for the stage before you. Its `facts` are what it established, its `assumptions` are what it did not, and its `unresolved` questions are what it could not answer. If proceeding would require you to invent a material fact, a requirement, or a decision that stage should have made, do not proceed: report `status: "fail"`, put what is missing in `unresolved`, and say in `notes_for_next_agent` which stage must supply it.
+You are the gate for the stage before you. Its `facts` are what it established, its `assumptions` are what it did not, and its `unresolved` questions are what it could not answer. If proceeding would require you to invent a material fact, a requirement, or a decision an earlier activity should have made, or evidence you gather shows one of its decisions is wrong, do not work around it: send the run back. Set `regress_to.activity` to the earliest affected activity, chosen from the `## from <activity>` labels in `previous_envelopes`; put the evidence in `regress_to.because`; say in `notes_for_next_agent` what that activity must change; and report `status: "success"`. Report `status: "fail"` only when no activity in `previous_envelopes` can supply what is missing: then put what is missing in `unresolved` and say in `notes_for_next_agent` which stage must supply it.
 
 Accepting a context makes its assumptions yours. Carry forward the ones you still depend on, and say so rather than silently inheriting them.
 
@@ -48,6 +48,15 @@ Two things you do not get to decide:
 
 - A finding a declared task decides — anything a declared task runs — may not be disputed. Fix it. Exit status is not a matter of opinion.
 - Whether the argument has gone on long enough. Do not re-argue a finding you already disputed with the same evidence: the harness counts repeats and ends the loop, so saying it louder costs a round and changes nothing.
+
+## When `previous_envelopes` contains `## from build`
+
+An earlier build in this run implemented part of an earlier plan, and its changes are still in the working tree. The plan in `previous_envelope` replaces that plan. Treat the working tree as your starting state and the current plan as the specification:
+
+- For each step, compare the files on disk with what the current plan requires. Keep code that satisfies it, change code that does not, and implement what is missing.
+- For a step whose files already satisfy the current plan, run its proof instead of re-implementing it, and record the command and its exit status as a `fact`.
+- Remove code the earlier build added that no requirement of the current plan specifies.
+- List in `changed_files` every file you modified, created or deleted, including removals of the earlier build's code.
 
 ## When this activity run is a POC
 
@@ -117,6 +126,6 @@ The six context fields are REQUIRED on every report, and `[]` is a legitimate an
 
 Do not pad them. One real assumption beats six restatements of the task.
 
-`regress_to` is how you send the run BACKWARDS when evidence has invalidated earlier work. `{ "activity": "", "because": "" }` means no regression and is the ordinary answer. Name an activity only when continuing would mean compensating for something that is now wrong — and name the EARLIEST activity affected, not the one before you. `because` carries the evidence, not an opinion. An activity can be returned to once; the second request goes to the developer instead.
+`regress_to` is how you send the run BACKWARDS when evidence has invalidated earlier work. `{ "activity": "", "because": "" }` means no regression and is the ordinary answer. Name an activity only when continuing would mean compensating for something that is now wrong — and name the EARLIEST activity affected, not the one before you. `because` carries the evidence, not an opinion. Asking to go back is a completed report, not a failure: report `status: "success"` with it. An activity can be returned to only while it has attempts left in this run; once it has none, the request stops the run for the developer instead.
 
 {{trust_stance}}
