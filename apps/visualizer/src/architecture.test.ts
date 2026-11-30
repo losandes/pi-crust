@@ -335,20 +335,53 @@ test(
   },
 )
 
+// This public facade exposes trace readers without loading the detail panels.
+// Its exports also remain available from the domain root.
+const PUBLIC_DOMAIN_ENTRY_POINTS = new Set(['activity-runs/trace'])
+
+const hasPrivateDomainImport = (source: string): boolean =>
+  importTargets(source, /from ['"]@\/domains\/([a-z-]+\/[^'"]*)['"]/g).some(
+    (target) => !PUBLIC_DOMAIN_ENTRY_POINTS.has(target),
+  )
+
+for (const { target, privateImport } of [
+  { target: '@/domains/activity-runs', privateImport: false },
+  { target: '@/domains/activity-runs/trace', privateImport: false },
+  { target: '@/domains/activity-runs/src/usecases/order', privateImport: true },
+  { target: '@/domains/activity-runs/trace/internal', privateImport: true },
+  { target: '@/domains/activity-runs/unknown', privateImport: true },
+  { target: '@/domains/sessions/trace', privateImport: true },
+]) {
+  test(
+    [
+      `given a domain import of ${target}`,
+      'when its public boundary is checked',
+      `it should classify the private-path violation as ${privateImport}`,
+    ].join(', '),
+    () => {
+      // given
+      const source = `import { value } from '${target}'`
+      // when
+      const actual = hasPrivateDomainImport(source)
+      // then
+      expect(actual).toBe(privateImport)
+    },
+  )
+}
+
 test(
   [
     'given every .ts/.tsx file under apps/visualizer/src',
     'when its imports are read',
-    'it should never import a path inside another domain\u2019s src (only @/domains/<name> itself)',
+    'it should use domain roots or explicitly published entry points, never private paths',
   ].join(', '),
   () => {
     // given
     const files = sourceFiles(SRC)
-    const deepImportPattern = /from ['"]@\/domains\/[a-z-]+\/[^'"]*['"]/
 
     // when
     const offenders = files.filter((file) =>
-      deepImportPattern.test(readFileSync(file, 'utf8')),
+      hasPrivateDomainImport(readFileSync(file, 'utf8')),
     )
 
     // then — 1.2.1
