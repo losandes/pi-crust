@@ -31,6 +31,7 @@ import type {
 import {
   activityRunParams,
   agentConfigSchema,
+  buildOutput,
   crustConfigSchema,
   envelopeNamed,
   genericOutput,
@@ -1177,6 +1178,50 @@ test(
     await expect(
       executeAgent(run, activityRun, aCall(), ports),
     ).rejects.toThrow(/builder reported status='fail': could not finish/)
+  },
+)
+
+test(
+  [
+    'given use-cases/execute-agent::executeAgent',
+    "when the agent's final envelope reports status: 'fail' and names regress_to",
+    'it should return the envelope so the chain can decide the regression',
+  ].join(', '),
+  async () => {
+    // given
+    const repoRoot = aRepo()
+    const { run } = aRun(repoRoot)
+    const activityRun = anActivityRun()
+    const { ports } = fakePorts({
+      run: async () =>
+        aPiResult({
+          text: JSON.stringify({
+            status: 'fail',
+            summary: 'the plan does not hold',
+            artifacts: [],
+            notes_for_next_agent: '',
+            facts: [],
+            decisions: [],
+            assumptions: [],
+            unresolved: [],
+            risks: [],
+            objective_met: { met: false, evidence: 'nothing built' },
+            regress_to: { activity: 'plan', because: 'a probe disproved it' },
+            changed_files: [],
+          }),
+        }),
+    })
+
+    // when
+    const actual = await executeAgent(
+      run,
+      activityRun,
+      aCall({ outputType: buildOutput }),
+      ports,
+    )
+
+    // then
+    expect(actual.status).toBe('fail')
   },
 )
 

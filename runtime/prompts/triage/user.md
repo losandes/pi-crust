@@ -99,6 +99,6 @@ The six context fields are REQUIRED on every report, and `[]` is a legitimate an
 
 Do not pad them. One real assumption beats six restatements of the task.
 
-`regress_to` is how you send the run BACKWARDS when evidence has invalidated earlier work. `{ "activity": "", "because": "" }` means no regression and is the ordinary answer. Name an activity only when continuing would mean compensating for something that is now wrong — and name the EARLIEST activity affected, not the one before you. `because` carries the evidence, not an opinion. An activity can be returned to once; the second request goes to the developer instead.
+`regress_to` is always `{ "activity": "", "because": "" }` for this activity. What you are missing comes from the developer through `unresolved`, not from an earlier activity.
 
 {{trust_stance}}

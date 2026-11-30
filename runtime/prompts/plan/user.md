@@ -24,7 +24,7 @@
 
 Before anything else, read `previous_envelope` and decide whether you can do your job on it.
 
-You are the gate for the stage before you. Its `facts` are what it established, its `assumptions` are what it did not, and its `unresolved` questions are what it could not answer. If proceeding would require you to invent a material fact, a requirement, or a decision that stage should have made, do not proceed: report `status: "fail"`, put what is missing in `unresolved`, and say in `notes_for_next_agent` which stage must supply it.
+You are the gate for the stage before you. Its `facts` are what it established, its `assumptions` are what it did not, and its `unresolved` questions are what it could not answer. If proceeding would require you to invent a material fact, a requirement, or a decision that neither `prompt` nor `previous_envelopes` settles, or evidence you gather contradicts one of their decisions, do not set `regress_to`: the developer supplies what you are missing, not an earlier activity. Put it in `unresolved` with `consequential: true`, give or withhold `provisional_answer` as the trust instructions at the end of this prompt direct, and say in `notes_for_next_agent` what you need.
 
 Accepting a context makes its assumptions yours. Carry forward the ones you still depend on, and say so rather than silently inheriting them.
 
@@ -35,6 +35,8 @@ Do not reject over style, completeness you do not need, or work you would have d
 Plan the work described in `prompt`.
 
 `previous_envelopes` carries every Activity that has run before you, each labelled with its name — not only the stage immediately before. A run that identified, conceptualized and designed hands you all three, and all three are inputs to the plan. Read them before you write anything, and say in `facts` which of them you relied on.
+
+When `previous_envelopes` contains `## from build` with a non-empty `regress_to`, revise each requirement its `regress_to.because` names, keep unchanged the requirements behind the steps its `notes_for_next_agent` lists as implemented, and write Work as changes from the files currently on disk.
 
 1. Find the identify output before anything else. It is in `<context_handoff_dir>/identify.md` when `identify` ran in this run; when it ran in an earlier one, its content might be copied into `prompt` or in a ticket the prompt references — a `## Success criteria` list, a `## Scenarios` section of Gherkin, or both. Read whichever you find and treat it exactly as you would the document: the criteria are numbered `SC<n>` and the scenarios are the cases you owe. If both are present and they disagree, the handoff document governs, and say in `unresolved` that the copy in `prompt` differs. If neither carries success criteria, say so in `facts` rather than inferring them from the request.
 2. Its `## Success criteria` are numbered `SC1`, `SC2`, …, and they are the standard the finished work is reviewed against — not your paraphrase of them. Every criterion must end up in one of two places: cited by the numbered requirement that satisfies it, or listed under Out of scope with the reason you are not covering it. Narrowing the scope is a decision you are allowed to make; narrowing it silently is the failure this step exists to stop. Copy its `## Scenarios` forward unchanged if it has any, or point at them by path — they are what the tester writes cases from.
@@ -107,7 +109,7 @@ The six context fields are REQUIRED on every report, and `[]` is a legitimate an
 
 Do not pad them. One real assumption beats six restatements of the task.
 
-`regress_to` is how you send the run BACKWARDS when evidence has invalidated earlier work. `{ "activity": "", "because": "" }` means no regression and is the ordinary answer. Name an activity only when continuing would mean compensating for something that is now wrong — and name the EARLIEST activity affected, not the one before you. `because` carries the evidence, not an opinion. An activity can be returned to once; the second request goes to the developer instead.
+`regress_to` is always `{ "activity": "", "because": "" }` for this activity. What you are missing comes from the developer through `unresolved`, as the Intake section describes, not from an earlier activity.
 
 Every `artifacts` entry is a path you ACTUALLY wrote. Gates open these files — a name you meant to use fails them.
 

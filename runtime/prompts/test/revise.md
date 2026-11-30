@@ -18,14 +18,6 @@
 
 `context_handoff_dir` and everything under it belong to this run: the handoff documents, envelopes and plans earlier Activities wrote for you. Read and write them as your own inputs and outputs. They are gitignored by design and may sit outside your working tree, in the clone the worktree was created from. Neither is a reason to ask permission, and neither makes them another repository.
 
-Before anything else, read `previous_envelope` and decide whether you can do your job on it.
-
-You are the gate for the stage before you. Its `facts` are what it established, its `assumptions` are what it did not, and its `unresolved` questions are what it could not answer. If proceeding would require you to invent a material fact, a requirement, or a decision that stage should have made, do not proceed: report `status: "fail"`, put what is missing in `unresolved`, and say in `notes_for_next_agent` which stage must supply it.
-
-Accepting a context makes its assumptions yours. Carry forward the ones you still depend on, and say so rather than silently inheriting them.
-
-Do not reject over style, completeness you do not need, or work you would have done differently. The test is narrow: can you proceed without inventing something that was somebody else's to decide?
-
 ## Task
 
 Your task in this round is to answer the blocking findings listed under `## Blocking findings from review` at the end of these instructions, and nothing else.
@@ -41,6 +33,8 @@ Every item gets exactly one of two answers, and no item may be left without one.
 **Fix it** — but verify the claim against the code first. A reviewer asserts things that are not true, and implementing a wrong correction damages working code while the run reports success. Read the finding's own evidence in its review envelope, and read the file it names before you change it.
 
 **Dispute it** — one `disputes` entry quoting the finding, carrying evidence a third party can re-check: a `path:line` a reader can open, or a command and the status it exited with. A dispute without one is a refusal, and the gate rejects it.
+
+A finding you believe is wrong is answered with a `disputes` entry, not with `regress_to`. Set `regress_to` in a revision only when evidence contradicts a requirement of the plan you are executing.
 
 Two things you do not get to decide:
 
@@ -111,6 +105,6 @@ The six context fields are REQUIRED on every report, and `[]` is a legitimate an
 
 Do not pad them. One real assumption beats six restatements of the task.
 
-`regress_to` is how you send the run BACKWARDS when evidence has invalidated earlier work. `{ "activity": "", "because": "" }` means no regression and is the ordinary answer. Name an activity only when continuing would mean compensating for something that is now wrong — and name the EARLIEST activity affected, not the one before you. `because` carries the evidence, not an opinion. An activity can be returned to once; the second request goes to the developer instead.
+`regress_to` is how you send the run BACKWARDS when evidence has invalidated earlier work. `{ "activity": "", "because": "" }` means no regression and is the ordinary answer. Name an activity only when continuing would mean compensating for something that is now wrong — and name the EARLIEST activity affected, not the one before you. `because` carries the evidence, not an opinion. Asking to go back is a completed report, not a failure: report `status: "success"` with it. An activity can be returned to only while it has attempts left in this run; once it has none, the request stops the run for the developer instead.
 
 {{trust_stance}}
