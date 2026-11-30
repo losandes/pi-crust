@@ -44,11 +44,15 @@ test.skipIf(SKIP_INTEGRATION)(
       const programs = [
         ...new Set([
           'runtime/cli.ts',
+          'scripts/postinstall.ts',
           ...RECIPE_DOCS.map((doc) => doc.run.script),
           'apps/visualizer/server/index.ts',
           'runtime/extensions/path-policy.ts',
         ]),
       ].map((path) => path.replace(/\.ts$/, '.js'))
+      const examples = filesUnder(
+        join(PACKAGE_ROOT, 'templates/machine/config'),
+      ).map((path) => relative(PACKAGE_ROOT, path))
       const assets = [
         ...filesUnder(join(PACKAGE_ROOT, 'runtime/config')).filter((path) =>
           path.endsWith('.toml'),
@@ -68,7 +72,8 @@ test.skipIf(SKIP_INTEGRATION)(
           'references/config.md',
           ...actual.filter((path) => path.startsWith('apps/visualizer/dist/')),
           'package.json',
-          'templates/pi-crust.toml',
+          'templates/project/pi-crust.toml',
+          ...examples,
           'LICENSE',
         ].toSorted(),
       )
@@ -81,6 +86,7 @@ test.skipIf(SKIP_INTEGRATION)(
         license: manifest.license,
         type: 'module',
         bin: { crust: 'runtime/cli.js' },
+        scripts: { postinstall: 'node scripts/postinstall.js || exit 0' },
         engines: { node: manifest.engines.node },
         dependencies: manifest.dependencies,
         publishConfig: { access: 'public' },
@@ -105,7 +111,8 @@ test.skipIf(SKIP_INTEGRATION)(
       }
       for (const path of [
         ...assets,
-        'templates/pi-crust.toml',
+        ...examples,
+        'templates/project/pi-crust.toml',
         'LICENSE',
         'README.md',
         'references/config.md',

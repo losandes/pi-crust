@@ -58,6 +58,7 @@ export const buildPackageWith =
     const entries = [
       ...new Set([
         'runtime/cli.ts',
+        'scripts/postinstall.ts',
         ...RECIPE_DOCS.map((doc) => doc.run.script),
         'apps/visualizer/server/index.ts',
       ]),
@@ -89,8 +90,9 @@ export const buildPackageWith =
       ...filesUnder(join(PACKAGE_ROOT, 'runtime/prompts')).filter((path) =>
         path.endsWith('.md'),
       ),
+      ...filesUnder(join(PACKAGE_ROOT, 'templates/machine/config')),
       ...[
-        'templates/pi-crust.toml',
+        'templates/project/pi-crust.toml',
         'LICENSE',
         'README.md',
         'references/config.md',
@@ -134,6 +136,7 @@ export const buildPackageWith =
           license: manifest.license,
           type: 'module',
           bin: { crust: 'runtime/cli.js' },
+          scripts: { postinstall: 'node scripts/postinstall.js || exit 0' },
           engines: { node: manifest.engines.node },
           dependencies: manifest.dependencies,
           publishConfig: { access: 'public' },

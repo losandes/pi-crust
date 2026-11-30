@@ -239,7 +239,7 @@ Every command reads three TOML layers. A later layer overrides an earlier one fi
 
 ### `crust init`
 
-`crust init` creates a missing `pi-crust.toml` and preserves existing configuration and run history. Use `crust update` to repeat setup; see [Install](https://github.com/losandes/pi-crust/blob/main/cookbooks/install.md#reinstall-or-refresh) for compatibility flags and older installations.
+`crust init` creates a missing `pi-crust.toml` and preserves existing configuration and run history. If the machine configuration directory (`~/.pi-crust/config`, or `CRUST_MACHINE_CONFIG`) does not exist, setup copies the examples from `templates/machine/config/` there. They are inert until copied to an active name. Setup never adds to, replaces or removes anything in an existing machine configuration directory. If yours already existed, copy an example by hand from `<pi-crust>/templates/machine/config/`; for a global npm install, `<pi-crust>` is `$(npm root -g)/@polyn/pi-crust`. Use `crust update` to repeat setup; see [Install](https://github.com/losandes/pi-crust/blob/main/cookbooks/install.md#reinstall-or-refresh) for compatibility flags and older installations.
 
 The trace database and session directories default to `~/.pi-crust/data/`, shared across repositories. Use [`defaults.data_dir`](references/config.md#the-primary_worktree-token) to choose another location, including repository-local storage.
 

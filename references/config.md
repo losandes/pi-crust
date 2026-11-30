@@ -438,7 +438,7 @@ A loading command that finds legacy repository YAML files announces the director
 
 ## Examples
 
-The files under `templates/machine/config/` are documentation, not automatically loaded configuration. Copy or merge only the settings you want:
+The files under `templates/machine/config/` are documentation, not automatically loaded configuration. Setup copies them into the machine configuration directory (`~/.pi-crust/config`, or `CRUST_MACHINE_CONFIG`) only when that directory does not exist. They remain inert until copied to an active name. Setup never adds to, replaces or removes anything in an existing directory, even an empty one. If the directory already existed, copy an example by hand from `<pi-crust>/templates/machine/config/` to the destination below; for a global npm install, `<pi-crust>` is `$(npm root -g)/@polyn/pi-crust`. Copy or merge only the settings you want:
 
 | Example                                           | Destination                                                                   |
 | ------------------------------------------------- | ----------------------------------------------------------------------------- |

@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
 import { execFileSync, spawnSync } from 'node:child_process'
 import {
-  copyFileSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -15,6 +15,7 @@ import { dirname, join } from 'node:path'
 import { parse } from 'smol-toml'
 import { SKIP_INTEGRATION } from '../runtime/testing/integration'
 import { FRESH_INSTALL_FILES, installFaults } from './install-faults'
+import { readSnapshot } from './machine-examples'
 
 const MODES = [[], ['--refresh'], ['--force']] as const
 const put = (path: string, text: string): void => {
@@ -31,17 +32,10 @@ const fixture = () => {
   const scratch = realpathSync(
     mkdtempSync(join(tmpdir(), 'crust-install-toml-')),
   )
-  const home = join(scratch, 'package')
+  const home = join(import.meta.dir, '..')
   const userHome = join(scratch, 'user')
   const root = join(scratch, 'repository')
-  mkdirSync(join(home, 'scripts'), { recursive: true })
   mkdirSync(root)
-  for (const name of ['install.ts', 'make-config.ts'])
-    copyFileSync(join(import.meta.dir, name), join(home, 'scripts', name))
-  put(
-    join(home, 'templates/pi-crust.toml'),
-    readFileSync(join(import.meta.dir, '../templates/pi-crust.toml'), 'utf8'),
-  )
   return {
     root,
     home,
@@ -49,18 +43,111 @@ const fixture = () => {
     install: (...args: readonly string[]) =>
       execFileSync('bun', [join(home, 'scripts/install.ts'), ...args], {
         cwd: root,
-        env: { ...process.env, HOME: userHome },
+        env: { ...process.env, HOME: userHome, CRUST_MACHINE_CONFIG: '' },
         encoding: 'utf8',
       }),
     make: (...args: readonly string[]) =>
       spawnSync('bun', [join(home, 'scripts/make-config.ts'), ...args], {
         cwd: root,
-        env: { ...process.env, HOME: userHome },
+        env: { ...process.env, HOME: userHome, CRUST_MACHINE_CONFIG: '' },
         encoding: 'utf8',
       }),
     [Symbol.dispose]: () => rmSync(scratch, { recursive: true, force: true }),
   }
 }
+
+test.skipIf(SKIP_INTEGRATION)(
+  [
+    'given a scratch home shared by two repositories',
+    'when first setup is followed by another setup after editing examples',
+    'it should place all examples once and preserve machine changes across repositories',
+  ].join(', '),
+  () => {
+    // given
+    using f = fixture()
+    const directory = join(f.userHome, '.pi-crust/config')
+    // when
+    const report = f.install()
+    const first = readSnapshot(directory)
+    const names = Object.keys(first ?? {})
+    rmSync(join(directory, names[0] ?? 'missing'))
+    writeFileSync(join(directory, names[1] ?? 'edited'), '# edited\n')
+    const before = readSnapshot(directory)
+    const other = join(f.root, 'other')
+    mkdirSync(other)
+    const second = execFileSync('bun', [join(f.home, 'scripts/install.ts')], {
+      cwd: other,
+      env: { ...process.env, HOME: f.userHome, CRUST_MACHINE_CONFIG: '' },
+      encoding: 'utf8',
+    })
+    // then
+    expect(first).toEqual(
+      readSnapshot(join(f.home, 'templates/machine/config')),
+    )
+    expect(report).toContain('machine examples: placed')
+    expect(readSnapshot(directory)).toEqual(before)
+    expect(second).not.toContain('machine examples:')
+  },
+)
+
+test.skipIf(SKIP_INTEGRATION)(
+  [
+    'given a scratch machine directory override',
+    'when setup runs',
+    'it should place examples there without creating the default machine directory',
+  ].join(', '),
+  () => {
+    // given
+    using f = fixture()
+    const directory = join(f.root, 'elsewhere/config')
+    // when
+    execFileSync('bun', [join(f.home, 'scripts/install.ts')], {
+      cwd: f.root,
+      env: {
+        ...process.env,
+        HOME: f.userHome,
+        CRUST_MACHINE_CONFIG: directory,
+      },
+    })
+    // then
+    expect(readSnapshot(directory)).toEqual(
+      readSnapshot(join(f.home, 'templates/machine/config')),
+    )
+    expect(existsSync(join(f.userHome, '.pi-crust'))).toBe(false)
+  },
+)
+
+test.skipIf(SKIP_INTEGRATION)(
+  [
+    'given an unconfigured scratch repository',
+    'when first setup places the examples',
+    'it should leave effective settings and the catalogue byte-identical',
+  ].join(', '),
+  () => {
+    // given
+    using f = fixture()
+    const {
+      CRUST_CONFIG: _config,
+      CRUST_PACKAGE_CONFIG: _package,
+      CRUST_MACHINE_CONFIG: _machine,
+      ...env
+    } = process.env
+    const outputs = () =>
+      ['config', 'list'].map((name) =>
+        execFileSync('bun', [join(f.home, `runtime/commands/${name}.ts`)], {
+          cwd: f.root,
+          env: { ...env, HOME: f.userHome },
+          encoding: 'utf8',
+        }),
+      )
+    const before = outputs()
+    // when
+    f.install()
+    const after = outputs()
+    // then
+    expect(after).toEqual(before)
+  },
+)
 
 for (const args of MODES) {
   test.skipIf(SKIP_INTEGRATION)(
@@ -84,7 +171,7 @@ for (const args of MODES) {
           files,
           installed,
           template: readFileSync(
-            join(f.home, 'templates/pi-crust.toml'),
+            join(f.home, 'templates/project/pi-crust.toml'),
             'utf8',
           ),
         }),
@@ -177,7 +264,7 @@ test.skipIf(SKIP_INTEGRATION)(
     expect(unchanged).toBe('# repository settings\r\n')
     expect(forced.status).toBe(0)
     expect(readFileSync(join(f.root, 'pi-crust.toml'), 'utf8')).toBe(
-      readFileSync(join(f.home, 'templates/pi-crust.toml'), 'utf8'),
+      readFileSync(join(f.home, 'templates/project/pi-crust.toml'), 'utf8'),
     )
   },
 )

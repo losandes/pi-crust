@@ -62,6 +62,7 @@ export type TArchive = Readonly<{
   paths: readonly string[]
   manifest: Readonly<Record<string, unknown>>
   programs: readonly string[]
+  examples: readonly string[]
   expected: Readonly<Record<string, unknown>>
 }>
 const equal = (a: unknown, b: unknown): boolean => {
@@ -89,7 +90,8 @@ export const archiveFaults = (archive: TArchive): readonly string[] => {
     'README.md',
     'LICENSE',
     'references/config.md',
-    'templates/pi-crust.toml',
+    'templates/project/pi-crust.toml',
+    ...archive.examples,
     'runtime/config/crust.config.toml',
     'package.json',
   ]
@@ -134,6 +136,27 @@ export const runtimeFaults = (
       : []),
   ]
 }
+export const setupReportFaults = (
+  seen: Readonly<{
+    label: string
+    status: number | undefined
+    output: string
+    contains: readonly string[]
+    excludes: readonly string[]
+  }>,
+): readonly string[] =>
+  [
+    ...(seen.status === 0
+      ? []
+      : [`exit ${seen.status ?? 'signal'}, expected 0`]),
+    ...seen.contains
+      .filter((text) => !seen.output.includes(text))
+      .map((text) => `missing output: ${text}`),
+    ...seen.excludes
+      .filter((text) => seen.output.includes(text))
+      .map((text) => `unexpected output: ${text}`),
+  ].map((fault) => `${seen.label}: ${fault}`)
+
 export const setupFiles = (paths: readonly string[]): readonly string[] =>
   paths.filter((path) => path !== '.git' && !path.startsWith('.git/'))
 export type TInvocation = Readonly<{

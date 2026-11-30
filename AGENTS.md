@@ -112,10 +112,11 @@ Set `CRUST_HOME` when invoking `crust` to test pi-crust's worktree. A worktree o
 
 `~/.pi-crust/data/` holds the trace database and session directories by default. Setting `data_dir` to `{primary_worktree}/.pi-crust/data` stores run data in the repository's main clone; add `.pi-crust/data/` to that repository's `.gitignore` when using this setting. Neither location may be deleted by installation or update. Run data is worth more than any config file, because it cannot be regenerated.
 
-`install.ts` copies `templates/pi-crust.toml` when the repository configuration is absent and removes the obsolete runtime paths explicitly named in its `ORPHANED` list. Preserve run data during installation and updates:
+`install.ts` copies `templates/project/pi-crust.toml` when the repository configuration is absent and removes the obsolete runtime paths explicitly named in its `ORPHANED` list. Preserve run data during installation and updates:
 
 - An update may replace anything the template owns. It may not remove anything outside `ORPHANED`, and a path that can hold run data never belongs on that list.
 - `pi-crust.toml` belongs to the repository, not the template. The installer never replaces an existing one, even with `--refresh` or its deprecated alias `--force`; legacy configuration and prompt directories are left untouched.
+- Setup copies `templates/machine/config/` into the machine configuration directory (`~/.pi-crust/config`, or `CRUST_MACHINE_CONFIG`) only when that directory does not exist. Examples are inert until copied to an active name. Setup never adds to, replaces or removes anything in an existing machine configuration directory. Users whose directory already existed copy an example by hand from `<pi-crust>/templates/machine/config/`; for a global npm install, `<pi-crust>` is `$(npm root -g)/@polyn/pi-crust`.
 - The trace database is migrated in place only additively. Opening it applies `MIGRATIONS` in `runtime/domains/trace/src/data/trace-db.ts`, which adds missing columns, and drops a superseded index; neither removes a row. A migration that would drop or rewrite data is a separate, explicitly invoked verb that reads the old database and writes a new one, keeping the old. It is never a step inside something people run routinely.
 
 ## Verification
@@ -188,7 +189,7 @@ That gap is accepted rather than hidden. Installing pi on a runner is not worth 
 
 `mise run typecheck` is three checks in sequence: `typecheck:runtime`, `typecheck:harness`, and `typecheck:visualizer`. `runtime/tsconfig.json` excludes `extensions/`, so the first does not check it. The second does, against the pi installed on this machine — those extensions import `@earendil-works/*` and `typebox` from the host rather than from this repository, and pinning a copy would check them against a version no agent here runs. With no pi installed it says so and exits 0, which is a skipped check, not a passed one — and under `CRUST_STRICT` it exits 1 instead, for anywhere that would rather fail than carry the gap.
 
-`check:install` installs into a throwaway directory and verifies the exact fresh-install file set, byte identity with `templates/pi-crust.toml`, an empty parsed TOML document, commented task examples with triggers and skip lists, and a successful catalogue listing over the real package defaults. It runs the installer with `HOME` set to a scratch directory. It needs no Git or network and removes its scratch directories. It does not inspect or rewrite an existing repository's configuration. `mise run check:install` runs that check without the rest of the gate.
+`check:install` installs into a throwaway directory and verifies the exact fresh-install file set, byte identity with `templates/project/pi-crust.toml`, machine examples placed in the scratch home, an empty parsed TOML document, commented task examples with triggers and skip lists, and a successful catalogue listing over the real package defaults. It runs the installer with `HOME` set to a scratch directory. It needs no Git or network and removes its scratch directories. It does not inspect or rewrite an existing repository's configuration. `mise run check:install` runs that check without the rest of the gate.
 
 A runner also needs `bunx playwright install --with-deps chromium`, run from `apps/visualizer`, or the browser-driven visualizer tests skip and the suite is green having not run them. Run from the root, `bunx` resolves the latest playwright rather than the version `apps/visualizer` pins, downloads a Chromium revision the pinned version never looks for, and every browser test still skips.
 
@@ -210,7 +211,7 @@ COVERAGE FAIL 2 files below the minimum (functions 90.00%, lines 90.00%)
 
 Because coverage is judged per file, a package whose total is 96% still fails on one 40% file.
 
-Lint is `biome.json` at the root, with the convention plugins in `.biome/`. `mise run lint` is `biome check` over `apps`, `lib`, `runtime`, `scripts` and `templates`. The first four are the roots the test tasks name, for the same reason: a root nobody names is a root nobody checks. `templates` now holds only `pi-crust.toml`, which Biome does not process. mise appends anything after `--` to the command, so `mise run lint -- --max-diagnostics=500` raises the cap when it truncates the report, and `mise run lint -- --fix` applies Biome's fixes.
+Lint is `biome.json` at the root, with the convention plugins in `.biome/`. `mise run lint` is `biome check` over `apps`, `lib`, `runtime`, `scripts` and `templates`. The first four are the roots the test tasks name, for the same reason: a root nobody names is a root nobody checks. `templates` holds `project/pi-crust.toml` and `machine/config/*.toml`, none of which Biome processes. mise appends anything after `--` to the command, so `mise run lint -- --max-diagnostics=500` raises the cap when it truncates the report, and `mise run lint -- --fix` applies Biome's fixes.
 
 Resolve diagnostics introduced by the change before reporting it complete.
 

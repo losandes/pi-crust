@@ -12,6 +12,7 @@ import {
   processFaults,
   runtimeFaults,
   setupFiles,
+  setupReportFaults,
   type TArchive,
 } from './package-faults'
 
@@ -162,6 +163,7 @@ const expected = {
   license: 'MIT',
   type: 'module',
   bin: { crust: 'runtime/cli.js' },
+  scripts: { postinstall: 'node scripts/postinstall.js || exit 0' },
   engines: { node: '>=22.19.0' },
   dependencies: { zod: '4.6.7' },
   publishConfig: { access: 'public' },
@@ -169,28 +171,37 @@ const expected = {
 const valid: TArchive = {
   expected,
   manifest: { ...expected, version: '1.2.3' },
-  programs: ['runtime/cli.js'],
+  programs: ['runtime/cli.js', 'scripts/postinstall.js'],
+  examples: ['templates/machine/config/a.example.toml'],
   paths: [
     'runtime/cli.js',
+    'scripts/postinstall.js',
     'package.json',
     'apps/visualizer/dist/index.html',
     'apps/visualizer/dist/assets/main.js',
     'README.md',
     'LICENSE',
     'references/config.md',
-    'templates/pi-crust.toml',
+    'templates/project/pi-crust.toml',
+    'templates/machine/config/a.example.toml',
     'runtime/config/crust.config.toml',
     'runtime/prompts/build/system.md',
   ],
 }
 for (const row of [
   { name: 'valid', archive: valid, count: 0 },
-  ...['extra', 'runtime/x.ts', 'runtime/x.test.js'].map((path) => ({
-    name: path,
-    archive: { ...valid, paths: [...valid.paths, path] },
-    count: 1,
-  })),
-  ...['runtime/cli.js', 'apps/visualizer/dist/index.html'].map((path) => ({
+  ...['extra', 'runtime/x.ts', 'runtime/x.test.js', 'templates/stray.toml'].map(
+    (path) => ({
+      name: path,
+      archive: { ...valid, paths: [...valid.paths, path] },
+      count: 1,
+    }),
+  ),
+  ...[
+    'runtime/cli.js',
+    'apps/visualizer/dist/index.html',
+    'templates/machine/config/a.example.toml',
+  ].map((path) => ({
     name: `missing ${path}`,
     archive: { ...valid, paths: valid.paths.filter((entry) => entry !== path) },
     count: 1,
@@ -296,6 +307,42 @@ test(
     ])
   },
 )
+test(
+  [
+    'given setup reports with status and content expectations',
+    'when checking success and faults',
+    'it should report every failed condition with the label',
+  ].join(', '),
+  () => {
+    // given
+    const seen = {
+      label: 'setup',
+      status: 0,
+      output: 'placed /config/a',
+      contains: ['placed', '/config/a'],
+      excludes: ['not placed'],
+    }
+    // when
+    const success = setupReportFaults(seen)
+    const failed = setupReportFaults({
+      ...seen,
+      status: undefined,
+      output: 'not placed',
+      contains: ['/config/a'],
+    })
+    // then
+    expect(success).toEqual([])
+    expect(failed).toEqual([
+      'setup: exit signal, expected 0',
+      'setup: missing output: /config/a',
+      'setup: unexpected output: not placed',
+    ])
+    expect(setupReportFaults({ ...seen, status: 2 })).toEqual([
+      'setup: exit 2, expected 0',
+    ])
+  },
+)
+
 const invocation = {
   argv: ['help'],
   env: {},

@@ -6,7 +6,8 @@
  *     crust init [--refresh]
  *     crust update
  *
- * Writes only a missing pi-crust.toml, byte for byte from the template.
+ * Writes a missing pi-crust.toml and places inert machine examples only when
+ * the machine configuration directory is absent, byte for byte from templates.
  * Existing repository files are left untouched; obsolete runtime paths are removed.
  * --refresh is accepted for compatibility and changes nothing.
  * --force is a deprecated alias through 0.1.x; remove it in 0.2.0.
@@ -15,6 +16,8 @@
 
 import { copyFileSync, existsSync, rmSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
+import { machineConfigDir } from '../runtime/lib/system'
+import { placeMachineExamples, placementReport } from './machine-examples'
 
 const TEMPLATES = resolve(
   dirname(new URL(import.meta.url).pathname),
@@ -106,14 +109,17 @@ const stamp = (source: string, destination: string): TTally => {
 export type TInstallDeps = Readonly<{
   /** The directory being set up. */
   root: string
-  /** The directory holding the `pi-crust.toml` template. */
+  /** The package templates directory, holding project/ and machine/config/. */
   templates: string
+  /** Required so tests cannot accidentally place examples in the real home. */
+  machineConfig: string
   write: (text: string) => unknown
 }>
 
 const LIVE_DEPS: TInstallDeps = {
   root: process.cwd(),
   templates: TEMPLATES,
+  machineConfig: machineConfigDir(process.env),
   write: process.stdout.write.bind(process.stdout),
 }
 
@@ -126,7 +132,10 @@ export const main =
     const deprecatedForce = argv.includes('--force')
     const { root, templates } = deps
     const tally = mergeTally([
-      stamp(join(templates, 'pi-crust.toml'), join(root, 'pi-crust.toml')),
+      stamp(
+        join(templates, 'project/pi-crust.toml'),
+        join(root, 'pi-crust.toml'),
+      ),
       removeOrphans(root),
     ])
 
@@ -148,6 +157,11 @@ export const main =
         say(`    = ${path}`)
       }
     }
+    const source = join(templates, 'machine/config')
+    placementReport(
+      source,
+      deps.machineConfig,
+    )(placeMachineExamples(source)(deps.machineConfig)).forEach(say)
     for (const name of ['config', 'prompts']) {
       const path = join(root, '.pi-crust', name)
       if (existsSync(path))

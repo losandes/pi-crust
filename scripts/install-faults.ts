@@ -23,7 +23,7 @@ export const installFaults = ({
         ]),
     ...(installed === template
       ? []
-      : ['pi-crust.toml differs from templates/pi-crust.toml']),
+      : ['pi-crust.toml differs from templates/project/pi-crust.toml']),
     ...(parsed.status === 'error'
       ? [`pi-crust.toml is not valid TOML: ${parsed.error.message}`]
       : Object.keys(parsed.data).length === 0

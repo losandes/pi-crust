@@ -20,6 +20,7 @@ export {
   writeText,
 } from './src/files'
 export { newId } from './src/ids'
+export { machineConfigDir } from './src/machine-config-dir'
 export { operatorEnv } from './src/operator-env'
 export {
   findPackageRoot,

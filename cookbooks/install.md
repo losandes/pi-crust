@@ -25,6 +25,10 @@ crust init
 
 `crust init` creates a missing `pi-crust.toml` from the comment-only repository template. Enable verification by uncommenting its example tasks and supplying the repository's real commands. Existing repository files and execution history are preserved.
 
+When the machine configuration directory is absent, setup copies the shipped examples from `templates/machine/config/` into it (`~/.pi-crust/config` by default, or `CRUST_MACHINE_CONFIG`). The examples are inert until copied to an active name. Setup never adds to, replaces or removes anything in an existing machine configuration directory, even an empty one; deleted examples are not restored. A placement failure is reported but does not fail repository setup.
+
+A global npm install also places the examples when npm runs install scripts, without failing the install if placement is unavailable. pnpm skips install scripts by default; when the hook is skipped (including npm's `--ignore-scripts`), the first `crust init` places the examples instead.
+
 The [configuration reference](../references/config.md#layers-and-precedence) defines the package, machine and repository layers. Commands read them on each invocation, so package and machine edits take effect on the next command.
 
 ## Reinstall or refresh
@@ -40,11 +44,21 @@ To generate the repository file separately, use `make-config.ts`. Unlike the ins
 
 ## Configure once for the machine
 
+Activate an example the first setup placed:
+
 ```bash
-mkdir -p ~/.pi-crust/config
+cp ~/.pi-crust/config/crust.activities.example.custom-activities.toml \
+   ~/.pi-crust/config/crust.activities.toml
+```
+
+If `~/.pi-crust/config` already existed before setup, copy an example by hand. For a global npm install, `<pi-crust>` is `$(npm root -g)/@polyn/pi-crust`:
+
+```bash
 cp <pi-crust>/templates/machine/config/crust.activities.example.custom-activities.toml \
    ~/.pi-crust/config/crust.activities.toml
 ```
+
+Use the directory selected by `CRUST_MACHINE_CONFIG` instead when set.
 
 If the destination already exists, merge the tables by hand rather than overwrite it. Use [Update Config](update_config.md) to retune Activities and [Create Config](create_config.md) to declare repository tasks.
 

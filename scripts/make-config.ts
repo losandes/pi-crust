@@ -13,26 +13,36 @@ const TEMPLATE = resolve(
   dirname(new URL(import.meta.url).pathname),
   '..',
   'templates',
-  'pi-crust.toml',
+  'project/pi-crust.toml',
 )
 
-const say = (line: string): void => {
-  process.stdout.write(`${line}\n`)
-}
+export type TMakeConfigDeps = Readonly<{
+  root: string
+  template: string
+  write: (text: string) => unknown
+}>
 
-const main = (): number => {
-  const force = process.argv.includes('--force')
-  const destination = join(process.cwd(), 'pi-crust.toml')
-  if (existsSync(destination) && !force) {
-    say(`${destination} already exists — use --force to overwrite`)
-    return 1
+export const main =
+  (deps: TMakeConfigDeps) =>
+  (argv: readonly string[]): number => {
+    const say = (line: string): void => {
+      deps.write(`${line}\n`)
+    }
+    const force = argv.includes('--force')
+    const destination = join(deps.root, 'pi-crust.toml')
+    if (existsSync(destination) && !force) {
+      say(`${destination} already exists — use --force to overwrite`)
+      return 1
+    }
+    mkdirSync(dirname(destination), { recursive: true })
+    copyFileSync(deps.template, destination)
+    say(`wrote ${destination}`)
+    return 0
   }
-  mkdirSync(dirname(destination), { recursive: true })
-  copyFileSync(TEMPLATE, destination)
-  say(`wrote ${destination}`)
-  return 0
-}
 
-if (import.meta.main) {
-  process.exit(main())
+const LIVE_DEPS: TMakeConfigDeps = {
+  root: process.cwd(),
+  template: TEMPLATE,
+  write: process.stdout.write.bind(process.stdout),
 }
+if (import.meta.main) process.exit(main(LIVE_DEPS)(process.argv.slice(2)))
