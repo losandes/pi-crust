@@ -18,14 +18,6 @@
 
 `context_handoff_dir` and everything under it belong to this run: the handoff documents, envelopes and plans earlier Activities wrote for you. Read and write them as your own inputs and outputs. They are gitignored by design and may sit outside your working tree, in the clone the worktree was created from. Neither is a reason to ask permission, and neither makes them another repository.
 
-Before anything else, read `previous_envelope` and decide whether you can do your job on it.
-
-You are the gate for the stage before you. Its `facts` are what it established, its `assumptions` are what it did not, and its `unresolved` questions are what it could not answer. If proceeding would require you to invent a material fact, a requirement, or a decision an earlier activity should have made, or evidence you gather shows one of its decisions is wrong, do not work around it: send the run back. Set `regress_to.activity` to the earliest affected activity, chosen from the `## from <activity>` labels in `previous_envelopes`; put the evidence in `regress_to.because`; say in `notes_for_next_agent` what that activity must change; and report `status: "success"`. Report `status: "fail"` only when no activity in `previous_envelopes` can supply what is missing: then put what is missing in `unresolved` and say in `notes_for_next_agent` which stage must supply it.
-
-Accepting a context makes its assumptions yours. Carry forward the ones you still depend on, and say so rather than silently inheriting them.
-
-Do not reject over style, completeness you do not need, or work you would have done differently. The test is narrow: can you proceed without inventing something that was somebody else's to decide?
-
 ## Task
 
 Your task in this round is to answer the blocking findings listed under `## Blocking findings from review` at the end of these instructions, and nothing else.

@@ -92,7 +92,7 @@ for (const activity of ['build', 'test', 'plan'] as const) {
     [
       `given ${activity}/revise.md as written`,
       'when inspecting its sections and report example',
-      'it should preserve the intake and report contract without the original task',
+      'it should keep the handoff authorization and report contract without the original task',
     ].join(', '),
     () => {
       // given
@@ -151,7 +151,12 @@ for (const activity of ['build', 'test', 'plan'] as const) {
           .join('\n\n'),
       )
       expect(revise).not.toContain('{{prompt}}')
-      expect(section(revise, 'Intake')).toBe(section(user, 'Intake'))
+      // Only the handoff authorization carries over: the rest of user.md's
+      // Intake judges the stage before, and a revise round's stage before
+      // is a reviewer whose findings the Task section answers.
+      expect(section(revise, 'Intake').trimEnd()).toBe(
+        section(user, 'Intake').split('\n\n')[0] ?? '',
+      )
       expect(section(revise, 'Task').trimEnd()).toBe(expectedTask)
       expect(report(revise)).toBe(expectedReport)
       expect(parsed.success).toBe(true)
