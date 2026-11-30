@@ -25,13 +25,22 @@ import { loadLifecycles } from '../../../planning'
 import { loadConfigWithNotes } from './load-config'
 
 for (const [name, destination] of [
-  ['crust.config.machine.example.toml', 'crust.config.toml'],
-  ['crust.activities.machine.example.toml', 'crust.activities.toml'],
-  ['crust.lifecycles.machine.example.toml', 'crust.lifecycles.toml'],
-  ['crust.activities.bic.example.toml', 'crust.activities.toml'],
-  ['crust.activities.econ.example.toml', 'crust.activities.toml'],
-  ['crust.activities.value.example.toml', 'crust.activities.toml'],
-  ['pi-crust.example.toml', 'pi-crust.toml'],
+  ['machine/config/crust.config.example.toml', 'crust.config.toml'],
+  [
+    'machine/config/crust.activities.example.custom-activities.toml',
+    'crust.activities.toml',
+  ],
+  ['machine/config/crust.lifecycles.example.toml', 'crust.lifecycles.toml'],
+  ['machine/config/crust.activities.example.bic.toml', 'crust.activities.toml'],
+  [
+    'machine/config/crust.activities.example.econ.toml',
+    'crust.activities.toml',
+  ],
+  [
+    'machine/config/crust.activities.example.value.toml',
+    'crust.activities.toml',
+  ],
+  ['project/pi-crust.toml', 'pi-crust.toml'],
 ] as const) {
   test(
     [
@@ -46,7 +55,7 @@ for (const [name, destination] of [
         mkdirSync(directory, { recursive: true })
         const path = join(directory, destination)
         copyFileSync(
-          join(import.meta.dir, '../../../../../cookbooks/examples', name),
+          join(import.meta.dir, '../../../../../templates', name),
           path,
         )
         const repository =

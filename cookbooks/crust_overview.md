@@ -27,8 +27,10 @@ Runtime code, default configuration and shipped prompts stay in the package. Thi
 │   ├── extensions/               Package path-policy adapter
 │   └── testing/                  Shared test fixtures
 ├── apps/visualizer/              Trace API and browser UI
-├── templates/pi-crust.toml       Comment-only repository template
-├── cookbooks/                    Task procedures and TOML examples
+├── templates/
+│   ├── machine/config/           Machine TOML examples
+│   └── project/pi-crust.toml     Comment-only repository template
+├── cookbooks/                    Task procedures
 └── references/                   Configuration, handoff and trace contracts
 ```
 

@@ -438,15 +438,17 @@ A loading command that finds legacy repository YAML files announces the director
 
 ## Examples
 
-The files under `cookbooks/examples/` are documentation, not automatically loaded configuration. Copy or merge only the settings you want:
+The files under `templates/machine/config/` are documentation, not automatically loaded configuration. Copy or merge only the settings you want:
 
-| Example                                 | Destination                                                                    |
-| --------------------------------------- | ------------------------------------------------------------------------------ |
-| `crust.config.machine.example.toml`     | `~/.pi-crust/config/crust.config.toml`                                         |
-| `crust.activities.machine.example.toml` | `~/.pi-crust/config/crust.activities.toml`                                     |
-| `crust.lifecycles.machine.example.toml` | `~/.pi-crust/config/crust.lifecycles.toml`                                     |
-| `crust.activities.bic.example.toml`     | Model and thinking assignments for `~/.pi-crust/config/crust.activities.toml`  |
-| `crust.activities.econ.example.toml`    | Economy model and thinking assignments for the same machine file               |
-| `pi-crust.example.toml`                 | `pi-crust.toml`, with repository commands substituted for the example commands |
+| Example                                           | Destination                                                                   |
+| ------------------------------------------------- | ----------------------------------------------------------------------------- |
+| `crust.config.example.toml`                       | `~/.pi-crust/config/crust.config.toml`                                        |
+| `crust.activities.example.custom-activities.toml` | `~/.pi-crust/config/crust.activities.toml`                                    |
+| `crust.lifecycles.example.toml`                   | `~/.pi-crust/config/crust.lifecycles.toml`                                    |
+| `crust.activities.example.bic.toml`               | Model and thinking assignments for `~/.pi-crust/config/crust.activities.toml` |
+| `crust.activities.example.econ.toml`              | Economy model and thinking assignments for the same machine file              |
+| `crust.activities.example.value.toml`             | Value model and thinking assignments for the same machine file                |
+
+The repository template is `templates/project/pi-crust.toml`. Its task tables are commented out; uncomment one only after replacing its command with the repository's own.
 
 For setup, refresh flags and preservation guarantees, see [Install](https://github.com/losandes/pi-crust/blob/main/cookbooks/install.md).

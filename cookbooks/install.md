@@ -42,7 +42,7 @@ To generate the repository file separately, use `make-config.ts`. Unlike the ins
 
 ```bash
 mkdir -p ~/.pi-crust/config
-cp <pi-crust>/cookbooks/examples/crust.activities.machine.example.toml \
+cp <pi-crust>/templates/machine/config/crust.activities.example.custom-activities.toml \
    ~/.pi-crust/config/crust.activities.toml
 ```
 

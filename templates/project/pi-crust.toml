@@ -1,0 +1,61 @@
+# pi-crust configuration for this repository.
+#
+# Configuration in this file overrides machine and package defaults, which
+# can be found in the pi-crust package and in `~/.pi-crust/config/`.
+#
+# @reference: <pi-crust>/references/config.md
+
+# ──────────────────────────────────────────────────────────────────────────────
+# TASKS
+# ──────────────────────────────────────────────────────────────────────────────
+# Tasks are the repository's own commands. Each says when it runs:
+#   on = "change"         after an Activity changes files
+#   on = "deliver"        once, before the run's branch is delivered
+#   before = "<activity>" before the stage containing that Activity starts
+#   after = "<activity>"  after the stage containing that Activity finishes
+# `skip` names Activities a task does not answer for.
+# `match` globs are Git-root-relative: * does not cross directories; ** does.
+# An empty `match` selects every changed path that still exists.
+# Use {{changed_paths}} and {{base_ref}} as unquoted shell arguments.
+
+# [task_config]
+# timeout_seconds = 3000
+
+# [tasks.lint]
+# when = [{ on = "change" }]
+# match = ["**/*.ts", "**/*.tsx"]
+# run = [
+#   "echo linting:{{changed_paths}}",
+#   "bunx biome check --no-errors-on-unmatched {{changed_paths}}"
+# ]
+
+# [tasks.test]
+# when = [{ on = "change", skip = ["diagnose", "test-tdd"] }]
+# match = ["packages/api/**/*.ts"]
+# cwd = "packages/api"
+# run = [
+#   "echo testing:{{base_ref}}",
+#   "CLAUDECODE=1 bun test --changed={{base_ref}}"
+# ]
+
+# [tasks.verify-all]
+# when = [{ on = "deliver", skip = ["diagnose", "test-tdd"] }]
+# run = "bun run check"
+# timeout_seconds = 10000
+
+# ──────────────────────────────────────────────────────────────────────────────
+# ACTIVITIES
+# ──────────────────────────────────────────────────────────────────────────────
+# A repository may also set what it needs different from the machine and the
+# package. Only the fields named change.
+
+# Where this repository keeps its tests.
+# [activities.diagnose]
+# writes = ["{handoff}/diagnosis.md", "test/**"]
+
+# ──────────────────────────────────────────────────────────────────────────────
+# LIFECYCLES
+# ──────────────────────────────────────────────────────────────────────────────
+# Change the target branch for pull requests.
+# [terminal.gh-pull-request]
+# delivery = { base = "develop" }

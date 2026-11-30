@@ -1,15 +1,14 @@
 # EXAMPLE ONLY. Nothing reads this file.
 #
 # Copy it to ~/.pi-crust/config/crust.activities.toml and it applies to every
-# repository on this machine from the next command.
+# repository on this machine from the next command, unless the repository
+# also overrides that configuration.
 #
 # A table here merges field by field with the shipped entry of the same name:
 # name an Activity and set only what you want different. A list replaces the
-# shipped list whole, which is the only way to take a tool away. A table
-# whose name nothing ships is a new Activity, on this machine only.
+# shipped list whole, which is the only way to take a tool away.
 
-# Override one Activity, and only the fields named. `aliases` is a personal
-# shorthand for --activities and for a lifecycle's stages.
+# Override the build Activity model and thinking, and give it an alias.
 [activities.build]
 model = "anthropic/claude-opus-5"
 thinking = "high"

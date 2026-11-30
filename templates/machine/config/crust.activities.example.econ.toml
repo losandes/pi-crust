@@ -4,7 +4,6 @@
 # Copy it to ~/.pi-crust/config/crust.activities.toml to use them in every
 # repository on this machine. If that file exists already, merge the tables
 # into it by hand.
-# Models come from adr/choosing-models/models-recommendation-20261114.csv (econ_model).
 
 [activities.build]
 model = "anthropic/claude-haiku-5-5"
@@ -77,6 +76,10 @@ thinking = "max"
 [activities.test]
 model = "anthropic/claude-haiku-5-5"
 thinking = "max"
+
+[activities.triage-feedback]
+model = "claude-code/claude-opus-5-5"
+thinking = "medium"
 
 [activities.ux-design]
 model = "openai/gpt-6.1-sol"
