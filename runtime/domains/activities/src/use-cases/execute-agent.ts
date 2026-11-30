@@ -23,6 +23,7 @@ import {
   blockingQuestions,
   ISSUE_OPENED_EVENT,
   issueOpenedBy,
+  regressionOf,
   trustStance,
   WARNING_EVENT,
   warningPayload,
@@ -832,9 +833,16 @@ export const executeAgent = async <TEnvelope extends TEnvelopeBase>(
     },
   })
   run.console.agentFinished(agent.name, spent.total_tokens, spent.total_cost)
+  /*
+   * A failed envelope that names `regress_to` is returned, not thrown: the
+   * chain decides whether the regression is honoured, and refusing it fails
+   * the Activity there. Throwing here discarded the request unread, which is
+   * how a build that disproved its plan ended the run instead of revising it.
+   */
   if (
     envelope.status !== 'success' &&
-    blockingQuestions(envelope, run.trust).length === 0
+    blockingQuestions(envelope, run.trust).length === 0 &&
+    regressionOf(envelope) === undefined
   ) {
     throw new Error(
       `${agent.name} reported status='${envelope.status}': ${envelope.summary}`,

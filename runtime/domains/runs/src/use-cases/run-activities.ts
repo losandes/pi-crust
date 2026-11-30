@@ -1118,6 +1118,11 @@ export const runUnits = (
     if (verdict.kind === 'refused' || verdict.kind === 'exhausted') {
       // Not a throw: the stage did its job and said something true. The run
       // is what cannot continue, and `finish` settles that with the reason.
+      // A stage that reported `fail` alongside its request still failed: the
+      // regression was its only way forward, and it was not granted.
+      if (result?.previous?.status === 'fail') {
+        settleStatus(run, handleIdOf(run, activity.instance), 'fail')
+      }
       recordUnreached(
         run,
         units.slice(index + 1),
