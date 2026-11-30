@@ -1150,9 +1150,9 @@ export const runUnits = (
       const askerId = handleIdOf(run, activity.instance)
       run.tracer.event({
         run_id: run.runId,
-        activity_run_id: isReplayedActivityRunId(run.runId, askerId)
-          ? undefined
-          : askerId,
+        ...(isReplayedActivityRunId(run.runId, askerId)
+          ? {}
+          : { activity_run_id: askerId }),
         type: 'log',
         name: 'regression',
         payload: { ...record },
