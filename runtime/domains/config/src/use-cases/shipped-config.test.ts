@@ -8,7 +8,11 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { activityOrder, activitySuccession } from '../../../../lib/contracts'
+import {
+  activityOrder,
+  activitySuccession,
+  DEFAULT_ATTEMPTS,
+} from '../../../../lib/contracts'
 import {
   EMPTY_REPOSITORY_PATH,
   SHIPPED_CONFIG_DIR,
@@ -109,7 +113,7 @@ test(
     // then
     expect(faults).toEqual([])
     expect(missing).toEqual([])
-    expect(cfg.activities).toHaveLength(19)
+    expect(cfg.activities).toHaveLength(20)
     expect(cfg.planners).toHaveLength(2)
     expect(cfg.terminal).toHaveLength(1)
   },
@@ -175,7 +179,67 @@ test(
   },
 )
 
-for (const name of ['ship', 'bugfix', 'ship-outcome']) {
+test(
+  [
+    'given the shipped apply-review-feedback lifecycle',
+    'when compared with ship',
+    'it should replace only identify and start with feedback triage',
+  ].join(', '),
+  () => {
+    // given
+    const lifecycles = loadLifecycles(shippedConfig())
+    const ship = lifecycles.find((entry) => entry.name === 'ship')
+    const feedback = lifecycles.find(
+      (entry) => entry.name === 'apply-review-feedback',
+    )
+    if (ship === undefined || feedback === undefined)
+      throw new Error('missing shipped lifecycle')
+    // when
+    const expected = ship.stages.map((stage) => ({
+      ...stage,
+      activities: stage.activities.map((activity) =>
+        activity === 'identify' ? 'triage-feedback' : activity,
+      ),
+    }))
+    // then
+    expect(feedback.stages).toEqual(expected)
+    expect(activityOrder(feedback)[0]).toBe('triage-feedback')
+    expect(feedback.description.trim().length).toBeGreaterThan(0)
+    expect(feedback.description).not.toContain('\n')
+  },
+)
+
+test(
+  [
+    'given the shipped triage-feedback Activity',
+    'when loading its grants and output contract',
+    'it should grant only read tools and the identify handoff with default execution settings',
+  ].join(', '),
+  () => {
+    // given
+    const cfg = shippedConfig()
+    // when
+    const actual = cfg.activities.find(
+      (entry) => entry.name === 'triage-feedback',
+    )
+    // then
+    expect(actual?.output).toBe('triageFeedbackOutput')
+    expect(actual?.writes).toEqual(['{handoff}/identify.md'])
+    expect(actual?.tools).toEqual(['bash', 'read', 'write'])
+    expect(actual?.succession).toBe('supersedes')
+    expect(actual?.purpose.trim().length).toBeGreaterThan(0)
+    expect(actual?.purpose).not.toContain('\n')
+    expect(actual?.commit).toBe(false)
+    expect(actual?.attempts).toBe(DEFAULT_ATTEMPTS)
+  },
+)
+
+for (const name of [
+  'ship',
+  'bugfix',
+  'ship-outcome',
+  'apply-review-feedback',
+]) {
   test(
     [
       `given shipped lifecycle ${name}`,

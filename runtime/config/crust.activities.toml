@@ -154,6 +154,17 @@ purpose = "Write the tests that would prove the request was implemented (before 
 writes = ["*.test.*","**/*.test.*","*.spec.*","**/*.spec.*","*_test.*","**/*_test.*","test_*.py","**/test_*.py","test/","**/test/**","tests/","**/tests/**","spec/","**/spec/**","__tests__/","**/__tests__/**"]
 prompts = "prompts/test"
 
+# Reads a pull request's feedback through gh and publishes nothing. It writes
+# identify.md because plan, test, outcome-review and gh-pull-request read the
+# criteria and the outcome from that file by name.
+[activities.triage-feedback]
+output = "triageFeedbackOutput"
+succession = "supersedes"
+color = "blue"
+purpose = "Check every piece of a pull request's review feedback against the code; pass on only what is valid and in scope."
+writes = ["{handoff}/identify.md"]
+tools = ["bash","read","write"]
+
 [activities.ux-design]
 output = "uxDesignOutput"
 succession = "supersedes"

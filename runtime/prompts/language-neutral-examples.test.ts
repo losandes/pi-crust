@@ -140,6 +140,7 @@ for (const activity of [
   'security-research',
   'technical-research',
   'test',
+  'triage-feedback',
   'ux-design',
 ]) {
   test(
@@ -151,7 +152,7 @@ for (const activity of [
     () => {
       // given
       const tools =
-        activity === 'gh-issue'
+        activity === 'gh-issue' || activity === 'triage-feedback'
           ? "`git`, `gh`, and whatever this repository's own toolchain provides"
           : "`git`, and whatever this repository's own toolchain provides"
       const expected = [

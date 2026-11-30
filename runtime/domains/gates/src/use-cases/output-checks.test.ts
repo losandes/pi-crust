@@ -17,6 +17,7 @@ const own: Readonly<Record<string, readonly string[]>> = {
   reviewOutput: ['verdict_consistent'],
   ghIssueOutput: ['issue_created'],
   diagnosisOutput: ['reproduction_supported'],
+  triageFeedbackOutput: ['triage_supported'],
   buildOutput: ['diff_matches_claims'],
 }
 

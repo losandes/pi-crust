@@ -14,6 +14,7 @@ import {
   reproductionSupported,
 } from './claim-gates'
 import { issueCreated } from './issue-gates'
+import { triageSupported } from './triage-gates'
 import { verdictConsistent } from './verdict-gates'
 
 /** Checks over declared artifacts. They run after every Activity. */
@@ -27,6 +28,7 @@ const SPEC_CHECKS: Readonly<Record<string, TGate>> = {
   [reviewOutput.name]: verdictConsistent,
   GhIssueOutput: issueCreated,
   DiagnosisOutput: reproductionSupported,
+  TriageFeedbackOutput: triageSupported,
   [buildOutput.name]: diffMatchesClaims,
 }
 
