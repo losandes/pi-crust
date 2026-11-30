@@ -42,6 +42,8 @@ Every item gets exactly one of two answers, and no item may be left without one.
 
 **Dispute it** — one `disputes` entry quoting the finding, carrying evidence a third party can re-check: a `path:line` a reader can open, or a command and the status it exited with. A dispute without one is a refusal, and the gate rejects it.
 
+A finding you believe is wrong is answered with a `disputes` entry, not with `regress_to`. Set `regress_to` in a revision only when evidence contradicts a requirement of the plan you are executing.
+
 Two things you do not get to decide:
 
 - A finding a declared task decides — anything a declared task runs — may not be disputed. Fix it. Exit status is not a matter of opinion.
