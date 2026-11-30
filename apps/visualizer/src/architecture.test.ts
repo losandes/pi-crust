@@ -434,6 +434,67 @@ test(
   },
 )
 
+const domainTargets = (source: string): readonly string[] =>
+  importTargets(source, /from ['"]@\/domains\/([a-z-]+)(?:\/[^'"]*)?['"]/g)
+
+const unlistedDomainEdges = (
+  domain: string,
+  sources: readonly string[],
+): readonly string[] => {
+  const targets = new Set(sources.flatMap(domainTargets))
+  const allowed = ALLOWED_DOMAIN_EDGES[domain] ?? []
+  return [...targets]
+    .filter((target) => !allowed.includes(target))
+    .map((target) => `${domain} -> ${target}`)
+}
+
+for (const { domain, targets, expected } of [
+  {
+    domain: 'events',
+    targets: ['@/domains/activity-runs'],
+    expected: ['events -> activity-runs'],
+  },
+  {
+    domain: 'events',
+    targets: ['@/domains/activity-runs/trace'],
+    expected: ['events -> activity-runs'],
+  },
+  {
+    domain: 'events',
+    targets: ['@/domains/activity-runs/trace/internal'],
+    expected: ['events -> activity-runs'],
+  },
+  { domain: 'sessions', targets: ['@/domains/activity-runs'], expected: [] },
+  {
+    domain: 'sessions',
+    targets: ['@/domains/activity-runs/trace'],
+    expected: [],
+  },
+  {
+    domain: 'events',
+    targets: ['@/domains/activity-runs', '@/domains/activity-runs/trace'],
+    expected: ['events -> activity-runs'],
+  },
+]) {
+  test(
+    [
+      `given ${domain} imports ${targets.join(' and ')}`,
+      'when domain dependency edges are collected',
+      'it should report only unlisted domain edges regardless of entry point',
+    ].join(', '),
+    () => {
+      // given
+      const sources = targets.map(
+        (target) => `import { value } from '${target}'`,
+      )
+      // when
+      const actual = unlistedDomainEdges(domain, sources)
+      // then
+      expect(actual).toEqual(expected)
+    },
+  )
+}
+
 test(
   [
     'given each domain\u2019s imports of other domains',
@@ -447,18 +508,10 @@ test(
     // when
     const unlistedEdges = domains.flatMap((domain) => {
       const files = sourceFiles(join(SRC, 'domains', domain, 'src'))
-      const targets = new Set(
-        files.flatMap((file) =>
-          importTargets(
-            readFileSync(file, 'utf8'),
-            /from ['"]@\/domains\/([a-z-]+)['"]/g,
-          ),
-        ),
+      return unlistedDomainEdges(
+        domain,
+        files.map((file) => readFileSync(file, 'utf8')),
       )
-      const allowed = ALLOWED_DOMAIN_EDGES[domain] ?? []
-      return [...targets]
-        .filter((target) => !allowed.includes(target))
-        .map((target) => `${domain} -> ${target}`)
     })
 
     // then — 1.2.5
@@ -479,10 +532,7 @@ test(
 
       // when
       const targets = files.flatMap((file) =>
-        importTargets(
-          readFileSync(file, 'utf8'),
-          /from ['"]@\/domains\/([a-z-]+)['"]/g,
-        ),
+        domainTargets(readFileSync(file, 'utf8')),
       )
 
       // then — 1.2.5, 2.2's table
