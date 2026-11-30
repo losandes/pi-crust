@@ -13,7 +13,7 @@ import {
   REGRESSION_GLYPH,
   regressionFor,
   regressionTitle,
-} from '@/domains/activity-runs'
+} from '@/domains/activity-runs/trace'
 import type {
   DecisionRequest as LiveDecisionRequest,
   sendDecision as liveSendDecision,

@@ -1,4 +1,7 @@
-import { REGRESSION_GLYPH, type TRegression } from '@/domains/activity-runs'
+import {
+  REGRESSION_GLYPH,
+  type TRegression,
+} from '@/domains/activity-runs/trace'
 
 type TRegressionNoticeProps = Readonly<{
   name: string

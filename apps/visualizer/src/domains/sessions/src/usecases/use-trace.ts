@@ -5,7 +5,11 @@ import type {
   Envelope,
   GateResult,
 } from '@/domains/activity-runs'
-import { byStart, fetchEnvelopes, fetchGates } from '@/domains/activity-runs'
+import {
+  byStart,
+  fetchEnvelopes,
+  fetchGates,
+} from '@/domains/activity-runs/trace'
 import type { EventRow } from '@/domains/events'
 import { fetchEvents } from '@/domains/events'
 import { startPolling, usePollInterval } from '@/lib/polling'

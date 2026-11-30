@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import type { ActivityRunDots as LiveActivityRunDots } from '@/domains/activity-runs'
-import { deriveRegressions } from '@/domains/activity-runs'
+import { deriveRegressions } from '@/domains/activity-runs/trace'
 import { agentColor, dotColor, eventLabel } from '@/domains/events'
 import { StatChip, StatusChip } from '@/lib/_components'
 import { cx } from '@/lib/cx'
