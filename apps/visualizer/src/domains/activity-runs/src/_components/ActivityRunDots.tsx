@@ -1,4 +1,10 @@
 import type { ActivityRun } from '../typedefs/activity-run'
+import {
+  REGRESSION_GLYPH,
+  regressionFor,
+  regressionTitle,
+  type TRegressions,
+} from '../usecases/derive-regressions'
 import { byStart } from '../usecases/order'
 
 const TONE: Readonly<Partial<Record<string, string>>> = {
@@ -17,8 +23,10 @@ const GLYPHS: Readonly<Record<string, string>> = {
 
 export const ActivityRunDots = ({
   activityRuns,
+  regressions,
 }: Readonly<{
   activityRuns: readonly ActivityRun[]
+  regressions: TRegressions
 }>) => {
   // By start, not by `seq`: two dots for a concurrent Stage must not claim
   // an order the run did not have.
@@ -31,13 +39,18 @@ export const ActivityRunDots = ({
     <span className="inline-flex flex-wrap gap-1 text-base tracking-normal">
       {ordered.map((activityRun) => {
         const status = activityRun.status ?? ''
+        const regression = regressionFor(regressions, activityRun)
         return (
           <span
             key={activityRun.activity_run_id}
-            className={TONE[status]}
-            title={`${activityRun.name} \u2014 ${status}`}
+            className={regression ? 'text-warn' : TONE[status]}
+            title={
+              regression
+                ? regressionTitle(activityRun.name ?? '', regression)
+                : `${activityRun.name} \u2014 ${status}`
+            }
           >
-            {GLYPHS[status] ?? '\u25cb'}
+            {regression ? REGRESSION_GLYPH : (GLYPHS[status] ?? '\u25cb')}
           </span>
         )
       })}

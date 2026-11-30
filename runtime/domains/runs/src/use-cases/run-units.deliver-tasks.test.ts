@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test'
 import { rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { SKIP_INTEGRATION } from '../../../../testing/integration'
+import { readTrace } from '../../../trace/src/data/trace-reader'
 import { attemptLedger } from './attempts'
 import { chainMoments } from './moment-tasks'
 import { runUnits } from './run-activities'
@@ -69,6 +70,11 @@ test.skipIf(SKIP_INTEGRATION)(
       { moment: 'deliver', passed: true },
     ])
     expect(f.run.tracer.eventsNamed(f.run.runId, 'chain_run')).toHaveLength(4)
+    expect(
+      readTrace(f.run.tracer.dbPath, f.run.runId)
+        ?.events.filter((event) => event.name === 'regression')
+        .map((event) => event.activity_run_id),
+    ).toEqual([''])
   },
 )
 

@@ -5,10 +5,12 @@ import {
   closeBrowserSuite,
   openBrowserSuite,
   phoneViewport,
+  settleTransitions,
   type TViewportTier,
   viewportWidths,
   withSuitePage,
 } from '@/lib/testing'
+import type { TLiveTraceWindow } from './__fixtures__/session-trace-harness'
 
 const HARNESS_HTML = `<!doctype html>
 <html><head><meta name="viewport" content="width=device-width, initial-scale=1"></head>
@@ -30,6 +32,7 @@ const withTrace = (
   status = 'waiting',
   state: 'populated' | 'error' | 'empty' | 'loading' = 'populated',
   branch = '',
+  extra = '',
 ) => {
   return withSuitePage(suite)(
     {
@@ -54,10 +57,12 @@ const withTrace = (
         }),
       )
       await page.goto(
-        `${base}/__trace__/index.html?status=${status}&state=${state}&branch=${branch}#/fixture:trace-layout`,
+        `${base}/__trace__/index.html?status=${status}&state=${state}&branch=${branch}${extra}#/fixture:trace-layout`,
       )
       const ready = {
-        populated: page.locator(RUNNING_BLOCK),
+        populated: page.locator(
+          extra ? 'button[title^="build —"]' : RUNNING_BLOCK,
+        ),
         error: page.getByText(/^api unreachable — retrying/),
         empty: page.getByText('no activityRuns recorded for this session', {
           exact: true,
@@ -65,7 +70,10 @@ const withTrace = (
         loading: page.getByText('loading trace…', { exact: true }),
       }[state]
       await ready.waitFor()
-      if (state === 'populated' || state === 'empty') {
+      if (
+        !extra.includes('live=') &&
+        (state === 'populated' || state === 'empty')
+      ) {
         await page
           .getByRole('heading', { name: 'unexplained changes' })
           .waitFor()
@@ -78,6 +86,172 @@ const withTrace = (
       await page.evaluate(() => document.fonts.ready)
       await check(page)
     },
+  )
+}
+
+for (const mode of ['write-before-rows', 'write-after-rows'] as const) {
+  test.skipIf(!browserTestsEnabled)(
+    [
+      `given an open running trace in ${mode} mode`,
+      'when the runtime records a regression and starts plan again',
+      'it should mark the asker by every destination-started render without navigation',
+    ].join(', '),
+    async () => {
+      // given
+      await withTrace(
+        'xl',
+        async (page) => {
+          const build = page.locator('button[title^="build —"]')
+          expect(await build.locator('span > span').first().textContent()).toBe(
+            '✓',
+          )
+          let navigations = 0
+          page.on('framenavigated', () => {
+            navigations += 1
+          })
+          const observer = await page.evaluateHandle(() => {
+            const violations = new Map<number, string>()
+            const trace = document.querySelector('main > div')
+            if (!trace) throw new Error('Missing trace')
+            const observer = new MutationObserver(() => {
+              const plans = document.querySelectorAll('button[title^="plan —"]')
+              const mark = document.querySelector(
+                'button[title^="build —"] span > span',
+              )
+              if (plans.length === 2 && mark?.textContent !== '↶')
+                violations.set(
+                  violations.size,
+                  'destination started before regression mark',
+                )
+            })
+            observer.observe(trace, {
+              subtree: true,
+              childList: true,
+              characterData: true,
+              attributes: true,
+            })
+            return { violations, observer, origin: performance.timeOrigin }
+          })
+          // when
+          await page.evaluate(() =>
+            (window as unknown as TLiveTraceWindow).armRegression(),
+          )
+          await page.waitForFunction(
+            () =>
+              document.querySelectorAll('button[title^="plan —"]').length === 2,
+          )
+          // then
+          expect(
+            await observer.evaluate((record) => [
+              ...record.violations.values(),
+            ]),
+          ).toEqual([])
+          expect(await build.locator('span > span').first().textContent()).toBe(
+            '↶',
+          )
+          expect(
+            await build.locator('span > span').first().getAttribute('class'),
+          ).toContain('text-warn')
+          expect(navigations).toBe(0)
+          expect(
+            await observer.evaluate(
+              (record) => record.origin === performance.timeOrigin,
+            ),
+          ).toBe(true)
+          await observer.evaluate((record) => record.observer.disconnect())
+          await observer.dispose()
+        },
+        'running',
+        'populated',
+        '',
+        `&live=${mode}`,
+      )
+    },
+    30_000,
+  )
+}
+
+for (const theme of ['dark', 'light', 'dracula', 'high-contrast']) {
+  test.skipIf(!browserTestsEnabled)(
+    [
+      `given a regression mark in the ${theme} trace theme`,
+      'when Chromium measures its glyph and geometry',
+      'it should satisfy all six rendering requirements',
+    ].join(', '),
+    async () => {
+      // given
+      await withTrace(
+        'xl',
+        async (page) => {
+          await page.evaluate(
+            (theme) =>
+              document.documentElement.setAttribute('data-theme', theme),
+            theme,
+          )
+          await page.evaluate(() => document.fonts.ready)
+          await settleTransitions(page)
+          // when
+          const result = await page
+            .locator('button[title^="build —"] span > span')
+            .first()
+            .evaluate((mark) => {
+              const style = getComputedStyle(mark)
+              const pixels = (glyph: string) => {
+                const canvas = document.createElement('canvas')
+                canvas.width = 96
+                canvas.height = 96
+                const context = canvas.getContext('2d')
+                if (!context) throw new Error('Canvas unavailable')
+                // biome-ignore lint/plugin/no-object-mutation: the canvas API requires setting its drawing font at this browser boundary.
+                context.font = style.font
+                context.fillText(glyph, 16, 48)
+                return [...context.getImageData(0, 0, 96, 96).data].join(',')
+              }
+              const arrow = pixels('↶')
+              const probe = document.createElement('span')
+              probe.setAttribute('style', 'color: var(--warn)')
+              mark.parentElement?.appendChild(probe)
+              const warning = getComputedStyle(probe).color
+              probe.remove()
+              const rect = mark.getBoundingClientRect()
+              const block = mark.closest('button')?.getBoundingClientRect()
+              const success = document
+                .querySelector('button[title^="plan — success"]')
+                ?.getBoundingClientRect()
+              return {
+                font: style.fontFamily,
+                measurements: {
+                  '1.6.1': mark.textContent === '↶',
+                  '1.6.2': style.color === warning,
+                  '1.6.3': arrow !== pixels('\uFFFF'),
+                  '1.6.4': arrow !== pixels('✓') && arrow !== pixels('✗'),
+                  '1.6.5':
+                    !!block &&
+                    rect.left >= block.left &&
+                    rect.right <= block.right &&
+                    rect.top >= block.top &&
+                    rect.bottom <= block.bottom,
+                  '1.6.6': block?.height === success?.height,
+                },
+              }
+            })
+          // then
+          expect(result.measurements, `${theme}: ${result.font}`).toEqual({
+            '1.6.1': true,
+            '1.6.2': true,
+            '1.6.3': true,
+            '1.6.4': true,
+            '1.6.5': true,
+            '1.6.6': true,
+          })
+        },
+        'success',
+        'populated',
+        '',
+        '&regression',
+      )
+    },
+    30_000,
   )
 }
 

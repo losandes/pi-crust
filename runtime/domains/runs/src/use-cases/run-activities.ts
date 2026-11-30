@@ -1147,8 +1147,12 @@ export const runUnits = (
         because: regressionOf(result?.previous)?.because ?? '',
       }
       run.console.note(regressionNote(record))
+      const askerId = handleIdOf(run, activity.instance)
       run.tracer.event({
         run_id: run.runId,
+        ...(isReplayedActivityRunId(run.runId, askerId)
+          ? {}
+          : { activity_run_id: askerId }),
         type: 'log',
         name: 'regression',
         payload: { ...record },
