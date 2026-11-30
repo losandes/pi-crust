@@ -15,6 +15,7 @@ import {
   reviewFindingSchema,
   reviewOutput,
   type TEnvelopeBase,
+  triageFeedbackOutputSchema,
 } from './envelope'
 
 const review = {
@@ -292,6 +293,92 @@ test(
 
     // then
     expect(actual.success).toBe(true)
+  },
+)
+
+const triageFields = {
+  ...contextEnvelopeSchema.parse(build),
+  outcome: 'The reviewed defect is addressed',
+  success_criteria: ['The defect cannot occur (from F1)'],
+  out_of_scope: [],
+  constraints: [],
+  pull_request: {
+    url: 'https://github.com/example/project/pull/1',
+    head_branch: 'reviewed',
+    checked_commit: 'abc123',
+  },
+  findings: [
+    {
+      id: 'F1',
+      author: 'reviewer',
+      location:
+        'review thread src/x.ts:1 https://github.com/example/project/pull/1#discussion_r1',
+      claim: 'The defect occurs',
+      disposition: 'valid-in-scope',
+      evidence: 'src/x.ts:1',
+      remedy: 'none',
+      remedy_evidence: '',
+      criteria: ['SC1'],
+    },
+  ],
+}
+
+for (const { name, input, expected } of [
+  { name: 'a complete triage', input: triageFields, expected: true },
+  {
+    name: 'an unknown disposition',
+    input: {
+      ...triageFields,
+      findings: [{ ...triageFields.findings[0], disposition: 'unverified' }],
+    },
+    expected: false,
+  },
+  {
+    name: 'missing findings',
+    input: { ...triageFields, findings: undefined },
+    expected: false,
+  },
+  {
+    name: 'a failed preflight',
+    input: {
+      ...triageFields,
+      status: 'fail',
+      outcome: '',
+      success_criteria: [],
+      findings: [],
+      pull_request: { url: '', head_branch: '', checked_commit: '' },
+    },
+    expected: true,
+  },
+]) {
+  test(
+    [
+      'given the triage feedback contract',
+      `when parsing ${name}`,
+      'it should enforce the required triage fields',
+    ].join(', '),
+    () => {
+      // given
+      // when
+      const actual = triageFeedbackOutputSchema.safeParse(input)
+      // then
+      expect(actual.success).toBe(expected)
+    },
+  )
+}
+
+test(
+  [
+    'given the envelope catalogue',
+    'when resolving triageFeedbackOutput',
+    'it should publish TriageFeedbackOutput',
+  ].join(', '),
+  () => {
+    // given
+    // when
+    const actual = envelopeNamed('triageFeedbackOutput')
+    // then
+    expect(actual?.name).toBe('TriageFeedbackOutput')
   },
 )
 

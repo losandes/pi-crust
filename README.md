@@ -125,18 +125,21 @@ It is EGM-ish rather than EGM, in three ways:
 
 ### Lifecycles
 
-A Lifecycle is a named sequence of Stages, and each Stage runs its Activities in series or at once. Six ship with the package, in `runtime/config/crust.lifecycles.toml`; `crust list` shows them with any your machine or repository adds. `gh-issue`, `ship`, `ship-plan` and `ship-outcome` each have a command of the same name: `crust ship "<prompt>"` starts the same run as `crust run "<prompt>" --lifecycle ship`, and takes every other `crust run` flag. The rest are reached through `crust run --lifecycle`. Below, `→` separates Stages, `,` separates Activities that run in order, and `+` joins Activities that run at the same time.
+A Lifecycle is a named sequence of Stages, and each Stage runs its Activities in series or at once. Seven ship with the package, in `runtime/config/crust.lifecycles.toml`; `crust list` shows them with any your machine or repository adds. `gh-issue`, `ship`, `ship-plan` and `ship-outcome` each have a command of the same name: `crust ship "<prompt>"` starts the same run as `crust run "<prompt>" --lifecycle ship`, and takes every other `crust run` flag. The rest are reached through `crust run --lifecycle`. Below, `→` separates Stages, `,` separates Activities that run in order, and `+` joins Activities that run at the same time.
 
-| Lifecycle      | Runs                                                                                                                          | For                                                                                   |
-| -------------- | ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| `ship`         | `identify`, `plan` → `plan-comprehension` + `plan-readiness` → `build` → `outcome-review` + `code-review` → `gh-pull-request` | A problem, from defining the outcome to an open pull request                          |
-| `ship-outcome` | `import`, `plan` → `plan-comprehension` + `plan-readiness` → `build` → `outcome-review` + `code-review` → `gh-pull-request`   | An outcome already written down, in the issue or document the request references      |
-| `ship-plan`    | `import`, `build` → `outcome-review` + `code-review` → `gh-pull-request`                                                      | A plan already written down, in the issue or document the request references          |
-| `bugfix`       | `diagnose`, `plan` → `plan-comprehension` + `plan-readiness` → `build` → `outcome-review` + `code-review` → `gh-pull-request` | A reported bug; reproducing it comes first and gates the rest                         |
-| `de-risk`      | `identify` → `plan`, `build`                                                                                                  | Testing whether a concept is feasible by experimenting, without reviews or delivery   |
-| `gh-issue`     | `identify` → `gh-issue`                                                                                                       | Analysing a topic and filing it as a GitHub issue, changing nothing in the repository |
+| Lifecycle               | Runs                                                                                                                                 | For                                                                                                        |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------- |
+| `ship`                  | `identify`, `plan` → `plan-comprehension` + `plan-readiness` → `build` → `outcome-review` + `code-review` → `gh-pull-request`        | A problem, from defining the outcome to an open pull request                                               |
+| `ship-outcome`          | `import`, `plan` → `plan-comprehension` + `plan-readiness` → `build` → `outcome-review` + `code-review` → `gh-pull-request`          | An outcome already written down, in the issue or document the request references                           |
+| `ship-plan`             | `import`, `build` → `outcome-review` + `code-review` → `gh-pull-request`                                                             | A plan already written down, in the issue or document the request references                               |
+| `bugfix`                | `diagnose`, `plan` → `plan-comprehension` + `plan-readiness` → `build` → `outcome-review` + `code-review` → `gh-pull-request`        | A reported bug; reproducing it comes first and gates the rest                                              |
+| `apply-review-feedback` | `triage-feedback`, `plan` → `plan-comprehension` + `plan-readiness` → `build` → `outcome-review` + `code-review` → `gh-pull-request` | A reviewed pull request's feedback, each comment checked against the code before anything is built from it |
+| `de-risk`               | `identify` → `plan`, `build`                                                                                                         | Testing whether a concept is feasible by experimenting, without reviews or delivery                        |
+| `gh-issue`              | `identify` → `gh-issue`                                                                                                              | Analysing a topic and filing it as a GitHub issue, changing nothing in the repository                      |
 
 `import` is an engine step, not an Activity: it brings the issue or markdown document the request references into the run before any agent starts. Each review Stage sends its blocking findings back to the Activity that wrote what it judged, and the writer must fix or dispute each one before the reviewers rule again.
+
+Start `apply-review-feedback` from a checkout of the reviewed pull request's branch with `crust run "Apply the review feedback on https://github.com/<owner>/<repo>/pull/<number>" --lifecycle apply-review-feedback`; it has no command of its own name and needs an authenticated `gh`. `triage-feedback` writes its triage as `identify.md` in the run's handoff directory, listing every review thread, review summary and conversation comment with a disposition and its evidence, and publishes nothing to the pull request. The run stops at `triage-feedback` when the pull request cannot be read, the checkout is not the pull request's branch or does not contain its head commit, the feedback cannot be read completely, or no feedback item is valid and in scope; in the last case the triage document still lists every item. Delivery pushes to that branch and updates that pull request, replacing its title and description. Name the pull request by URL: delivery reads a `#<number>` in the request as an issue to close.
 
 ### Activities
 
@@ -146,16 +149,17 @@ Any Activity can run on its own or in a chain you name with `--activities`, whet
 
 **Defining and planning the work.**
 
-| Activity             | Purpose                                                                                           |
-| -------------------- | ------------------------------------------------------------------------------------------------- |
-| `scout`              | Find and report where things live; change nothing                                                 |
-| `identify`           | Turn a problem into an outcome with criteria anyone could check                                   |
-| `conceptualize`      | Decide what the solution must mean and do; choose no technology                                   |
-| `design`             | Give the logical architecture a physical shape here, observability included                       |
-| `ux-design`          | Specify an interface precisely enough to implement without inventing UX                           |
-| `plan`               | Turn a request into a plan the builder can implement without asking questions                     |
-| `plan-comprehension` | Report whether the plan explains itself to a reader who has not seen this project; change nothing |
-| `plan-readiness`     | Rule on whether the plan can be executed without deciding anything; change nothing                |
+| Activity             | Purpose                                                                                                         |
+| -------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `scout`              | Find and report where things live; change nothing                                                               |
+| `identify`           | Turn a problem into an outcome with criteria anyone could check                                                 |
+| `triage-feedback`    | Check every piece of a pull request's review feedback against the code; pass on only what is valid and in scope |
+| `conceptualize`      | Decide what the solution must mean and do; choose no technology                                                 |
+| `design`             | Give the logical architecture a physical shape here, observability included                                     |
+| `ux-design`          | Specify an interface precisely enough to implement without inventing UX                                         |
+| `plan`               | Turn a request into a plan the builder can implement without asking questions                                   |
+| `plan-comprehension` | Report whether the plan explains itself to a reader who has not seen this project; change nothing               |
+| `plan-readiness`     | Rule on whether the plan can be executed without deciding anything; change nothing                              |
 
 **Building and judging the change.** Repository [tasks](references/config.md#tasks) run on the files these Activities change.
 

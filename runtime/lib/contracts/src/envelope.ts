@@ -556,6 +556,62 @@ export const identifyOutput = envelopeSpec(
   identifyOutputSchema,
 )
 
+export const FEEDBACK_DISPOSITIONS = [
+  'valid-in-scope',
+  'valid-out-of-scope',
+  'valid-already-handled',
+  'wrong',
+  'preference',
+  'ambiguous',
+] as const
+
+export const FEEDBACK_REMEDIES = ['none', 'sound', 'rejected'] as const
+
+export const feedbackFindingSchema = z.object({
+  /** F1, F2, … — the finding's heading in the document */
+  id: z.string(),
+  /** who wrote the comment */
+  author: z.string(),
+  /** the surface, the path:line and thread state when inline, and the comment's URL */
+  location: z.string(),
+  /** the one claim this finding rules on */
+  claim: z.string(),
+  disposition: z.enum(FEEDBACK_DISPOSITIONS),
+  /** what settles the ruling: a path:line, a command and its exit status, or the reason */
+  evidence: z.string(),
+  /** the ruling on a proposed change, separate from the ruling on the problem */
+  remedy: z.enum(FEEDBACK_REMEDIES),
+  /** the evidence against the proposed change when `remedy` is 'rejected', else '' */
+  remedy_evidence: z.string(),
+  /** the SC<n> derived from this finding; [] unless it is valid-in-scope */
+  criteria: z.array(z.string()),
+})
+
+export const triagedPullRequestSchema = z.object({
+  url: z.string(),
+  head_branch: z.string(),
+  /** the checked-out commit the claims were checked against */
+  checked_commit: z.string(),
+})
+
+/**
+ * Writes `{handoff}/identify.md` because `plan`, `test`, `outcome-review` and
+ * `gh-pull-request` read the criteria and the outcome from that file by name.
+ * `status: "fail"` stops the chain when no finding is valid and in scope.
+ * `triage_supported` checks `findings[].criteria` against `success_criteria`.
+ */
+export const triageFeedbackOutputSchema = identifyOutputSchema.extend({
+  pull_request: triagedPullRequestSchema,
+  findings: z.array(feedbackFindingSchema),
+})
+export type TTriageFeedbackOutput = Readonly<
+  z.infer<typeof triageFeedbackOutputSchema>
+>
+export const triageFeedbackOutput = envelopeSpec(
+  'TriageFeedbackOutput',
+  triageFeedbackOutputSchema,
+)
+
 /**
  * 1.2b Diagnose — what is ACTUALLY happening, and why.
  *
@@ -788,6 +844,7 @@ export const ENVELOPE_CATALOGUE: Readonly<
   operatorPlanOutput,
   reviewOutput,
   identifyOutput,
+  triageFeedbackOutput,
   diagnosisOutput,
   conceptualizeOutput,
   designOutput,

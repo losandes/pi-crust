@@ -131,6 +131,23 @@ const diagnoseSection = (): string => extractSection(readPrompt('diagnose'))
 
 test(
   [
+    'given triage-feedback/user.md and identify/user.md',
+    'when extracting the carry-request instruction',
+    'it should carry the same non-empty instruction byte for byte',
+  ].join(', '),
+  () => {
+    // given
+    const identify = identifySection()
+    // when
+    const actual = extractSection(readPrompt('triage-feedback'))
+    // then
+    expect(actual.length).toBeGreaterThan(0)
+    expect(actual).toBe(identify)
+  },
+)
+
+test(
+  [
     'given identify/user.md and diagnose/user.md',
     'when the "## Carry the request forward" section is extracted from each',
     'it should be present and byte-identical in both files (1.1.1, 1.1.2)',

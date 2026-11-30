@@ -169,16 +169,17 @@ Activities, Planners, terminal entries and lifecycles are listed by the first la
 
 Output checks follow from the published envelope spec named by `output`; they are engine-owned, not per-entry gate lists.
 
-| Report            | Checks                                                    |
-| ----------------- | --------------------------------------------------------- |
-| Any Activity      | `artifactsExist`, `filesNonEmpty`, `jsonParses`           |
-| `reviewOutput`    | Also `verdictConsistent`                                  |
-| `ghIssueOutput`   | Also `issueCreated`                                       |
-| `diagnosisOutput` | Also `reproductionSupported`                              |
-| `buildOutput`     | Also `diffMatchesClaims`                                  |
-| Planner           | Artifact checks and `stepsValid`                          |
-| Revise round      | Artifact checks, the spec's check and `disputesSupported` |
-| Terminal delivery | Artifact checks, then `pull_request_opened`               |
+| Report                 | Checks                                                    |
+| ---------------------- | --------------------------------------------------------- |
+| Any Activity           | `artifactsExist`, `filesNonEmpty`, `jsonParses`           |
+| `reviewOutput`         | Also `verdictConsistent`                                  |
+| `ghIssueOutput`        | Also `issueCreated`                                       |
+| `diagnosisOutput`      | Also `reproductionSupported`                              |
+| `triageFeedbackOutput` | Also `triageSupported`                                    |
+| `buildOutput`          | Also `diffMatchesClaims`                                  |
+| Planner                | Artifact checks and `stepsValid`                          |
+| Revise round           | Artifact checks, the spec's check and `disputesSupported` |
+| Terminal delivery      | Artifact checks, then `pull_request_opened`               |
 
 `routing`, per-entry `gates` and a forced `override` section are refused with all removed-setting faults reported together. Repository tasks run independently of output checks, including on revise rounds.
 

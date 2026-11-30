@@ -12,6 +12,16 @@
 # the issue or document the request references into the handoff before any
 # Activity runs. See <pi-crust>/references/handoff.md.
 
+[lifecycles.apply-review-feedback]
+description = "Apply a reviewed pull request's feedback: check every comment against the code, then plan, build, and review only what is valid and in scope."
+stages = [
+  { name = "discover", serial = ["triage-feedback","plan"] },
+  { name = "review-plan", concurrent = ["plan-comprehension","plan-readiness"] },
+  { name = "deliver", serial = ["build"] },
+  { name = "accept", concurrent = ["outcome-review","code-review"] },
+  { name = "push", serial = ["gh-pull-request"] },
+]
+
 [lifecycles.bugfix]
 description = "Fix a reported bug, start to finish. Reproduction comes first and gates the rest."
 stages = [

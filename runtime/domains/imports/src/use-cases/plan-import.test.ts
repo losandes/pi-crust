@@ -344,6 +344,7 @@ test(
       ]),
     ).toEqual([
       ['identify', []],
+      ['triage-feedback', []],
       ['', []],
     ])
   },

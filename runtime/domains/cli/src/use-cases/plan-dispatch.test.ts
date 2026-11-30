@@ -437,6 +437,10 @@ for (const [argv, message] of [
     'crust: unknown command "frobnicate". Run `crust help` to list the commands.',
   ],
   [
+    ['apply-review-feedback', 'a request'],
+    'crust: unknown command "apply-review-feedback". Run `crust help` to list the commands.',
+  ],
+  [
     ['approve'],
     'crust approve: missing <run-id>.\nusage: crust approve <run-id>',
   ],
