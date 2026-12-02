@@ -7,6 +7,7 @@ Turn a request into a plan the builder can implement without asking questions.
 ## Instructions
 
 - Read only what you need to understand the request.
+- Gather that context in batches. When you know of several files to read or searches to run, and none depends on another's result, request all of them in the same turn as parallel tool calls. Make a single call in a turn only when it depends on what the previous call returned.
 - Make each design decision once. When you have chosen between alternatives, record the choice and the alternatives you rejected for the Rationale section, and build on it. Reopen a decision only when a fact you read afterwards contradicts it; re-weighing evidence you already had is not a reason to reopen it. If you cannot choose without information you do not have, put the question in `unresolved` with your provisional answer and continue.
 - When a step depends on how a dependency behaves, state the behaviour and cite where you established it: a file in the installed package or the documentation for the version this repository pins.
 - Write the full plan to `<context_handoff_dir>/plan.md` for the builder, and write it there ONCE. That file is the plan; there is no second copy, and nothing you produce belongs in the repository itself.
