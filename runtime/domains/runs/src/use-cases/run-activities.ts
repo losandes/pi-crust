@@ -1159,15 +1159,15 @@ export const runUnits = (
         payload: { ...record },
       })
       /*
-       * The lap is charged to the Activity being returned to, before it
-       * runs: it is about to execute again because the run decided so, and
-       * `skipIfDone` would otherwise charge it as a first attempt.
+       * The lap costs the destination one attempt, spent by `runStep` when
+       * it executes. This hands that step the cause, as `taskReturn` does;
+       * spending here as well would charge one execution twice.
        */
       if (destination !== undefined) {
-        ledger.spend(
-          destination.instance,
-          regressionCause(activity.name, record.because),
-        )
+        pending.set(destination.instance, {
+          cause: regressionCause(activity.name, record.because),
+          violations: [],
+        })
       }
       // Re-running a stage means its earlier success no longer settles the
       // run: the chain from here is being redone, and the record of what the
