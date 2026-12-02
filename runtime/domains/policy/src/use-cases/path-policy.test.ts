@@ -294,7 +294,7 @@ for (const { toolName, path, intent } of protectedToolCases) {
     () => {
       // given
       const given = settings({ protectedFiles: ['..private/'] })
-      const blocked = intent
+      const blocked: TGoverned['blocked'] = intent
         ? {
             path: '..private/secret.txt',
             intent,
