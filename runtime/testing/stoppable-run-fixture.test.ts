@@ -162,12 +162,12 @@ input.on('line', line => {
       env,
       stdio: ['ignore', 'pipe', 'pipe'],
     })
-    // biome-ignore lint/plugin: coordinate process handles across asynchronous launches for fixture disposal
+    // biome-ignore lint/plugin/no-array-mutation: coordinate process handles across asynchronous launches for fixture disposal
     children.push(child)
     const output: string[] = []
-    // biome-ignore lint/plugin: accumulate interleaved process events in arrival order for failure diagnostics
+    // biome-ignore lint/plugin/no-array-mutation: accumulate interleaved process events in arrival order for failure diagnostics
     child.stdout?.on('data', (chunk) => output.push(String(chunk)))
-    // biome-ignore lint/plugin: accumulate interleaved process events in arrival order for failure diagnostics
+    // biome-ignore lint/plugin/no-array-mutation: accumulate interleaved process events in arrival order for failure diagnostics
     child.stderr?.on('data', (chunk) => output.push(String(chunk)))
     const exited = new Promise<number>((resolve) =>
       child.on('exit', (code, signal) =>

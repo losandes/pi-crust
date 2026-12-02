@@ -176,7 +176,7 @@ for (const trigger of ['abort', 'SIGTERM', 'SIGINT'] as const) {
             ticks.add(tick)
           },
           inboxSince: (_dir, cursor) => {
-            // biome-ignore lint/plugin: the fake inbox advances a locally owned batch cursor across guard ticks
+            // biome-ignore lint/plugin/no-object-mutation: the fake inbox advances a locally owned batch cursor across guard ticks
             state.batch += 1
             if (state.batch === 1)
               return {

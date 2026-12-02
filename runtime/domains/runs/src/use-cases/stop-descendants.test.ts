@@ -76,7 +76,7 @@ for (const mode of [
       const signals = new Map<string, number>()
       const base = [row(1, 0), row(2, 1), row(3, 2, 2), row(9, 0)]
       const list = () => {
-        // biome-ignore lint/plugin: this fake OS listing advances a local snapshot cursor
+        // biome-ignore lint/plugin/no-object-mutation: this fake OS listing advances a local snapshot cursor
         state.calls += 1
         if (mode === 'empty') return []
         if (state.calls === 1) return base
@@ -95,7 +95,7 @@ for (const mode of [
           signals.set(`${signal}:${pid}`, state.time)
         },
         sleep: (ms) => {
-          // biome-ignore lint/plugin: the fake sleep advances a locally owned clock
+          // biome-ignore lint/plugin/no-object-mutation: the fake sleep advances a locally owned clock
           state.time += ms
         },
         now: () => state.time,
@@ -135,7 +135,7 @@ test(
     // when
     const result = stopDescendants({
       list: () => {
-        // biome-ignore lint/plugin: the fake OS listing advances a locally owned snapshot cursor
+        // biome-ignore lint/plugin/no-object-mutation: the fake OS listing advances a locally owned snapshot cursor
         state.listings += 1
         return state.listings === 1
           ? [row(2, 1)]
@@ -144,13 +144,13 @@ test(
             : [row(3, 1, 2), row(4, 1, 4)]
       },
       kill: (pid, signal) => {
-        // biome-ignore lint/plugin: the fake signal log records calls across successive process snapshots
+        // biome-ignore lint/plugin/no-array-mutation: the fake signal log records calls across successive process snapshots
         if (signal === 'SIGTERM') terms.push(pid)
         else kills.add(pid)
       },
       now: () => state.time,
       sleep: (ms) => {
-        // biome-ignore lint/plugin: the fake sleep advances a locally owned clock
+        // biome-ignore lint/plugin/no-object-mutation: the fake sleep advances a locally owned clock
         state.time += ms
       },
     })(1)

@@ -33,7 +33,7 @@ for (const mode of [
       const calls = new Set<string>()
       const ports: TAbortPorts = {
         state: () => {
-          // biome-ignore lint/plugin: fake polling ports coordinate successive reads through a local cursor
+          // biome-ignore lint/plugin/no-object-mutation: fake polling ports coordinate successive reads through a local cursor
           clock.reads += 1
           if (clock.reads === 1)
             return {
@@ -64,7 +64,7 @@ for (const mode of [
           calls.add(entry.reason)
         },
         sleep: (ms) => {
-          // biome-ignore lint/plugin: advance the locally owned fake clock between polls without a wall-clock wait
+          // biome-ignore lint/plugin/no-object-mutation: advance the locally owned fake clock between polls without a wall-clock wait
           clock.time += ms
           return Promise.resolve()
         },
