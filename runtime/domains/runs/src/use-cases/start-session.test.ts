@@ -82,17 +82,140 @@ import {
   mkdirSync,
   mkdtempSync,
   readdirSync,
+  readFileSync,
   realpathSync,
   rmSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
+import {
+  ENGINEER_ACTION_EVENT,
+  ENGINEER_ACTION_FILENAME,
+  writePendingEngineerAction,
+} from '../../../../../lib/engineer-actions'
 import type { TRunState } from '../../../../lib/contracts'
 import { activityRunParams, crustConfigSchema } from '../../../../lib/contracts'
 import { terminalOutput } from '../../../../testing/terminal-capture'
 import { defaultHandoffDir, recordedHandoffDir } from '../../../handoff'
+import { createTracer } from '../../../trace'
 import { repoRoot } from '../../../workspace'
 import { freshSessionId, resumeVerdict, startSession } from './start-session'
+
+const engineerActionCases = [
+  'pending',
+  'none',
+  'refused',
+  'fresh start',
+  'duplicate',
+  'amended',
+  'stale',
+] as const
+for (const scenario of engineerActionCases) {
+  test(
+    [
+      `given a ${scenario} engineer action`,
+      'when starting the session',
+      'it should record only the accepted fresh action',
+    ].join(', '),
+    () => {
+      using _terminal = captureTerminal()
+      // given
+      const cfg = scratchConfig()
+      const first = startSession(cfg, 'a1b2c3d4')
+      const dir = first.sessionDir
+      if (scenario === 'refused') first.tracer.sessionFinish(first.runId, true)
+      else first.tracer.sessionWaiting(first.runId)
+      const pending = {
+        action: 'answer' as const,
+        text: 'my answer\nwith detail',
+        activity: '',
+        at:
+          scenario === 'stale'
+            ? '2000-01-01T00:00:00.000Z'
+            : new Date().toISOString(),
+      }
+      if (scenario !== 'none') writePendingEngineerAction(dir)(pending)
+      if (scenario === 'duplicate' || scenario === 'amended')
+        first.tracer.event({
+          run_id: first.runId,
+          type: 'log',
+          name: ENGINEER_ACTION_EVENT,
+          payload:
+            scenario === 'duplicate'
+              ? pending
+              : {
+                  ...pending,
+                  action: 'amend',
+                  at: new Date(Date.parse(pending.at) + 1000).toISOString(),
+                },
+        })
+      first.tracer.close()
+      try {
+        // when
+        if (scenario === 'refused') {
+          expect(() =>
+            startSession(cfg, 'a1b2c3d4', { resume: true }),
+          ).toThrow()
+          const tracer = createTracer(
+            join(cfg.defaults.data_dir, 'crust.db'),
+            join(dir, 'events.jsonl'),
+          )
+          // then
+          expect(tracer.eventsNamed('a1b2c3d4', ENGINEER_ACTION_EVENT)).toEqual(
+            [],
+          )
+          expect(existsSync(join(dir, ENGINEER_ACTION_FILENAME))).toBe(false)
+          tracer.close()
+        } else {
+          const run = startSession(cfg, 'a1b2c3d4', {
+            resume: scenario !== 'fresh start',
+          })
+          const events = run.tracer.eventsNamed(
+            run.runId,
+            ENGINEER_ACTION_EVENT,
+          )
+          // then
+          if (scenario === 'fresh start') {
+            expect(events).toEqual([])
+            expect(existsSync(join(dir, ENGINEER_ACTION_FILENAME))).toBe(true)
+          } else {
+            const action = events.at(-1)
+            const records = readFileSync(join(dir, 'events.jsonl'), 'utf8')
+              .trim()
+              .split('\n')
+              .map((line) => JSON.parse(line))
+            const recorded = records
+              .filter((row) => row.name === ENGINEER_ACTION_EVENT)
+              .at(-1)
+            expect(recorded.started_at).toBe(action?.at)
+            expect(recorded.activity_run_id).toBe('')
+            expect(recorded.type).toBe('log')
+            expect(action).toMatchObject(
+              scenario === 'pending' || scenario === 'amended'
+                ? { ...pending, from: run.engineer }
+                : {
+                    action: 'resume',
+                    text: '',
+                    activity: '',
+                    from: run.engineer,
+                  },
+            )
+            expect(events).toHaveLength(
+              scenario === 'duplicate' || scenario === 'amended' ? 2 : 1,
+            )
+            expect(existsSync(join(dir, ENGINEER_ACTION_FILENAME))).toBe(false)
+          }
+          run.tracer.close()
+        }
+      } finally {
+        rmSync(resolve(cfg.defaults.data_dir, '..'), {
+          recursive: true,
+          force: true,
+        })
+      }
+    },
+  )
+}
 
 const stateWith = (
   overrides: Partial<Pick<TRunState, 'status' | 'resume_from' | 'resumable'>>,

@@ -1,14 +1,23 @@
 import { expect, test } from 'bun:test'
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { ENGINEER_ACTION_FILENAME } from '../../../../../lib/engineer-actions'
 import { EXIT } from '../../../../lib/contracts'
 import { configText } from '../../../../testing/config-document'
+import { SKIP_INTEGRATION } from '../../../../testing/integration'
 import {
   restoreTerminal,
   silenceTerminal,
   terminalOutput,
 } from '../../../../testing/terminal-capture'
+import { tokenRepo } from '../../../../testing/token-repo'
 import {
   INVOCATION_FILENAME,
   parseDecideArgs,
@@ -28,6 +37,66 @@ const main = (argv: readonly string[]) =>
 // that refusal rather than catching or reshaping it.
 
 const scratch = (): string => mkdtempSync(join(tmpdir(), 'crust-decide-'))
+
+for (const verb of ['approve', 'reject', 'answer', 'refused'] as const) {
+  test.skipIf(SKIP_INTEGRATION)(
+    [
+      `given a ${verb === 'refused' ? 'finished' : 'waiting'} run`,
+      `when deciding ${verb}`,
+      'it should pass only an accepted action to the resumed process',
+    ].join(', '),
+    () => {
+      // given
+      using fixture = tokenRepo()
+      const tracer = createTracer(
+        fixture.dbPath,
+        join(fixture.sessionDir, 'events.jsonl'),
+      )
+      if (verb !== 'refused') tracer.sessionWaiting(fixture.runId)
+      tracer.close()
+      const answer = join(fixture.root, 'answer.md')
+      writeFileSync(answer, '  answer text\nsecond line  ')
+      writeFileSync(
+        join(fixture.root, 'resumed.ts'),
+        `import { readFileSync, writeFileSync } from 'node:fs'; writeFileSync(${JSON.stringify(join(fixture.root, 'pending.json'))}, readFileSync(${JSON.stringify(join(fixture.sessionDir, ENGINEER_ACTION_FILENAME))}));`,
+      )
+      // when
+      const result = fixture.invoke(
+        `${verb === 'refused' ? 'answer' : verb}.ts`,
+        [
+          fixture.runId,
+          ...(verb === 'reject'
+            ? ['--note', ' correction ']
+            : verb === 'answer' || verb === 'refused'
+              ? ['--file', answer]
+              : []),
+        ],
+      )
+      // then
+      if (verb === 'refused') {
+        expect(result.exitCode).toBe(EXIT.USAGE)
+        expect(
+          existsSync(join(fixture.sessionDir, ENGINEER_ACTION_FILENAME)),
+        ).toBe(false)
+      } else {
+        expect(result.exitCode).toBe(0)
+        expect(
+          JSON.parse(readFileSync(join(fixture.root, 'pending.json'), 'utf8')),
+        ).toMatchObject({
+          action: verb,
+          text:
+            verb === 'approve'
+              ? ''
+              : verb === 'reject'
+                ? 'correction'
+                : 'answer text\nsecond line',
+          activity: '',
+          at: expect.any(String),
+        })
+      }
+    },
+  )
+}
 
 test(
   [

@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test'
-import { existsSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { ENGINEER_ACTION_FILENAME } from '../../lib/engineer-actions'
 import { SKIP_INTEGRATION } from '../testing/integration'
 import {
   restoreTerminal,
@@ -75,6 +76,10 @@ for (const one of [
     () => {
       // given
       using fixture = tokenRepo(one.options)
+      writeFileSync(
+        join(fixture.root, 'resumed.ts'),
+        `import { readFileSync, writeFileSync } from 'node:fs';\nwriteFileSync(${JSON.stringify(join(fixture.root, 'pending.json'))}, readFileSync(${JSON.stringify(join(fixture.sessionDir, ENGINEER_ACTION_FILENAME))}));\nwriteFileSync(${JSON.stringify(join(fixture.root, 'resumed.json'))}, JSON.stringify(process.argv.slice(2)));`,
+      )
       const note = 'continue with the corrected configuration'
       const args = [fixture.runId, ...(one.note ? ['--note', note] : [])]
 
@@ -84,6 +89,14 @@ for (const one of [
 
       // then
       expect(child.exitCode).toBe(0)
+      expect(
+        JSON.parse(readFileSync(join(fixture.root, 'pending.json'), 'utf8')),
+      ).toMatchObject({
+        action: 'resume',
+        text: one.note ? note : '',
+        activity: '',
+        at: expect.any(String),
+      })
       expect(output).toContain('resumed:')
       expect(output).not.toContain('no run')
       expect(

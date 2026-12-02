@@ -2,7 +2,9 @@ import { Database } from 'bun:sqlite'
 import { expect, test } from 'bun:test'
 import { chmodSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { ENGINEER_ACTION_EVENT } from '../../../../../lib/engineer-actions'
 import { tokenRepo } from '../../../../testing/token-repo'
+import { createTracer } from '../../../trace'
 import { consultActivity, type TConsultPorts } from './consult-activity'
 
 for (const situation of [
@@ -13,6 +15,7 @@ for (const situation of [
   'ask',
   'amend',
   'grouped',
+  'live',
 ] as const) {
   test(
     [
@@ -53,6 +56,14 @@ for (const situation of [
         ],
       )
       if (situation === 'session') db.run('DELETE FROM agent_sessions')
+      if (situation === 'live') {
+        db.run("UPDATE sessions SET status='running'")
+        db.run('INSERT INTO processes (run_id, kind, pid) VALUES (?,?,?)', [
+          fixture.runId,
+          'run',
+          process.pid,
+        ])
+      }
       db.close()
       const ports: TConsultPorts = {
         env: {
@@ -65,6 +76,22 @@ for (const situation of [
         cwd: fixture.root,
         say: () => undefined,
         invoke: (argv) => {
+          const tracer = createTracer(
+            fixture.dbPath,
+            join(runDir, 'events.jsonl'),
+          )
+          const actions = tracer.eventsNamed(
+            fixture.runId,
+            ENGINEER_ACTION_EVENT,
+          )
+          expect(actions).toHaveLength(situation === 'amend' ? 1 : 0)
+          if (situation === 'amend')
+            expect(actions[0]).toMatchObject({
+              action: 'amend',
+              text: 'explain this',
+              activity: 'build',
+            })
+          tracer.close()
           if (situation === 'grouped') expect(argv.join(' ')).toContain(runDir)
           if (situation === 'amend') {
             chmodSync(own, 0o644)
@@ -81,7 +108,9 @@ for (const situation of [
 
       // when
       const actual = await consultActivity(ports)(
-        situation === 'amend' ? 'amend' : 'ask',
+        situation === 'amend' || situation === 'live' || situation === 'missing'
+          ? 'amend'
+          : 'ask',
         situation === 'usage'
           ? []
           : [
@@ -92,6 +121,14 @@ for (const situation of [
       )
 
       // then
+      const recorded = createTracer(
+        fixture.dbPath,
+        join(runDir, 'events.jsonl'),
+      )
+      expect(
+        recorded.eventsNamed(fixture.runId, ENGINEER_ACTION_EVENT),
+      ).toHaveLength(situation === 'amend' ? 1 : 0)
+      recorded.close()
       expect(actual).toBe(
         situation === 'usage'
           ? 2

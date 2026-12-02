@@ -77,7 +77,6 @@ export {
   contextLabel,
   laneContext,
   originMs,
-  REQ_ZONE_PCT,
   timeRange,
   toolTickPositions,
 } from './src/usecases/waterfall'

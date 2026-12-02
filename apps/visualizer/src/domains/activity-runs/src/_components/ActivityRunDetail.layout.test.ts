@@ -191,7 +191,8 @@ const controlDetail = async (
   page: Page,
   detail: Readonly<{
     messages?: number
-    kind?: 'agent' | 'code'
+    kind?: 'agent' | 'code' | 'engineer'
+    requestLines?: number
     activityRunId?: string
     silentTurns?: readonly number[]
     steerAfterTurn?: number
@@ -213,6 +214,104 @@ const controlDetail = async (
       .waitFor()
   }
   await twoFrames(page)
+}
+
+for (const tier of ['base', 'sm', 'md', 'lg', 'xl', '2xl'] as const) {
+  test.skipIf(!browserTestsEnabled)(
+    [
+      `given an engineer request at ${tier}`,
+      'when selecting the chat view',
+      'it should show the request in its message panel',
+    ].join(', '),
+    async () => {
+      // given
+      await withDetail(tier, async (page) => {
+        // when
+        await controlDetail(page, { kind: 'engineer', requestLines: 3 })
+        const panel = page.getByTestId('activity-run-thinking')
+        // then
+        expect(
+          await panel.getByTestId('engineer-message').textContent(),
+        ).toContain('request line 1')
+        expect(
+          await panel.getByTestId('engineer-message').textContent(),
+        ).toContain('request line 3')
+        expect(await panel.textContent()).not.toContain(
+          'this activity ran code, not an agent',
+        )
+      })
+    },
+    30_000,
+  )
+
+  test.skipIf(!browserTestsEnabled)(
+    [
+      `given a long engineer request at ${tier}`,
+      'when scrolling from start to end',
+      'it should keep the request reachable without overlapping run controls',
+    ].join(', '),
+    async () => {
+      // given
+      await withDetail(tier, async (page) => {
+        await controlDetail(page, { kind: 'engineer', requestLines: 3 })
+        const measure = () =>
+          page.getByTestId('activity-run-thinking').evaluate((panel) => {
+            const scroller = panel.querySelector(
+              '[data-testid="engineer-message-scroller"]',
+            )
+            const message = panel.querySelector(
+              '[data-testid="engineer-message"]',
+            )
+            const controls = panel.parentElement?.nextElementSibling
+            if (!(scroller && message && controls))
+              throw new Error('Missing engineer detail regions')
+            const frame = scroller.getBoundingClientRect()
+            const content = message.getBoundingClientRect()
+            return {
+              height: panel.getBoundingClientRect().height,
+              panelBottom: panel.getBoundingClientRect().bottom,
+              controlsTop: controls.getBoundingClientRect().top,
+              scrollHeight: scroller.scrollHeight,
+              clientHeight: scroller.clientHeight,
+              top: frame.top,
+              bottom: frame.bottom,
+              messageTop: content.top,
+              messageBottom: content.bottom,
+              width: document.documentElement.scrollWidth,
+              available: document.documentElement.clientWidth,
+            }
+          })
+        const short = await measure()
+        // when
+        await controlDetail(page, { requestLines: 400 })
+        await page
+          .getByTestId('engineer-message-scroller')
+          .evaluate((element) => {
+            element.scrollTop = 0
+          })
+        const start = await measure()
+        await page
+          .getByTestId('engineer-message-scroller')
+          .evaluate((element) => {
+            element.scrollTop = element.scrollHeight
+          })
+        const end = await measure()
+        // then
+        expect(Math.abs(start.height - short.height)).toBeLessThanOrEqual(1)
+        expect(start.scrollHeight).toBeGreaterThan(start.clientHeight)
+        expect(start.messageTop).toBeGreaterThanOrEqual(start.top)
+        expect(start.messageTop).toBeLessThan(start.bottom)
+        expect(end.messageBottom).toBeLessThanOrEqual(end.bottom + 1)
+        expect(end.messageBottom).toBeGreaterThan(end.top)
+        for (const bounds of [start, end]) {
+          expect(bounds.bottom).toBeLessThanOrEqual(bounds.panelBottom)
+          expect(bounds.panelBottom).toBeLessThanOrEqual(bounds.controlsTop)
+          expect(bounds.width).toBeLessThanOrEqual(bounds.available)
+        }
+      })
+    },
+    30_000,
+  )
 }
 
 const scrollConversation = async (

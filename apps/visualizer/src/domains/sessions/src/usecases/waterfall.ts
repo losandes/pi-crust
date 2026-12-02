@@ -13,13 +13,6 @@ export type TRange = Readonly<{ t0: number; t1: number; span: number }>
 
 export type TGeometry = Readonly<{ left: number; width: number }>
 
-/**
- * The engineer's request opens the run and owns the start of the timeline: it
- * gets an exclusive leading zone, and every later activityRun maps into the rest, so
- * nothing can render on top of it.
- */
-export const REQ_ZONE_PCT = 16
-
 /** Below this a block is unreadable, so it is widened and its neighbours move. */
 export const MIN_BLOCK_PCT = 3.5
 
@@ -55,7 +48,7 @@ export const timeRange = (
  */
 export const originMs = (
   activityRuns: readonly ActivityRun[],
-  request: ActivityRun | undefined,
+  request: Readonly<ActivityRun> | undefined,
   range: TRange,
 ): number => {
   if (request === undefined) return range.t0
@@ -70,6 +63,8 @@ export const originMs = (
 
 /**
  * Layout for every timed activityRun, in track-%.
+ * Engineer blocks are zero-duration instants, clamped to the origin and sharing
+ * one engineer lane regardless of owner.
  *
  * Every block sits where its own clock puts it. That is the whole rule, and
  * it is a correction: Activity Runs were sequential by doctrine, so a
@@ -105,29 +100,26 @@ export const originMs = (
 export const blockLayout = (
   activityRuns: readonly ActivityRun[],
   options: Readonly<{
-    zonePct: number
     originMs: number
     spanMs: number
-    requestActivityRunId: string | undefined
     nowMs: number
   }>,
 ): Readonly<Record<string, TGeometry>> => {
-  const available = 100 - options.zonePct - 0.4 // hair of right margin
+  const available = 100 - 0.4 // hair of right margin
 
   const timed = activityRuns
-    .filter(
-      (p) =>
-        p.activity_run_id !== options.requestActivityRunId &&
-        Number.isFinite(ts(p.started_at)),
-    )
+    .filter((p) => Number.isFinite(ts(p.started_at)))
     .map((p) => {
       const start = ts(p.started_at)
       const ended = ts(p.ended_at)
-      const end = Number.isFinite(ended)
-        ? ended
-        : p.status === 'running'
-          ? options.nowMs
-          : start
+      const end =
+        p.kind === 'engineer'
+          ? start
+          : Number.isFinite(ended)
+            ? ended
+            : p.status === 'running'
+              ? options.nowMs
+              : start
       return {
         id: p.activity_run_id,
         start,
@@ -136,8 +128,14 @@ export const blockLayout = (
          * `owner` for an agent; `kind` for the engineer and code rows, which
          * have none — mirroring how the chart builds its lanes.
          */
-        lane: p.owner ?? p.kind ?? '',
-        left: ((start - options.originMs) / options.spanMs) * available,
+        lane: p.kind === 'engineer' ? 'engineer' : (p.owner ?? p.kind ?? ''),
+        left:
+          p.kind === 'engineer'
+            ? Math.max(
+                0,
+                ((start - options.originMs) / options.spanMs) * available,
+              )
+            : ((start - options.originMs) / options.spanMs) * available,
         width: ((Math.max(end, start) - start) / options.spanMs) * available,
       }
     })
@@ -174,7 +172,7 @@ export const blockLayout = (
   return Object.fromEntries(
     rows.map((row) => [
       row.id,
-      { left: options.zonePct + row.left * scale, width: row.width * scale },
+      { left: row.left * scale, width: row.width * scale },
     ]),
   )
 }
@@ -215,7 +213,7 @@ export const contextFill = (context: TLaneContext): string =>
  * about the duplicate and is free to drop either of them.
  */
 export const toolTickPositions = (
-  activityRun: ActivityRun,
+  activityRun: Readonly<ActivityRun>,
   marks: readonly { id: string; t: number; ok: boolean }[],
   nowMs: number,
 ): readonly { id: string; x: number; ok: boolean }[] => {

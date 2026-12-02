@@ -62,6 +62,7 @@ import {
   requestText,
   violations,
 } from '../usecases/activity-run-facts'
+import { engineerMessageOf } from '../usecases/derive-engineer-actions'
 import {
   deriveGatesVerdict,
   type TGatesVerdict,
@@ -69,6 +70,7 @@ import {
 import { byStart, startedAfter } from '../usecases/order'
 import { usePrompts } from '../usecases/use-prompts'
 import { warningsFor } from '../usecases/warnings'
+import { EngineerMessage } from './EngineerMessage'
 import { TreeWarnings } from './TreeWarnings'
 
 const styles = {
@@ -319,6 +321,7 @@ export const ActivityRunDetail = ({
     () => activityRunUsage(activityRun, activityRunEvents),
     [activityRun, activityRunEvents],
   )
+  const message = engineerMessageOf(activityRun, events)
   const ask = useMemo(
     () => requestText(activityRun, activityRunEvents),
     [activityRun, activityRunEvents],
@@ -550,9 +553,16 @@ export const ActivityRunDetail = ({
                     runStatus={runStatus}
                   />
                 </div>
-              ) : (
+              ) : message === undefined ? (
                 <div className={cx(styles.colBody, 'text-faint')}>
                   this activity ran code, not an agent
+                </div>
+              ) : (
+                <div
+                  className={cx(styles.colBody, 'overflow-y-auto')}
+                  data-testid="engineer-message-scroller"
+                >
+                  <EngineerMessage message={message} />
                 </div>
               )}
             </div>

@@ -12,12 +12,14 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { ENGINEER_ACTION_FILENAME } from '../../../lib/engineer-actions'
 import {
   crustRuntime,
   isInboxKind,
   isSafeSegment,
   NO_ENTRY,
   NO_RUNTIME,
+  pendEngineerAction,
   postMessage,
   recordDecision,
   refuseUnlessAuthorised,
@@ -110,6 +112,40 @@ const packageTree = (): string => {
   writeFileSync(join(home, 'runtime', 'cli.ts'), '')
   return home
 }
+
+test(
+  [
+    'given a session directory',
+    'when pending an engineer action',
+    'it should store the shared pending contract in that session',
+  ].join(', '),
+  () => {
+    // given
+    const root = stampedTree()
+    const action = {
+      action: 'answer' as const,
+      text: 'my answer',
+      activity: '',
+      at: new Date().toISOString(),
+    }
+    try {
+      // when
+      const actual = pendEngineerAction(dbOf(root), 'run1', action)
+      // then
+      expect(actual.status).toBe('ok')
+      expect(
+        JSON.parse(
+          readFileSync(
+            join(sessionDir(dbOf(root), 'run1'), ENGINEER_ACTION_FILENAME),
+            'utf8',
+          ),
+        ),
+      ).toEqual(action)
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  },
+)
 
 const dbOf = (root: string): string =>
   join(root, '.pi-crust', 'data', 'crust.db')

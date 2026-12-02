@@ -1,10 +1,11 @@
 import { resolve } from 'node:path'
+import { ENGINEER_ACTION_EVENT } from '../../../../../lib/engineer-actions'
 import {
   resolveRunDirectory,
   sessionsDirIn,
 } from '../../../../../lib/run-directories'
 import type { TEnv } from '../../../../lib/system'
-import { configPathFromEnv } from '../../../../lib/system'
+import { configPathFromEnv, nowIso } from '../../../../lib/system'
 import { loadConfig } from '../../../config'
 import {
   consultArgv,
@@ -15,8 +16,13 @@ import {
   type TConsultMode,
   type TConsultRequest,
 } from '../../../handoff'
-import { createTracer, resolveConsultTarget } from '../../../trace'
-import { repoRoot, resolveLookupPaths } from '../../../workspace'
+import {
+  createTracer,
+  readRunState,
+  resolveConsultTarget,
+  runHasLiveProcess,
+} from '../../../trace'
+import { engineerName, repoRoot, resolveLookupPaths } from '../../../workspace'
 
 export const USAGE =
   'usage: crust <ask|amend> <run-id> <activity> "question"\n' +
@@ -82,6 +88,30 @@ export const consultActivity =
     )
 
     say(`${mode} → ${target.agent} (${activity}) in run ${runId}`)
+    if (
+      mode === 'amend' &&
+      !(
+        readRunState(dbPath, runId)?.status === 'running' &&
+        runHasLiveProcess(dbPath, runId)
+      )
+    ) {
+      const accepted = createTracer(dbPath, resolve(runDir, 'events.jsonl'))
+      const at = nowIso()
+      accepted.event({
+        run_id: runId,
+        type: 'log',
+        name: ENGINEER_ACTION_EVENT,
+        payload: {
+          action: 'amend',
+          text: question,
+          activity,
+          from: engineerName(),
+          at,
+        },
+        started_at: at,
+      })
+      accepted.close()
+    }
     const outcome = await runConsult(
       request,
       (line) => ports.invoke(line, ports.cwd),

@@ -185,7 +185,8 @@ const envelopes: readonly Envelope[] = [true, false].map((valid, index) => ({
 /** `detail` of the `activity-run-harness` CustomEvent, merged over current state. */
 const harnessControlSchema = z.object({
   messages: z.number().int().nonnegative().optional(),
-  kind: z.enum(['agent', 'code']).optional(),
+  kind: z.enum(['agent', 'code', 'engineer']).optional(),
+  requestLines: z.number().int().positive().optional(),
   activityRunId: z.string().optional(),
   /** Turn numbers within 1..messages that call one tool and narrate nothing. */
   silentTurns: z.array(z.number().int().positive()).optional(),
@@ -233,6 +234,7 @@ const Harness = () => {
       setControl((current) => ({
         messages: detail.messages ?? current.messages,
         kind: detail.kind ?? current.kind,
+        requestLines: detail.requestLines ?? current.requestLines,
         activityRunId: detail.activityRunId ?? current.activityRunId,
         silentTurns: detail.silentTurns ?? current.silentTurns,
         steerAfterTurn: detail.steerAfterTurn ?? current.steerAfterTurn,
@@ -251,7 +253,29 @@ const Harness = () => {
       Date.parse(activityRun.started_at ?? '') + turn * 1000 + offset,
     ).toISOString()
   const currentEvents: readonly Event[] = [
-    ...events,
+    ...(currentActivityRun.kind === 'engineer'
+      ? [
+          {
+            ...events[0],
+            rowid: 1,
+            event_id: 'request-input',
+            run_id: currentActivityRun.run_id,
+            activity_run_id: currentActivityRun.activity_run_id,
+            parent_id: '',
+            type: 'log' as const,
+            name: 'request',
+            tokens: 0,
+            started_at: currentActivityRun.started_at,
+            ended_at: currentActivityRun.ended_at,
+            payload_json: JSON.stringify({
+              input: Array.from(
+                { length: control.requestLines ?? 3 },
+                (_, index) => `request line ${index + 1}`,
+              ).join('\n'),
+            }),
+          },
+        ]
+      : events),
     ...Array.from({ length: control.messages ?? 0 }, (_, index): Event => {
       const turn = index + 1
       const silent = control.silentTurns?.includes(turn) ?? false

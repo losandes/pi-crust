@@ -30,6 +30,10 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { dirname, extname, join, resolve } from 'node:path'
+import {
+  type TPendingEngineerAction,
+  writePendingEngineerAction,
+} from '@engineer-actions'
 import { repositoryPathAt } from '@repository-path'
 import {
   claimRunDirectory,
@@ -38,7 +42,7 @@ import {
   sessionsDirIn,
 } from '@run-directories'
 import { openDatabase } from '@sqlite'
-import { safeParseSettlement } from '@typedefs'
+import { safeParseSettlement, type TSettlement } from '@typedefs'
 import { z } from 'zod'
 import type { ApiError } from '../shared/types.ts'
 import { handoffDirFor } from './handoff.ts'
@@ -98,6 +102,13 @@ export const sessionDir = (dbPath: string, runId: string): string =>
   resolveRunDirectory({ dbPath, sessionsDir: sessionsDirIn(dirname(dbPath)) })(
     runId,
   )
+
+export const pendEngineerAction = (
+  dbPath: string,
+  runId: string,
+  pending: TPendingEngineerAction,
+): TSettlement<string> =>
+  writePendingEngineerAction(sessionDir(dbPath, runId))(pending)
 
 /** The server locates its own package unless an explicit override is given. */
 export const OWN_RUNTIME = resolve(
