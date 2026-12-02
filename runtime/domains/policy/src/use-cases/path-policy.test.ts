@@ -244,6 +244,84 @@ test(
   },
 )
 
+const relativeCases = [
+  { input: '..private/secret.txt', expected: '..private/secret.txt' },
+  { input: '/repo/..private/secret.txt', expected: '..private/secret.txt' },
+  { input: '..private', expected: '..private' },
+  { input: '../outside/secret.txt', expected: '/outside/secret.txt' },
+  { input: '..', expected: '/' },
+  {
+    input: '..private/../../outside/secret.txt',
+    expected: '/outside/secret.txt',
+  },
+  { input: '/repo', expected: '/repo' },
+]
+
+for (const { input, expected } of relativeCases) {
+  test(
+    [
+      'given use-cases/path-policy::repoRelative',
+      `when normalising ${input}`,
+      `it should return ${expected}`,
+    ].join(', '),
+    () => {
+      // given
+      const repoRoot = '/repo'
+
+      // when
+      const actual = repoRelative(repoRoot, input)
+
+      // then
+      expect(actual).toEqual(expected)
+    },
+  )
+}
+
+const protectedToolCases = [
+  { toolName: 'read', path: '..private/secret.txt', intent: 'read' },
+  { toolName: 'write', path: '/repo/..private/secret.txt', intent: 'write' },
+  { toolName: 'edit', path: '..private/secret.txt', intent: 'write' },
+  { toolName: 'read', path: '../..private/secret.txt', intent: undefined },
+] as const
+
+for (const { toolName, path, intent } of protectedToolCases) {
+  test(
+    [
+      'given use-cases/path-policy::governToolCall',
+      `when ${toolName} targets ${path}`,
+      `it should ${intent ? 'block the protected descendant' : 'allow the external path'}`,
+    ].join(', '),
+    () => {
+      // given
+      const given = settings({ protectedFiles: ['..private/'] })
+      const blocked: TGoverned['blocked'] = intent
+        ? {
+            path: '..private/secret.txt',
+            intent,
+            reason: 'protected',
+            verb: 'block',
+          }
+        : undefined
+      const expected = {
+        refusals: blocked
+          ? [{ tool: toolName, ...blocked, bestEffort: false }]
+          : [],
+        blocked,
+      }
+
+      // when
+      const actual = governToolCall({
+        call: { toolName, input: { path } },
+        settings: given,
+        isIgnored: () => false,
+      })
+
+      // then
+      expect(actual).toEqual(expected)
+    },
+  )
+}
+
 test(
   [
     'given use-cases/path-policy::pathsFromInput',

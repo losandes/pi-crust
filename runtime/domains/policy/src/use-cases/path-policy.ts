@@ -33,7 +33,7 @@
  * having none.
  */
 
-import { isAbsolute, join, relative, resolve } from 'node:path'
+import { isAbsolute, join, relative, resolve, sep } from 'node:path'
 import type { TPathPolicy, TPathPolicyVerb } from '../../../../lib/contracts'
 import { matchesPattern } from './enforce-permissions'
 
@@ -75,7 +75,9 @@ export const repoRelative = (repoRoot: string, path: string): string => {
   const absolute = isAbsolute(path) ? path : resolve(repoRoot, path)
   const within = relative(resolve(repoRoot), absolute)
 
-  return within === '' || within.startsWith('..') ? absolute : within
+  return within === '' || within === '..' || within.startsWith(`..${sep}`)
+    ? absolute
+    : within
 }
 
 /** This run's own session runtime, which every agent must be able to use. */
