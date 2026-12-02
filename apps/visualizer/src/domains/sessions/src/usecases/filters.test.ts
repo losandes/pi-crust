@@ -259,7 +259,13 @@ test(
 
     // then
     expect(actual).toEqual(['running', 'success', 'fail'])
-    expect(STATUS_ORDER).toEqual(['running', 'waiting', 'success', 'fail'])
+    expect(STATUS_ORDER).toEqual([
+      'running',
+      'waiting',
+      'stopped',
+      'success',
+      'fail',
+    ])
   },
 )
 

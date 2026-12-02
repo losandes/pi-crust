@@ -21,6 +21,7 @@ const MAX_VISIBLE_ROWS = 4
 const MIN_VISIBLE_ROWS = 3
 
 const TONE: Readonly<Partial<Record<string, string>>> = {
+  stopped: 'border-border text-dim',
   running:
     'border-busy/60 shadow-[0_0_--spacing(5.5)_rgb(var(--busy-rgb)/var(--fill-medium))]',
   fail: 'border-fail/60 hover:shadow-[0_10px_34px_rgb(var(--violet-rgb)/0.12)]',

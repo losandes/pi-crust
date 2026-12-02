@@ -1,6 +1,11 @@
 /** The SQLite trace, its reader, and what observes a run */
 
 export {
+  mutateSessionStopped,
+  STOPPED_ACTIVITY_REASON,
+} from './src/data/mutate-session-stopped'
+
+export {
   recordBranchSteer,
   recordOverwriteSteer,
 } from './src/data/mutate-steer-record'

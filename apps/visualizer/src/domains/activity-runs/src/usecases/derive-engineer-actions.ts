@@ -8,7 +8,15 @@ import { requestText } from './activity-run-facts'
 export const ENGINEER_BLOCK_PREFIX = 'engineer:'
 const EVENT_NAME = 'engineer_action'
 const payloadSchema = z.object({
-  action: z.enum(['approve', 'reject', 'answer', 'resume', 'steer', 'amend']),
+  action: z.enum([
+    'approve',
+    'reject',
+    'answer',
+    'resume',
+    'steer',
+    'amend',
+    'abort',
+  ]),
   text: z.string(),
   activity: z.string().default(''),
   from: z.string().default(''),
@@ -29,6 +37,7 @@ const statedAction = (
     reject: 'rejected the work and sent it back',
     answer: 'answered the question',
     resume: 'resumed the run',
+    abort: 'aborted the run',
     steer:
       activity === ''
         ? 'sent the run back to an earlier activity'

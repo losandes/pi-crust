@@ -16,6 +16,7 @@ import { existsSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, isAbsolute, join, resolve } from 'node:path'
 import { sessionsDirIn } from '@run-directories'
+import { pidAlive, runLiveness, type TRunProcess } from '@run-liveness'
 import { openDatabase, type TDatabase } from '@sqlite'
 import { z } from 'zod'
 import { deriveExhaustedReturns } from '../shared/exhausted-returns.ts'
@@ -36,6 +37,7 @@ import type {
   SessionSummary,
   SessionUsage,
 } from '../shared/types.ts'
+import { presentRun } from './liveness'
 
 /** Where a workspace keeps its trace, relative to the workspace root. */
 export const DEFAULT_DB_RELATIVE = '.pi-crust/data/crust.db'
@@ -148,7 +150,13 @@ export class PiCrustDb {
   /** Cache for optionalColumn(), keyed "table.column". Only ever false → true. */
   private readonly columnCache = new Map<string, boolean>()
 
-  constructor(path: string, label = '') {
+  constructor(
+    path: string,
+    label = '',
+    private readonly alive: (pid: number) => boolean = pidAlive((pid) =>
+      process.kill(pid, 0),
+    ),
+  ) {
     if (!existsSync(path)) {
       throw new Error(
         `crust.db not found at ${path}\n` +
@@ -411,13 +419,25 @@ export class PiCrustDb {
     // Agents come along too: an L1 card draws a per-agent dot timeline, and its
     // dots are colored per agent — without this it would be one request per card.
     const agentsByAdw = this.agentsFor(ids)
+    const processes = this.runProcesses(
+      rows.filter((row) => row.status === 'running').map((row) => row.run_id),
+    )
 
     return rows.map((session) => {
       const activityRuns = byRun.get(session.run_id) ?? []
+      const liveness =
+        session.status === 'running'
+          ? runLiveness(this.alive)(processes.get(session.run_id) ?? [])
+          : 'unknown'
+      const presented = presentRun({
+        liveness,
+        lastEventAt:
+          liveness === 'dead' ? this.lastEventAt(session.run_id) : undefined,
+      })({ session: withRepository(session), activityRuns })
       return {
-        ...withRepository(session),
+        ...presented.session,
         workspace: this.label,
-        activityRuns,
+        activityRuns: [...presented.activityRuns],
         failedAttempts: activityRuns
           .filter((run) => failedAttempts.has(run.activity_run_id))
           .map((run) => run.activity_run_id),
@@ -577,10 +597,18 @@ export class PiCrustDb {
     const session = this.session(runId)
     if (!session) return null
 
+    const liveness =
+      session.status === 'running'
+        ? runLiveness(this.alive)(this.runProcesses([runId]).get(runId) ?? [])
+        : 'unknown'
+    const presented = presentRun({
+      liveness,
+      lastEventAt: liveness === 'dead' ? this.lastEventAt(runId) : undefined,
+    })({ session, activityRuns: this.activityRuns(runId) })
     return {
-      session,
+      session: presented.session,
       usage: this.usage(runId),
-      activityRuns: this.activityRuns(runId),
+      activityRuns: [...presented.activityRuns],
       agents: this.agentSessions(runId),
     }
   }
@@ -672,6 +700,66 @@ export class PiCrustDb {
            FROM gate_results WHERE run_id = ? ORDER BY id`,
       )
       .all(runId)
+  }
+
+  runProcesses(
+    runIds: readonly string[],
+  ): ReadonlyMap<string, readonly TRunProcess[]> {
+    if (runIds.length === 0 || !this.hasColumn('processes', 'pid'))
+      return new Map()
+    const rows = z
+      .array(
+        z.object({
+          run_id: z.string(),
+          pid: z.number().nullable(),
+          ended_at: z
+            .string()
+            .nullable()
+            .transform((value) => value ?? undefined),
+        }),
+      )
+      .parse(
+        this.db
+          .query(`select p.run_id,
+  p.pid,
+  p.ended_at
+from processes p
+where p.kind = 'run'
+  and p.run_id in (${runIds.map(() => '?').join(', ')})
+order by p.id`)
+          .all(...runIds),
+      )
+    return new Map(
+      [
+        ...Map.groupBy(
+          rows.filter((row) => typeof row.pid === 'number'),
+          (row) => row.run_id,
+        ),
+      ].map(([id, processes]) => [
+        id,
+        processes.flatMap((row) =>
+          typeof row.pid === 'number'
+            ? [{ pid: row.pid, open: row.ended_at === undefined }]
+            : [],
+        ),
+      ]),
+    )
+  }
+
+  lastEventAt(runId: string): string | undefined {
+    const row = z
+      .object({ started_at: z.string().nullable() })
+      .optional()
+      .parse(
+        this.db
+          .query(`select e.started_at
+from events e
+where e.run_id = ?
+order by e.rowid desc
+limit 1`)
+          .get(runId),
+      )
+    return row?.started_at ?? undefined
   }
 
   sessionCount(): number {

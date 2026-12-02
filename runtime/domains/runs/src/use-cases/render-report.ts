@@ -73,6 +73,11 @@ export const renderReport = (
       ? [`${paint('lifecycle:', 'bold')} ${state.lifecycle || '(unknown)'}`]
       : []),
     `${paint('status:', 'bold')} ${state.status}`,
+    ...(state.stopped
+      ? [
+          `stopped: ${state.stopped.cause === 'abort' ? `abort requested by ${state.stopped.from}` : state.stopped.cause} at ${state.stopped.at}`,
+        ]
+      : []),
     `${paint('engineer:', 'bold')} ${state.engineer}`,
     `${paint('tokens:', 'bold')} ${state.tokens.toLocaleString('en-US')}` +
       `   ${paint('cost:', 'bold')} $${state.cost.toFixed(4)}`,

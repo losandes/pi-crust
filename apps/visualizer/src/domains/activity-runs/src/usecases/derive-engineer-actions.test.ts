@@ -43,6 +43,7 @@ const descriptions = {
   reject: 'rejected the work and sent it back',
   answer: 'answered the question',
   resume: 'resumed the run',
+  abort: 'aborted the run',
   steer: 'sent the run back to plan',
   amend: 'asked plan to amend its document',
 }

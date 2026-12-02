@@ -120,7 +120,7 @@ resume from: build
   crust run "<the original request>" --lifecycle ship --run-id a1b2c3d4 --resume
 ```
 
-Exit codes: `0` the run succeeded, `1` it failed or is incomplete, `2` no such session.
+Exit codes: `0` the run succeeded, `1` it failed or is incomplete, `2` no such session or a usage error, `3` waiting for a person, `4` still running, `5` stopped. `TRunState.stopped`, when present, carries the last `run_stopped` payload; the plain report shows its cause, requester and time.
 
 `--resume` works on every workflow. It skips the activity runs already recorded successful for that session, replaying each one's recorded result instead of re-running it, and starts at the first that is not. Resume and the report read the same function, so they cannot disagree about what is already done.
 
@@ -176,7 +176,11 @@ crust kill <run_id>       # stop it — children first, then the workflow
 
 `processes` rows with `ended_at IS NULL` are the live ones. If `procs` shows a pi child but the activity run has produced no `tool_call` events and its `raw_output.jsonl` is empty, the agent never got started properly — check the model resolves and that nothing is blocking the subprocess, rather than waiting it out. `crust kill` verifies each pid still matches the command that was recorded before signalling, because pids get recycled.
 
-A killed run marks itself `fail` and closes its process rows, so the trace never claims work is in flight that is already dead.
+Abort in the visualizer stops the whole run, including coding agents, their descendants and verification commands, within 5 seconds. The same stop sequence handles SIGTERM or SIGINT sent to the run's process. It records `stopped`, closes process rows and settles open Activity Runs as failed; earlier successful Activities remain complete and the run can be resumed. The report exits 5 for a stopped run.
+
+The visualizer reports either that the run stopped or that the abort did not take effect, with the reason. `run_stopped` records the cause, requester, time and descendant termination counts. An abort also records `engineer_action` with action `abort`; an ineffective request records `abort_not_effective` with its requester, time and reason.
+
+SIGKILL and crashes cannot close their own records. The visualizer and `crust report` present a stored `running` session with a dead recorded run process as `fail`, with an end time and no running Activity Runs, without repairing the database. `crust procs` still lists stored open rows.
 
 ## Report
 

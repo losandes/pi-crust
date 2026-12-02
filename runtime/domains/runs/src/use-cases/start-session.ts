@@ -39,27 +39,7 @@ import {
   resolveDataPaths,
 } from '../../../workspace'
 import { createRun } from './create-run'
-
-const SIGNALS = [
-  ['SIGTERM', 15],
-  ['SIGINT', 2],
-] as const
-
-/**
- * A killed run still closes its own trace.
- *
- * Without this, `kill <pid>` would leave the session reading `running` forever
- * and its process rows open — the trace would claim work is in flight that is
- * already dead.
- */
-const finalizeWhenKilled = (run: TRun): void => {
-  for (const [signal, number] of SIGNALS) {
-    process.on(signal, () => {
-      run.tracer.sessionFinish(run.runId, false) // also closes process rows
-      process.exit(128 + number)
-    })
-  }
-}
+import { guardRun, liveGuardPorts } from './stop-run'
 
 /** The script's own name — the fallback for `sessions.lifecycle`. */
 const workflowName = (): string => programName(process.argv[1] ?? 'crust')
@@ -126,7 +106,7 @@ export const resumeVerdict = (
         'Drop --run-id to start a new run.',
     }
   }
-  if (state.status === 'running' && hasLiveProcess) {
+  if (hasLiveProcess) {
     return {
       ok: false,
       reason:
@@ -155,8 +135,7 @@ const completedActivityRuns = (
     )
   }
   const state = readRunState(dbPath, runId)
-  const hasLiveProcess =
-    state?.status === 'running' && runHasLiveProcess(dbPath, runId)
+  const hasLiveProcess = runHasLiveProcess(dbPath, runId)
   const verdict = resumeVerdict(state, runId, hasLiveProcess)
   if (!verdict.ok) {
     throw new Error(verdict.reason)
@@ -225,6 +204,7 @@ export const startSession = (
   cfg: TPiCrustConfig,
   runId?: string,
   options: TSessionOptions = {},
+  guard: (run: TRun) => void = guardRun(liveGuardPorts),
 ): TRun => {
   const workspaceRoot = resolve(repoRoot())
   const { dataDir, db } = resolveDataPaths(cfg, workspaceRoot)
@@ -269,6 +249,13 @@ export const startSession = (
     sessionLifecycle(options.lifecycle),
     options.name,
   )
+  tracer.processStart(
+    id,
+    'run',
+    '',
+    process.pid,
+    [workflowName(), ...process.argv.slice(2)].join(' '),
+  )
   if (options.resume) {
     const action = freshEngineerAction(pending, {
       stoppedAt,
@@ -293,15 +280,6 @@ export const startSession = (
     run.vcsRoot === run.repoRoot ? '' : run.vcsRoot,
     repository.status === 'ok' ? repository.data : '',
   )
-  // This process is the run. Record it before any activityRun opens, so a run that
-  // hangs in its first agent call is still killable by run_id.
-  tracer.processStart(
-    id,
-    'run',
-    '',
-    process.pid,
-    [workflowName(), ...process.argv.slice(2)].join(' '),
-  )
   /*
    * How this run was launched, written where anything that wants to resume it
    * can read it.
@@ -316,7 +294,7 @@ export const startSession = (
     join(run.sessionDir, 'invocation.json'),
     `${JSON.stringify({ argv: process.argv.slice(0, 2).concat(process.argv.slice(2)), cwd: process.cwd() }, null, 2)}\n`,
   )
-  finalizeWhenKilled(run)
+  guard(run)
   run.console.sessionStarted(id, run.engineer, run.repoRoot, run.vcsRoot)
   if (isSharedHandoffDir(handoffDir, id)) {
     run.console.note(

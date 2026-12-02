@@ -1114,13 +1114,16 @@ test.skipIf(SKIP_INTEGRATION)(
     const { run, events } = aRun(repoRoot)
     const activityRun = anActivityRun()
     const steered: string[] = []
+    const followed: string[] = []
     const control: TPiControl = {
       steer: (message) => {
         // biome-ignore lint/plugin/no-array-mutation: recording what was steered is the test
         steered.push(message)
       },
-      followUp: () => undefined,
-      abort: () => undefined,
+      followUp: (message) => {
+        // biome-ignore lint/plugin/no-array-mutation: recording delivered messages is the test
+        followed.push(message)
+      },
     }
     const sleep = (ms: number) =>
       new Promise((resolve) => setTimeout(resolve, ms))
@@ -1134,8 +1137,10 @@ test.skipIf(SKIP_INTEGRATION)(
         // posted AFTER control starts \u2014 deliverFromInbox's cursor begins at
         // whatever was already in the file, same as a run resuming mid-stream
         postToInbox(run.sessionDir, 'steer', 'be more careful', 'tester')
-        // long enough for the 1s poll inside deliverFromInbox to fire at least once
-        await sleep(1100)
+        postToInbox(run.sessionDir, 'follow_up', 'check the result', 'tester')
+        postToInbox(run.sessionDir, 'abort', '', 'tester')
+        // Observe two ticks to prove delivery does not repeat.
+        await sleep(2200)
         hooks?.onExit?.(4242)
         return aPiResult({ text: VALID_ENVELOPE_TEXT })
       },
@@ -1146,7 +1151,14 @@ test.skipIf(SKIP_INTEGRATION)(
 
     // then
     expect(steered).toEqual(['be more careful'])
-    expect(events.some((event) => event.name === 'inbox_steer')).toBe(true)
+    expect(followed).toEqual(['check the result'])
+    expect(events.filter((event) => event.name === 'inbox_steer')).toHaveLength(
+      1,
+    )
+    expect(
+      events.filter((event) => event.name === 'inbox_follow_up'),
+    ).toHaveLength(1)
+    expect(events.some((event) => event.name === 'inbox_abort')).toBe(false)
   },
   5_000,
 )

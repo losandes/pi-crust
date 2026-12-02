@@ -13,6 +13,7 @@ const state = (
     name: '',
     request: '',
     status: 'ok',
+    stopped: undefined,
     engineer: 'tester',
     started_at: undefined,
     ended_at: undefined,
@@ -64,6 +65,7 @@ test(
     'it should drop it rather than print a command that cannot run',
   ].join(', '),
   () => {
+    // given
     /*
      * given — which names are real is the loader's question now, not this
      * one's: Activities are configuration, and a reporter holding its own

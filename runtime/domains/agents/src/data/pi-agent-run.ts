@@ -29,16 +29,15 @@ import {
  * `steer` lands after the current assistant turn finishes its tool calls and
  * before the next LLM call — the agent reads it in context, mid-task, which is
  * the difference between steering and starting over. `followUp` waits until
- * the agent has stopped. `abort` stops the active operation.
+ * the agent has stopped.
  *
- * All three are no-ops once the process has gone, rather than throwing: a
+ * Both are no-ops once the process has gone, rather than throwing: a
  * person clicking "steer" a moment after an activity run finished has made a timing
  * mistake, not an error worth failing a run over.
  */
 export type TPiControl = Readonly<{
   steer: (message: string) => void
   followUp: (message: string) => void
-  abort: () => void
 }>
 
 export type TPiHooks = Readonly<{
@@ -78,7 +77,7 @@ export const run = async (
    * It used to be `'ignore'`, because print mode reads the prompt from argv
    * and an inherited stdin made pi wait forever for piped input that never
    * came. RPC mode is the opposite: the prompt arrives as a command on stdin,
-   * and the channel stays open so `steer`, `follow_up` and `abort` can reach a
+   * and the channel stays open so `steer` and `follow_up` can reach a
    * run that is already working. Closing it is how a shutdown is requested.
    */
   const child = spawn(cmd[0] ?? '', cmd.slice(1), {
@@ -88,6 +87,7 @@ export const run = async (
     // policy reaches it as a variable naming a file.
     env: { ...operatorEnv(), ...(request.env ?? {}) },
     stdio: 'pipe',
+    detached: true,
   })
   const exited = new Promise<number>((resolve, reject) => {
     child.once('error', reject)
@@ -129,7 +129,6 @@ export const run = async (
   hooks.onControl?.({
     steer: (message) => send({ type: 'steer', message }),
     followUp: (message) => send({ type: 'follow_up', message }),
-    abort: () => send({ type: 'abort' }),
   })
 
   child.stdout.setEncoding('utf8')

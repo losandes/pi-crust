@@ -79,7 +79,7 @@ The gate event payload carries `activity_run_id` too, so the `gate_results` tabl
 
 **Repository tasks appear as blocks in the run chart's code row.** The recorder writes a `log` event named `task_start` when the first command starts, with payload `{task, execution, moment, instances}`, and a `task_end` when the last command ends, with `{task, execution, moment, instances, output_artifact, passed}`. The unique `execution` pairs the events across repeated tasks and retries; `moment` is `change`, `after`, `before` or `deliver`, and `passed` is true only if every command passed. The chart shows the start as running while the session is running and no task or Activity Run has started later, then uses the end event's span and verdict for the finished block. An interrupted start with no end is not shown once it is no longer live. These events attach to the same Activity Run as the existing `task:<name>` command events; clicking a task block opens that Activity Run's detail. They add no Activity Run rows and do not affect routing, resume or the run verdict.
 
-**Engineer actions appear as instant blocks in the engineer row.** A `log` event named `engineer_action` carries `{action, text, activity, from, at}`, where `action` is `approve`, `reject`, `answer`, `resume`, `steer` or `amend`, and `started_at` equals `at`. A resumed run records the event at start after accepting the resume; `amend` records it when accepted on a stopped run. The session directory's `engineer-action.json` carries the action from the entry point to the resumed run and is deleted when read; a retained file is ignored if its action and timestamp were already recorded or it predates the run's last stop. These events add no Activity Run rows.
+**Engineer actions appear as instant blocks in the engineer row.** A `log` event named `engineer_action` carries `{action, text, activity, from, at}`, where `action` is `approve`, `reject`, `answer`, `resume`, `steer`, `amend` or `abort`, and `started_at` equals `at`. A resumed run records the event at start after accepting the resume; `amend` records it when accepted on a stopped run. The session directory's `engineer-action.json` carries the action from the entry point to the resumed run and is deleted when read; a retained file is ignored if its action and timestamp were already recorded or it predates the run's last stop. These events add no Activity Run rows.
 
 `data/pi-agent.ts` tails pi's JSONL stdout, and the tracer inserts events while the agent is working. Consumers poll the trace to render live progress.
 
@@ -89,7 +89,7 @@ The gate event payload carries `activity_run_id` too, so the `gate_results` tabl
 sessions (
   run_id        TEXT PRIMARY KEY,
   request       TEXT,              -- the engineer's ask
-  status        TEXT,              -- running | success | fail
+  status        TEXT,              -- running | waiting | stopped | success | fail
   engineer      TEXT,
   started_at    TEXT, ended_at TEXT,
   total_tokens  INTEGER, total_cost REAL,
@@ -164,7 +164,11 @@ agent_sessions (                   -- the queryable mirror of agent_map.json
 );
 ```
 
-**A hung agent emits nothing**, which is exactly when you need its pid: no events, no tokens, no output to read. `processes` is the only table that can answer "what is this run running, and how do I stop it" — `crust procs <run_id>` lists what is live, `crust kill <run_id>` stops children before the parent, and both verify the recorded `command` still matches the pid before signalling it. A killed run finalizes its own trace: SIGTERM and SIGINT are turned into `SystemExit` in `session.ensure`, so the session lands on `fail` with its process rows closed instead of reading `running` forever.
+**A hung agent emits nothing**, which is exactly when you need its pid: no events, no tokens, no output to read. `processes` is the only table that can answer "what is this run running, and how do I stop it" — `crust procs <run_id>` lists what is live, `crust kill <run_id>` stops children before the parent, and both verify the recorded `command` still matches the pid before signalling it. A run receiving SIGTERM or SIGINT, or reading an abort from its inbox, stops its descendants synchronously, closes its process rows and records `stopped`. Open Activity Runs become `fail` with a stop explanation. Abort exits 5; SIGTERM exits 143 and SIGINT exits 130.
+
+The `run_stopped` log event carries `{cause, from, at, signalled, killed, survivors}`; `cause` is `abort`, `SIGTERM` or `SIGINT`, and the counts describe descendant termination. An abort also records an `engineer_action` with `action: 'abort'`, identifying who requested it and when. The visualizer waits for the verdict: `stopped`, or `not_effective` with a reason. Every ineffective request records an `abort_not_effective` log event carrying `{from, at, reason}`.
+
+A stored `running` run whose recorded run process is dead is presented as `fail` by the visualizer and `crust report`, without changing the database. Its end time is its last event's time, falling back to the session start, and open Activity Runs are presented as failed. A run with no recorded run process is left as stored.
 
 **Derived, never stored:** activity run durations (`ended_at − started_at`), session activity run-progress (query `activity-runs` by `run_id`), lane layout (`kind` + `owner`).
 
@@ -209,6 +213,9 @@ Exit codes, because an agent will branch on them:
 | `0`  | the run succeeded and has no unfinished activity run |
 | `1`  | it failed, or it is incomplete                       |
 | `2`  | no such session, or a usage error                    |
+| `3`  | it is waiting for a person                           |
+| `4`  | it is still running                                  |
+| `5`  | it was stopped                                       |
 
 ### `TRunState` — the JSON contract
 
@@ -256,7 +263,7 @@ Exit codes, because an agent will branch on them:
 }
 ```
 
-Four fields carry the weight:
+These fields carry the report's state:
 
 - **`completed`** — activity run names whose LATEST record is `success`. A session that ran `build` twice and failed the second time does not list `build`; the latest record per name wins, which is what makes resume correct across a joined session.
 - **`resume_from`** — the first activity run, in `seq` order, whose latest record is not success. `undefined` (absent from the JSON) means every RECORDED activity run succeeded — not necessarily that the run is finished, since a session that died between Activities has no row for the ones it never reached.
@@ -264,7 +271,9 @@ Four fields carry the weight:
 - **`warnings`** — what the run saw and could not attribute, read back from its own `tree_warning` events. `unexpected` is a path that changed during an Activity Run which was not already dirty and which the Activity did not report; `overstep` is a path outside what the Activity declared it writes; `refusal` is a tool call the path policy governed; `uncommitted` is a refused or timed-out commit — an unanswered signing prompt, a hook that exits non-zero. A `recovered` record on that same channel means a previously refused commit landed or nothing was left to commit. Reported warnings omit every `recovered` record and drop an `uncommitted` warning when a later `uncommitted` or `recovered` entry names at least one of its Activities; other kinds are untouched. Warnings do not stop the chain, except that an `uncommitted` warning still outstanding at delivery stops the run `waiting` before anything is pushed. None of the work was undone — pi-crust cannot tell an agent's write from a developer's save in the same branch, so it names what it saw and leaves the tree alone. Empty for a run that saw nothing still worth saying.
 - **`logs[].name`** — the event name, not just the payload. The console echoes every printed line as a `log` too, so a code activity run files its verdict under `step_result` and replay asks for it by that name. "The activity run's last log" is usually a human sentence.
 
-`error`, `ended_at`, `started_at` and `resume_from` are omitted when absent — `JSON.stringify` drops undefined keys. Read them as optional.
+`stopped` holds the last valid `run_stopped` payload when the stored status is `stopped`. The plain report prints `stopped: abort requested by <from> at <at>` or `stopped: <signal> at <at>` below the status, and keeps the resume command. Earlier successful Activities are not repeated on resume, and an earlier inbox abort does not stop the resumed process again.
+
+`stopped`, `error`, `ended_at`, `started_at` and `resume_from` are omitted when absent — `JSON.stringify` drops undefined keys. Read them as optional.
 
 `--resume` reads this same function (`readRunState`). There is one answer to "what is already done", and both callers read it, so the report and the resumed run cannot disagree.
 
