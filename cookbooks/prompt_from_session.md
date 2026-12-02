@@ -58,7 +58,7 @@ Include, in this order:
 
 Rules:
 
-- **Length follows the target.** For `gh-issue`, default to one paragraph unless the engineer asked for the prompt in a file: it pastes cleanly and reads as an issue. Use more paragraphs, or a short list, only when one paragraph would lose a distinction the issue needs. For `ship`, use a paragraph or a short headed section per item above; a concept refined over a session has more distinctions than one paragraph holds.
+- **Length follows the content, for either target.** Use a paragraph or a short headed section per item above, and leave out an item the session produced nothing for. A concept refined over a session has more distinctions than one paragraph holds, and the launch in Step 6 passes the prompt through a heredoc, so nothing has to paste cleanly.
 - **Make it self-contained.** Do not refer to "the gap above", "as discussed", or "#3". The reader has only the prompt.
 - **Cite committed content only.** A gitignored or untracked file does not exist for the issue reader, and may not exist for the run, which can execute in a worktree that lacks it. A prompt that says "Implement `specs/x.md`" when `specs/` is ignored publishes a path to nothing. Put the content in the prompt itself.
 - **Prefer a path plus a symbol name over a line number.** Line numbers drift with the next commit. Add one only with the commit SHA it refers to, or when the pull request it comes from is named.
@@ -77,7 +77,7 @@ bun <pi-crust>/scripts/check-prompt-citations.ts - <<'PROMPT'
 PROMPT
 ```
 
-`<pi-crust>` is this skill's own directory. The check fails when a backticked path the prompt cites is missing, gitignored, untracked, or cited with a line number past the end of the file. It warns when a cited file has uncommitted changes, because its line numbers may not match what a later reader sees, and when the prompt has more than one paragraph. The paragraph warning applies to the `gh-issue` target only. Exit 0 is clean, 1 is violations, 2 is a usage error.
+`<pi-crust>` is this skill's own directory. The check fails when a backticked path the prompt cites is missing, gitignored, untracked, or cited with a line number past the end of the file. It warns when a cited file has uncommitted changes, because its line numbers may not match what a later reader sees. Exit 0 is clean, 1 is violations, 2 is a usage error.
 
 ## Step 6 — Show it, then launch on the engineer's word
 
@@ -99,6 +99,16 @@ PROMPT
 ```
 
 Replace `ship` with `gh-issue` for that target. Launch in the background and capture the `run_id`, then observe and report through [Run a Workflow](run_lifecycle.md#observe).
+
+## Step 7 — After a `gh-issue` run, name the next step
+
+When a `gh-issue` run opens its issue, give the engineer the issue URL and the path from that issue to a build:
+
+1. Read the issue and edit the outcome or criteria where they are wrong. Keep the `> _Handoff: Identify_` and `> _End of handoffs_` markers, because the next run splits the body at them.
+2. Work on a topic branch, such as one from `git worktree add ... -b <topic>`; delivery does not push from the base branch.
+3. Run `crust ship-outcome "Implement <issue URL>"`. Its `import` step reads the issue and hands Identify's document to `plan`, so the run plans from the outcome the engineer approved rather than identifying it again.
+
+State these as the next step; do not launch `ship-outcome` unless the engineer asks.
 
 ## Exemplars
 

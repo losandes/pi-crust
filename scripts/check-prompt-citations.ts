@@ -13,9 +13,9 @@
  * prompt cites is read by agents that may run in another checkout, and possibly
  * later by a person reading the issue. Both see committed content only, so every
  * backticked path must exist, be tracked, not be gitignored, and any cited line
- * number must be within the file. A cited file with uncommitted changes, and a
- * prompt longer than one paragraph, are warnings. Paths resolve against the
- * repository the command runs in, not the one holding this script.
+ * number must be within the file. A cited file with uncommitted changes is a
+ * warning. Paths resolve against the repository the command runs in, not the
+ * one holding this script.
  *
  * See cookbooks/prompt_from_session.md.
  */
@@ -64,12 +64,6 @@ export const citations = (text: string): readonly TCitation[] =>
     const to = groups?.to ?? groups?.from
     return [{ token, path, line: to === undefined ? undefined : Number(to) }]
   })
-
-export const paragraphs = (text: string): number =>
-  text
-    .replace(/(^|\n)(`{3,}|~{3,})[\s\S]*?\n\2/g, '$1')
-    .split(/\n\s*\n/)
-    .filter((block) => block.trim() !== '').length
 
 export const findingsFor =
   (probe: TPathProbe) =>
@@ -140,19 +134,13 @@ export const reportPrompt =
     const cited = citations(text)
     const findings = cited.flatMap(findingsFor(probe))
     const violations = findings.filter((one) => one.severity === 'violation')
-    const blocks = paragraphs(text)
-    const warnings = findings.length - violations.length + (blocks > 1 ? 1 : 0)
+    const warnings = findings.length - violations.length
     return {
       lines: [
         ...findings.flatMap((one) => [
           `  ${label}: \`${one.token}\``,
           `      [${one.severity}: ${one.rule}] ${one.message}`,
         ]),
-        ...(blocks > 1
-          ? [
-              `  ${label}: [warning: paragraphs] ${blocks} paragraphs; one is easier to paste into an issue, if it loses nothing`,
-            ]
-          : []),
         `check-prompt-citations: ${label} citations=${cited.length} violations=${violations.length} warnings=${warnings}`,
       ],
       violations: violations.length,

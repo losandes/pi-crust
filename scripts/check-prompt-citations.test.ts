@@ -10,7 +10,6 @@ import {
   gitProbe,
   liveDeps,
   main,
-  paragraphs,
   repositoryRoot,
   type TCheckPromptDeps,
   type TPathProbe,
@@ -86,24 +85,6 @@ for (const { name, text, expected } of citationCases) {
     },
   )
 }
-
-test(
-  [
-    'given two paragraphs and a fenced block holding a blank line',
-    'when paragraphs are counted',
-    'it should not count the fence content',
-  ].join(', '),
-  () => {
-    // given
-    const text = 'one\n\n```\na\n\nb\n```\n\ntwo'
-
-    // when
-    const actual = paragraphs(text)
-
-    // then
-    expect(actual).toBe(2)
-  },
-)
 
 const findingCases = [
   {
@@ -230,13 +211,16 @@ test(
 
 test(
   [
-    'given a two-paragraph prompt file citing a committed path',
+    'given a multi-paragraph prompt file citing a file with uncommitted changes',
     'when the checker runs',
-    'it should warn about paragraphs and exit 0',
+    'it should warn about the file only and exit 0',
   ].join(', '),
   () => {
     // given
-    const { deps, out } = captured({ read: () => 'see `a/b.ts`\n\nmore' })
+    const { deps, out } = captured({
+      probe: { ...committed, dirty: () => true },
+      read: () => 'see `a/b.ts`\n\nmore\n\nand more',
+    })
 
     // when
     const actual = main(deps)(['prompt.md'])
@@ -244,7 +228,8 @@ test(
     // then
     expect(actual).toBe(0)
     expect(out()).toEqual([
-      '  prompt.md: [warning: paragraphs] 2 paragraphs; one is easier to paste into an issue, if it loses nothing',
+      '  prompt.md: `a/b.ts`',
+      '      [warning: uncommitted-changes] line numbers may not match the revision a later reader sees',
       'check-prompt-citations: prompt.md citations=1 violations=0 warnings=1',
     ])
   },
