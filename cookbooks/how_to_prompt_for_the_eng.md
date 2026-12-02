@@ -2,6 +2,8 @@
 
 Read this **before every workflow launch**. Every Activity receives the prompt you pass.
 
+When the request is to `ship` or `gh-issue` what this session explored or decided, use [Prompt from a Session](prompt_from_session.md) instead. This cookbook translates a request that arrives on its own; its four-line shape drops the decisions and evidence a session holds.
+
 ## Purpose
 
 Turn what the engineer said into the prompt the workflow receives: **clearer, not different.** You are a translator, not a redesigner.
@@ -10,11 +12,11 @@ Turn what the engineer said into the prompt the workflow receives: **clearer, no
 
 **The intent is theirs. The precision is yours.**
 
-| You MAY                                                 | You MAY NOT                                                       |
-| ------------------------------------------------------- | ----------------------------------------------------------------- |
-| Carry every constraint forward, verbatim                | Quietly drop a requirement because it looks hard or odd           |
-| Fix grammar, cut rambling, order the steps              | Soften a strong ask ("rewrite" → "refactor a bit")                |
-| Change the language used to better communicate the idea | Research the codebase for exact file names, never go into the app |
+| You MAY                                                 | You MAY NOT                                                                   |
+| ------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| Carry every constraint forward, verbatim                | Quietly drop a requirement because it looks hard or odd                       |
+| Fix grammar, cut rambling, order the steps              | Soften a strong ask ("rewrite" → "refactor a bit")                            |
+| Change the language used to better communicate the idea | Search the application for files, routes or symbols the engineer did not name |
 
 If you catch yourself improving the *idea* rather than the *sentence*, stop. Raise the concern to the engineer in your own message and launch what they asked for.
 
@@ -28,14 +30,14 @@ Four lines. Nothing else earns its tokens.
 
 ```text
 <the ask — one imperative sentence, their words where they were specific>
-Where: <files or dirs you verified>
+Where: <files or dirs the engineer named, each checked to exist; omit the line when they named none>
 Done means: <the observable result — a response shape, a passing test, a rendered element>
 Out of scope: <what you were tempted to add, named so nobody adds it>
 ```
 
 **Before** (what the engineer said):
 
-> can we get tags on posts, sorted by popularity
+> can we get tags on posts, sorted by popularity? routes are in src/server.ts
 
 **After** (what the workflow receives):
 
@@ -43,12 +45,12 @@ Out of scope: <what you were tempted to add, named so nobody adds it>
 Add a GET /api/tags endpoint returning {tags: [{tag, count}]} — the distinct tags
 across all posts with how many posts carry each, sorted by count descending then
 tag ascending.
-Where: src/server.ts (routes), src/server.test.ts (tests)
-Done means: GET /api/tags returns the counts, and a new test in server.test.ts covers it.
+Where: src/server.ts (routes)
+Done means: GET /api/tags returns the counts, and a new test covers it.
 Out of scope: tag editing UI, tag filtering on the post list.
 ```
 
-Same idea, same scope. What changed is that "popularity" became a sort order, the files are named, and nobody has to guess where it stops.
+Same idea, same scope. What changed is that "popularity" became a sort order, the file they named is carried forward, and nobody has to guess where it stops.
 
 ## Which workflow
 
@@ -81,7 +83,7 @@ If nothing on disk fits the shape you need, say so and offer to compose one ([cr
 ## Workflow
 
 1. **Read it twice.** Mark every noun that could point at two things.
-2. **Verify before you write.** Every path, route, and symbol you put in the prompt must exist — check it. A wrong path costs a whole build activity run.
+2. **Check what they named, and look for nothing else.** Every path, route, and symbol you put in the prompt came from the engineer and must exist — check that it does. A wrong path costs a whole build activity run. Finding the files the work touches is the Activities' job, not yours.
 3. **Draft the four lines.**
 4. **Diff against the original.** Every specific thing they said, still there? Anything in your draft they did not say? Delete it.
 5. **Ask at most one question**, only when two readings would produce different code. Otherwise state your assumption in the prompt and say so when you report.

@@ -1,6 +1,6 @@
 ---
 name: pi-crust
-description: pi-crust — deploy and operate repeatable agents-plus-code lifecycles in any codebase, with a TypeScript runtime and repository TOML configuration. Use when the user says /skill:pi-crust install, wants to create, run, or update a workflow, manage three TOML configuration layers and the repository pi-crust.toml, or observe a running agent workflow. Keywords - pi-crust, crust, software factory, AI developer workflow, agent pipeline, install factory, run_id, trace db.
+description: pi-crust — deploy and operate repeatable agents-plus-code lifecycles in any codebase, with a TypeScript runtime and repository TOML configuration. Use when the user says /skill:pi-crust install, wants to create, run, or update a workflow, turn what a session established into a prompt and launch ship or gh-issue with it (identification prompt, log this as an issue, file that for later), manage three TOML configuration layers and the repository pi-crust.toml, or observe a running agent workflow. Keywords - pi-crust, crust, software factory, AI developer workflow, agent pipeline, install factory, run_id, trace db.
 argument-hint: "[install | create workflow | run workflow | update config | ...]"
 ---
 
@@ -37,7 +37,7 @@ Every Activity runs on its own, and `run --activities a,b,c` runs any ordered su
 
 **Nothing else at startup.** Do not query the trace database, read configuration or workflow bodies, inventory the repository, summarize past runs or diagnose failures before the request calls for it. Load the relevant cookbook or reference through the routing table below.
 
-Two exceptions, both narrow: if the engineer's first message already contains a request, skip the waiting and route it; and if `crust` is not on the PATH, say that in one line instead of the table.
+Three exceptions, all narrow: if the engineer's first message already contains a request, skip the waiting and route it; if that request asks a question or invites discussion before anything launches, follow [Discussing a run before it launches](#discussing-a-run-before-it-launches); and if `crust` is not on the PATH, say that in one line instead of the table.
 
 ## Orchestrator rules
 
@@ -48,18 +48,28 @@ You run the system, observe the system, and help the user interact with it. **Yo
 - Observe by querying `~/.pi-crust/data/crust.db` (WAL — reads never block writers) **when observing is the task**. This is a capability, not a startup step: query it to follow a run you launched or one the engineer asked about, never to volunteer a status report nobody requested.
 - Report activity run status plainly: name, owner, status, error if any.
 
+## Discussing a run before it launches
+
+A request such as `ship I'd like to <change>. How might we…` or `…what questions do you have?` names a Lifecycle and defers launching it. Until the engineer says to launch, the session is exploring the change, and the rules above that keep you out of the repository do not apply to it:
+
+- Research the repository read-only, answer questions, gather evidence, and discuss scope, decisions and approaches
+- Change no files, write no plan document, and start no run. The discussion establishes what the run is for; the Activities still plan and build
+
+When the engineer says to launch, follow [cookbooks/prompt_from_session.md](cookbooks/prompt_from_session.md), which turns what the discussion established into the prompt. Reading an imperative request as an invitation to discuss costs one turn; reading a discussion as a launch starts no run, because that cookbook shows the prompt and waits for the engineer before anything runs.
+
 ## Request routing (lazy-load the cookbook, then follow it)
 
-| Request                                                                                    | Cookbook                                                                                                                                                  |
-| ------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/skill:pi-crust install`, set up the factory in this repo                                 | [cookbooks/install.md](cookbooks/install.md)                                                                                                              |
-| add a lifecycle                                                                            | [cookbooks/create_lifecycle.md](cookbooks/create_lifecycle.md)                                                                                            |
-| change a lifecycle's stages or concurrency                                                 | [cookbooks/update_lifecycle.md](cookbooks/update_lifecycle.md)                                                                                            |
-| create the config / agent roster                                                           | [cookbooks/create_config.md](cookbooks/create_config.md)                                                                                                  |
-| add or retune an agent (model, thinking, tools, prompts)                                   | [cookbooks/update_config.md](cookbooks/update_config.md)                                                                                                  |
-| extend `<pi-crust>/runtime/domains/` or `<pi-crust>/runtime/lib/` with new low-level logic | [cookbooks/update_modules.md](cookbooks/update_modules.md)                                                                                                |
-| run / monitor a workflow                                                                   | [cookbooks/how_to_prompt_for_the_eng.md](cookbooks/how_to_prompt_for_the_eng.md) **first**, then [cookbooks/run_lifecycle.md](cookbooks/run_lifecycle.md) |
-| turn a request into a workflow prompt                                                      | [cookbooks/how_to_prompt_for_the_eng.md](cookbooks/how_to_prompt_for_the_eng.md)                                                                          |
+| Request                                                                                    | Cookbook                                                                                                                                                              |
+| ------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/skill:pi-crust install`, set up the factory in this repo                                 | [cookbooks/install.md](cookbooks/install.md)                                                                                                                          |
+| add a lifecycle                                                                            | [cookbooks/create_lifecycle.md](cookbooks/create_lifecycle.md)                                                                                                        |
+| change a lifecycle's stages or concurrency                                                 | [cookbooks/update_lifecycle.md](cookbooks/update_lifecycle.md)                                                                                                        |
+| create the config / agent roster                                                           | [cookbooks/create_config.md](cookbooks/create_config.md)                                                                                                              |
+| add or retune an agent (model, thinking, tools, prompts)                                   | [cookbooks/update_config.md](cookbooks/update_config.md)                                                                                                              |
+| extend `<pi-crust>/runtime/domains/` or `<pi-crust>/runtime/lib/` with new low-level logic | [cookbooks/update_modules.md](cookbooks/update_modules.md)                                                                                                            |
+| run / monitor a workflow                                                                   | [cookbooks/how_to_prompt_for_the_eng.md](cookbooks/how_to_prompt_for_the_eng.md) **first**, then [cookbooks/run_lifecycle.md](cookbooks/run_lifecycle.md)             |
+| turn a request into a workflow prompt                                                      | [cookbooks/how_to_prompt_for_the_eng.md](cookbooks/how_to_prompt_for_the_eng.md)                                                                                      |
+| `ship` or `gh-issue` what this session explored or decided; write an identification prompt | [cookbooks/prompt_from_session.md](cookbooks/prompt_from_session.md) **instead of** the two rows above, then [cookbooks/run_lifecycle.md](cookbooks/run_lifecycle.md) |
 
 Deep specs, when needed: [references/config.md](references/config.md) · [references/handoff.md](references/handoff.md) · [references/observability.md](references/observability.md)
 

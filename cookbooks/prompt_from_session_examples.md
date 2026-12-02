@@ -1,8 +1,8 @@
-# Identification Prompt Examples
+# Prompt from a Session: Examples
 
 Both problems came up while reviewing pi-crust pull request #165, which moved permission enforcement's after-state reads into `executeAgent`. The developer asked whether a change fixed a bug, and the answer exposed two problems unrelated to the pull request. The developer asked for prompts that would log them through the `gh-issue` lifecycle.
 
-The first drafts were written as instructions to an investigating agent. They pass the checker, but they fail Step 3: they address the harness, prescribe a fix, and cite line numbers from an unmerged branch.
+The first drafts were written as instructions to an investigating agent. They pass the checker, but they fail Step 4 of [Prompt from a Session](prompt_from_session.md): they address the harness, prescribe a fix, and cite line numbers from an unmerged branch.
 
 ## Committed edits escape permission enforcement
 

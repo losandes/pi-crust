@@ -49,25 +49,25 @@ The briefs are scope-specific rather than abridged — read the one for the side
 
 A record says what is expected. A skill reads the record for you, names files that are verified to conform, and runs a **blocking** check that proves you met it. Load the skill rather than working from memory of the record.
 
-| When the task involves                                                                             | Load                                        |
-| -------------------------------------------------------------------------------------------------- | ------------------------------------------- |
-| Writing or editing **any** `.md` — records, specs, READMEs, skills, handoff documents, this file   | `.claude/skills/markdown-authoring/`        |
-| Authoring `.ts` / `.tsx` that is not a test                                                        | `.claude/skills/ts-functional-conventions/` |
-| Reviewing a change, a diff, or a pull request — any layer                                          | `.claude/skills/ts-code-review/`            |
-| Anything to do with tests, writing or reviewing                                                    | `.claude/skills/ts-test-conventions/`       |
-| Recording a decision, or editing anything under `adr/`                                             | `.claude/skills/adr-authoring/`             |
-| Writing or revising anything in `specs/`                                                           | `.claude/skills/spec-authoring/`            |
-| Writing or optimizing an Activity prompt in `runtime/prompts/`                                     | `.claude/skills/prompt-authoring/`          |
-| Planning or scoping work that spans more than one file or commit                                   | `.claude/skills/planning-work/`             |
-| A failing test, a bug, or a result that surprised you                                              | `.claude/skills/systematic-debugging/`      |
-| Evaluating a dependency, tool, or external project                                                 | `.claude/skills/technical-research/`        |
-| Creating or repairing a skill                                                                      | `.claude/skills/skill-authoring/`           |
-| Drawing a tree, decision tree, workflow, walkthrough, swimlane, relationship diagram or data model | `.claude/skills/ascii-diagrams/`            |
-| Capturing, updating, handing off, or discovering context in `.context/project-state/`              | `.claude/skills/project-state/`             |
-| Readying a branch for a pull request, or asking whether it is ready                                | `.claude/skills/pr-check/`                  |
-| Addressing comments or review feedback on a pull request                                           | `.claude/skills/respond-to-pr-comments/`    |
-| Announcing a long task's outcome aloud                                                             | `.claude/skills/spoken-summary/`            |
-| Logging an idea or problem found in a session as a prompt for the gh-issue lifecycle               | `.claude/skills/identification-prompt/`     |
+| When the task involves                                                                             | Load                                                           |
+| -------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| Writing or editing **any** `.md` — records, specs, READMEs, skills, handoff documents, this file   | `.claude/skills/markdown-authoring/`                           |
+| Authoring `.ts` / `.tsx` that is not a test                                                        | `.claude/skills/ts-functional-conventions/`                    |
+| Reviewing a change, a diff, or a pull request — any layer                                          | `.claude/skills/ts-code-review/`                               |
+| Anything to do with tests, writing or reviewing                                                    | `.claude/skills/ts-test-conventions/`                          |
+| Recording a decision, or editing anything under `adr/`                                             | `.claude/skills/adr-authoring/`                                |
+| Writing or revising anything in `specs/`                                                           | `.claude/skills/spec-authoring/`                               |
+| Writing or optimizing an Activity prompt in `runtime/prompts/`                                     | `.claude/skills/prompt-authoring/`                             |
+| Planning or scoping work that spans more than one file or commit                                   | `.claude/skills/planning-work/`                                |
+| A failing test, a bug, or a result that surprised you                                              | `.claude/skills/systematic-debugging/`                         |
+| Evaluating a dependency, tool, or external project                                                 | `.claude/skills/technical-research/`                           |
+| Creating or repairing a skill                                                                      | `.claude/skills/skill-authoring/`                              |
+| Drawing a tree, decision tree, workflow, walkthrough, swimlane, relationship diagram or data model | `.claude/skills/ascii-diagrams/`                               |
+| Capturing, updating, handing off, or discovering context in `.context/project-state/`              | `.claude/skills/project-state/`                                |
+| Readying a branch for a pull request, or asking whether it is ready                                | `.claude/skills/pr-check/`                                     |
+| Addressing comments or review feedback on a pull request                                           | `.claude/skills/respond-to-pr-comments/`                       |
+| Announcing a long task's outcome aloud                                                             | `.claude/skills/spoken-summary/`                               |
+| Turning what a session established into a prompt for the gh-issue or ship lifecycle                | `SKILL.md`, which routes to `cookbooks/prompt_from_session.md` |
 
 The first row is the one most often skipped, and it is the one with the widest reach. Every Activity of a run writes markdown — a handoff document, a plan, a diagnosis, an issue body — and markdown an agent improvised is markdown somebody re-formats later. A `.md` file is in scope whether it lands in the repository, in `{handoff}`, or in a GitHub text box.
 

@@ -4,7 +4,7 @@ Run a workflow and report on it. **You run and observe — you never step into t
 
 ## Step 0 — translate the request
 
-**Read [how_to_prompt_for_the_eng.md](how_to_prompt_for_the_eng.md) before you launch anything.** The prompt you pass is read by every agent in the chain, so it gets written deliberately: same intent, sharper words, verified paths, and a stated "done means". That cookbook is the whole procedure; this one starts once you have the prompt.
+**Read [how_to_prompt_for_the_eng.md](how_to_prompt_for_the_eng.md) before you launch anything.** The prompt you pass is read by every agent in the chain, so it gets written deliberately: same intent, sharper words, verified paths, and a stated "done means". That cookbook is the whole procedure; this one starts once you have the prompt. When the request is to `ship` or `gh-issue` what this session explored or decided, use [prompt_from_session.md](prompt_from_session.md) instead.
 
 ## The orchestrator's posture
 
