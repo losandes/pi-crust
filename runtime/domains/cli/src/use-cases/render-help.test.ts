@@ -32,6 +32,35 @@ for (const name of ['gh-issue', 'ship', 'ship-plan', 'ship-outcome']) {
   )
 }
 
+test(
+  [
+    'given init help',
+    'when rendered',
+    'it should explain unattended and skipped setup',
+  ].join(', '),
+  () => {
+    // given
+    // when
+    const actual = renderHelp({
+      catalogue: undefined,
+      catalogueNote: undefined,
+      topic: recipeDoc('init'),
+    })
+    // then
+    expect(actual).toContain('crust init [--yes] [--refresh]')
+    expect(actual).toContain('--yes')
+    expect(actual).toContain(
+      'first machine-level setup takes the defaults without asking: $HOME/.pi-crust, or the directory CRUST_MACHINE_CONFIG names, with the examples copied; required when no terminal is attached',
+    )
+    expect(actual).toContain('CRUST_SKIP_MACHINE_CONFIG')
+    expect(actual).toContain(
+      'true or 1 leaves the machine level alone and asks nothing; false, 0 or unset allows setup; any other value stops crust init',
+    )
+    expect(actual).toContain('crust init --yes')
+    expect(actual).not.toContain('--update')
+  },
+)
+
 const FABRICATED_CATALOGUE: TCatalogue = {
   lifecycles: [{ name: 'sdlc', detail: 'the whole lifecycle' }],
   planners: [{ name: 'operator', detail: 'chooses the chain and runs it' }],

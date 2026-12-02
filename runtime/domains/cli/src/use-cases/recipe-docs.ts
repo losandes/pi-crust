@@ -182,16 +182,32 @@ export const RECIPE_DOCS: readonly TRecipeDoc[] = [
     },
     group: 'getting started',
     summary: 'set pi-crust up in this repository',
-    usage: 'crust init [--refresh]',
+    usage: 'crust init [--yes] [--refresh]',
     flags: [
+      {
+        name: '--yes',
+        detail:
+          'first machine-level setup takes the defaults without asking: $HOME/.pi-crust, or the directory CRUST_MACHINE_CONFIG names, with the examples copied; required when no terminal is attached',
+      },
       {
         name: '--refresh',
         detail:
-          'accepted for compatibility; setup has nothing to refresh and never replaces pi-crust.toml',
+          'accepted for compatibility and changes nothing: every setup brings .env.pi-crust.example up to date and none replaces pi-crust.toml',
       },
     ],
-    env: [],
-    examples: ['crust init', 'crust init --refresh'],
+    env: [
+      {
+        name: 'CRUST_SKIP_MACHINE_CONFIG',
+        detail:
+          'true or 1 leaves the machine level alone and asks nothing; false, 0 or unset allows setup; any other value stops crust init',
+      },
+      {
+        name: 'CRUST_MACHINE_CONFIG',
+        detail:
+          'the machine configuration directory first setup uses instead of asking for one',
+      },
+    ],
+    examples: ['crust init', 'crust init --yes', 'crust init --refresh'],
   },
   {
     name: 'demo',
@@ -805,7 +821,7 @@ export const RECIPE_DOCS: readonly TRecipeDoc[] = [
     run: {
       script: 'scripts/install.ts',
       config: false,
-      fixed: ['--refresh'],
+      fixed: ['--refresh', '--update'],
       required: [],
       repeat: false,
       rest: false,
@@ -813,7 +829,7 @@ export const RECIPE_DOCS: readonly TRecipeDoc[] = [
     },
     group: 'housekeeping',
     summary:
-      'repeat setup: add a missing pi-crust.toml, clear obsolete stamped runtime paths',
+      'repeat repository setup: add a missing pi-crust.toml, bring .env.pi-crust.example up to date, clear obsolete stamped runtime paths',
     usage: 'crust update',
     flags: [],
     env: [],

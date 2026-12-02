@@ -1,12 +1,13 @@
 # EXAMPLE ONLY. Nothing reads this file.
 #
-# Copy it to ~/.pi-crust/config/crust.lifecycles.toml and its lifecycles are
-# offered in every repository on this machine from the next command.
+# Copy it to ~/.pi-crust/config/crust.lifecycles.toml and it applies to every
+# repository on this machine from the next command, unless the repository
+# also overrides that configuration.
 #
 # A table whose name nothing ships is a new lifecycle. A table that names a
 # shipped lifecycle merges field by field, except `stages`, which replaces the
 # shipped stages whole. Each stage names its strategy with its key: `serial`
-# runs the listed Activities in order, `concurrent` runs them at once.
+# runs the listed Activities in order, `concurrent` runs them in parallel.
 
 [lifecycles.quick]
 description = "Plan it and build it."

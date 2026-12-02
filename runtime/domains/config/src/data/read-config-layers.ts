@@ -1,5 +1,4 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
-import { homedir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { parse } from 'smol-toml'
 import { z } from 'zod'
@@ -9,6 +8,7 @@ import {
 } from '../../../../../lib/typedefs'
 import { DEFAULT_CONFIG_PATH } from '../../../../lib/contracts'
 import {
+  machineConfigDir,
   machineConfigDirFromEnv,
   PACKAGE_ROOT,
   packageConfigDirFromEnv,
@@ -67,10 +67,7 @@ export const readConfigLayers = (
     const packageDirectory = resolve(
       packageConfigDirFromEnv(env) ?? join(PACKAGE_ROOT, 'runtime/config'),
     )
-    const machineDirectory = resolve(
-      machineConfigDirFromEnv(env) ??
-        join(env.HOME ?? homedir(), '.pi-crust/config'),
-    )
+    const machineDirectory = machineConfigDir(env)
     const files = existsSync(path)
       ? [readFile('repository', path, REPOSITORY_FILE_KEYS)]
       : []

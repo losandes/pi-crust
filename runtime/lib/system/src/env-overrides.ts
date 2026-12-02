@@ -20,6 +20,8 @@
  * obvious alternative assigns the STRING "undefined".
  */
 
+import type { TSettlement } from '../../../../lib/typedefs'
+
 export type TEnv = Readonly<Record<string, string | undefined>>
 
 const trimmedOrUndefined = (value: string | undefined): string | undefined => {
@@ -44,6 +46,23 @@ export const dataDirFromEnv = (env: TEnv = process.env): string | undefined =>
 export const machineConfigDirFromEnv = (
   env: TEnv = process.env,
 ): string | undefined => trimmedOrUndefined(env.CRUST_MACHINE_CONFIG)
+
+/** Whether first setup should leave the machine level alone. */
+export const skipMachineConfigFromEnv = (
+  env: TEnv = process.env,
+): TSettlement<boolean> => {
+  const raw = (env.CRUST_SKIP_MACHINE_CONFIG ?? '').trim()
+  if (raw === '') return { status: 'ok', data: false }
+  const value = raw.replace(/^(['"])(.*)\1$/, '$2').toLowerCase()
+  if (value === 'true' || value === '1') return { status: 'ok', data: true }
+  if (value === 'false' || value === '0') return { status: 'ok', data: false }
+  return {
+    status: 'error',
+    error: new Error(
+      `CRUST_SKIP_MACHINE_CONFIG is ${JSON.stringify(raw)}, which is not accepted. Use true or 1 to skip machine-level setup, false or 0 to allow it, in any letter case and optionally quoted, or leave it unset.`,
+    ),
+  }
+}
 
 /** Directory holding the package's three TOML configuration files. */
 export const packageConfigDirFromEnv = (

@@ -309,7 +309,10 @@ for (const repository of [true, false]) {
       expect(result.status).toBe(0)
       expect(existsSync(join(f.root, 'pi-crust.toml'))).toBe(true)
       if (!repository)
-        expect(readdirSync(f.root).toSorted()).toEqual(['pi-crust.toml'])
+        expect(readdirSync(f.root).toSorted()).toEqual([
+          '.env.pi-crust.example',
+          'pi-crust.toml',
+        ])
       expect(result.stdout).toContain('crust demo')
       expect(result.stdout).toContain('crust sessions')
       expect(result.stdout).toContain('crust observe')
@@ -326,7 +329,7 @@ for (const argv of [['init'], ['init', '--refresh'], ['update']]) {
     [
       'given an unconfigured Git repository',
       `when crust ${argv.join(' ')}`,
-      'it should create only the repository configuration file',
+      'it should create both project templates',
     ].join(', '),
     () => {
       // given
@@ -341,7 +344,7 @@ for (const argv of [['init'], ['init', '--refresh'], ['update']]) {
         readdirSync(f.root)
           .filter((name) => name !== '.git')
           .toSorted(),
-      ).toEqual(['pi-crust.toml'])
+      ).toEqual(['.env.pi-crust.example', 'pi-crust.toml'])
       expect(readFileSync(join(f.root, '.git/info/exclude'))).toEqual(exclude)
     },
     INTEGRATION_TIMEOUT_MS,
@@ -353,7 +356,7 @@ for (const argv of [['init'], ['init', '--refresh'], ['update']]) {
     [
       'given an earlier setup with repository-owned files',
       `when crust ${argv.join(' ')}`,
-      'it should preserve every file and announce the unmaintained example once',
+      'it should preserve repository files and refresh the template-owned example',
     ].join(', '),
     () => {
       // given
@@ -373,12 +376,25 @@ for (const argv of [['init'], ['init', '--refresh'], ['update']]) {
       expect(result.status).toBe(0)
       expect(readdirSync(f.root).toSorted()).toEqual(before)
       for (const [path, bytes] of files)
-        expect(readFileSync(join(f.root, path), 'utf8')).toBe(bytes)
+        expect(readFileSync(join(f.root, path), 'utf8')).toBe(
+          path === '.env.pi-crust.example'
+            ? readFileSync(
+                join(
+                  import.meta.dir,
+                  '../templates/project/env.pi-crust.example',
+                ),
+                'utf8',
+              )
+            : bytes,
+        )
       const notices = result.stdout
         .split('\n')
         .filter((line) => line.includes('.env.pi-crust.example'))
       expect(notices).toHaveLength(1)
-      expect(notices[0]).toContain('no longer written or refreshed')
+      expect(notices[0]).toContain('~ ')
+      expect(result.stdout).toContain(
+        'replaced: 1 file(s) — template-owned and out of date',
+      )
     },
     INTEGRATION_TIMEOUT_MS,
   )

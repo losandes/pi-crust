@@ -20,8 +20,9 @@ import { join, resolve } from 'node:path'
 import { z } from 'zod'
 import { RECIPE_DOCS } from '../runtime/domains/cli'
 import { createTracer } from '../runtime/domains/trace'
-import { PACKAGE_ROOT } from '../runtime/lib/system'
+import { machineConfigDir, PACKAGE_ROOT } from '../runtime/lib/system'
 import { installFaults } from './install-faults'
+import { readSnapshot, snapshotFaults } from './machine-examples'
 import {
   archiveFaults,
   externalIPv4,
@@ -33,6 +34,7 @@ import {
   processFaults,
   runtimeFaults,
   setupFiles,
+  setupReportFaults,
   type TProcessRow,
 } from './package-faults'
 
@@ -149,6 +151,7 @@ const main = async (argv: readonly string[]): Promise<number> => {
     PATH: `${nodeBin}:${prefix}/bin:/usr/bin:/bin`,
     HOME: home,
     npm_config_prefix: prefix,
+    CRUST_MACHINE_CONFIG: '',
   }
   const runEnv = {
     ...env,
@@ -320,6 +323,9 @@ const main = async (argv: readonly string[]): Promise<number> => {
           .map((path) => path.replace(/^package\//, '')),
         manifest,
         programs,
+        examples: Object.keys(
+          readSnapshot(join(PACKAGE_ROOT, 'templates/machine/config')) ?? {},
+        ).map((name) => `templates/machine/config/${name}`),
         expected: {
           name: '@polyn/pi-crust',
           description: root.description,
@@ -347,11 +353,23 @@ const main = async (argv: readonly string[]): Promise<number> => {
     if (node.status !== 0) add(['node --version failed'])
     if (faults.size > 0) return 1
     say(`node ${node.stdout.trim()}, bun unreachable`)
-    const installed = command('npm')(['install', '-g', archive])
+    const shipped = readSnapshot(join(PACKAGE_ROOT, 'templates/machine/config'))
+    const machine = (home: string): string => machineConfigDir({ HOME: home })
+    const installed = command('npm', { npm_config_cache: join(home, '.npm') })([
+      'install',
+      '-g',
+      archive,
+    ])
     if (installed.status !== 0 || !existsSync(crust)) {
       add([`npm install failed: ${installed.stderr || installed.stdout}`])
       return 1
     }
+    add(
+      snapshotFaults('machine directory after npm install -g')(
+        undefined,
+        readSnapshot(join(home, '.pi-crust')),
+      ),
+    )
     // biome-ignore lint/plugin/no-intermediate-try-catch: disposable fixture setup boundary distinguishes environment failures (exit 2) from package faults
     try {
       mkdirSync(repo)
@@ -378,20 +396,129 @@ const main = async (argv: readonly string[]): Promise<number> => {
       warn(`cannot create fixture: ${String(error)}`)
       return 2
     }
-    const init = await invoke(['init'], {})
+    const settingsBefore = await invoke(['config'], {})
+    const catalogueBefore = await invoke(['list'], {})
+    const init = await invoke(['init', '--yes'], {})
     if (init.status !== 0)
       add([`crust init exited ${init.status}: ${init.output}`])
     const config = join(repo, 'pi-crust.toml')
     add(
       installFaults({
+        example: readFileSync(join(repo, '.env.pi-crust.example'), 'utf8'),
+        exampleTemplate: readFileSync(
+          join(PACKAGE_ROOT, 'templates/project/env.pi-crust.example'),
+          'utf8',
+        ),
         files: setupFiles(filesUnder(repo)),
         installed: existsSync(config) ? readFileSync(config, 'utf8') : '',
         template: readFileSync(
-          join(PACKAGE_ROOT, 'templates/pi-crust.toml'),
+          join(PACKAGE_ROOT, 'templates/project/pi-crust.toml'),
           'utf8',
         ),
       }),
     )
+    add(
+      snapshotFaults('machine configuration after the first crust init')(
+        shipped,
+        readSnapshot(machine(home)),
+      ),
+    )
+    add(
+      setupReportFaults({
+        label: 'first init after install',
+        status: init.status ?? undefined,
+        output: init.output,
+        contains: [
+          'machine examples: placed',
+          machine(home),
+          ...Object.keys(shipped ?? {}).map((name) =>
+            join(machine(home), name),
+          ),
+        ],
+        excludes: [],
+      }),
+    )
+
+    const homeOwned = join(scratch, 'home-owned')
+    mkdirSync(machine(homeOwned), { recursive: true })
+    writeFileSync(join(machine(homeOwned), 'crust.config.toml'), '# mine\n')
+    const ownedBefore = readSnapshot(machine(homeOwned))
+    const ownedInstall = command('npm', {
+      HOME: homeOwned,
+      npm_config_prefix: join(scratch, 'prefix-owned'),
+      npm_config_cache: join(home, '.npm'),
+    })(['install', '-g', archive])
+    add(
+      setupReportFaults({
+        label: 'npm install over owned machine configuration',
+        status: ownedInstall.status ?? undefined,
+        output: '',
+        contains: [],
+        excludes: [],
+      }),
+    )
+    add(
+      snapshotFaults(
+        'machine configuration that existed before npm install -g',
+      )(ownedBefore, readSnapshot(machine(homeOwned))),
+    )
+
+    const ownedSetup = await invoke(['init', '--yes'], { HOME: homeOwned })
+    add(
+      setupReportFaults({
+        label: 'init over owned configuration',
+        status: ownedSetup.status ?? undefined,
+        output: ownedSetup.output,
+        contains: [],
+        excludes: ['machine examples:'],
+      }),
+    )
+    add(
+      snapshotFaults('machine configuration after init')(
+        ownedBefore,
+        readSnapshot(machine(homeOwned)),
+      ),
+    )
+    const settingsAfter = await invoke(['config'], {})
+    const catalogueAfter = await invoke(['list'], {})
+    for (const [label, result] of [
+      ['settings before', settingsBefore],
+      ['catalogue before', catalogueBefore],
+      ['settings after', settingsAfter],
+      ['catalogue after', catalogueAfter],
+    ] as const)
+      add(
+        setupReportFaults({
+          label,
+          status: result.status ?? undefined,
+          output: result.output,
+          contains: [],
+          excludes: [],
+        }),
+      )
+    add(
+      snapshotFaults('effective settings and catalogue after the first setup')(
+        { config: settingsBefore.output, list: catalogueBefore.output },
+        { config: settingsAfter.output, list: catalogueAfter.output },
+      ),
+    )
+    const blocker = join(scratch, 'blocker')
+    writeFileSync(blocker, 'blocked\n')
+    const blocked = await invoke(['init', '--yes'], {
+      CRUST_MACHINE_CONFIG: join(blocker, 'config'),
+    })
+    add(
+      setupReportFaults({
+        label: 'init with blocked machine directory',
+        status: blocked.status ?? undefined,
+        output: blocked.output,
+        contains: [
+          `machine examples: not placed in ${join(blocker, 'config')}`,
+        ],
+        excludes: [],
+      }),
+    )
+
     for (const invocation of invocations({
       runId: 'chkpkg01',
       brokenConfig: join(scratch, 'broken.toml'),

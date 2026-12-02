@@ -34,7 +34,7 @@ Splitting a serial chain preserves its Activity order but creates another addres
 
 ## Machine preferences
 
-Set a lifecycle table in `~/.pi-crust/config/crust.lifecycles.toml` to use it across repositories. A repository's `pi-crust.toml` still wins for fields it states. The machine examples are in `<pi-crust>/cookbooks/examples/`; merge them by hand if the destination already exists.
+Set a lifecycle table in `~/.pi-crust/config/crust.lifecycles.toml` to use it across repositories. A repository's `pi-crust.toml` still wins for fields it states. The machine examples are in `<pi-crust>/templates/machine/config/`; merge them by hand if the destination already exists.
 
 ## What is refused
 

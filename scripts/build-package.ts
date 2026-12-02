@@ -89,8 +89,10 @@ export const buildPackageWith =
       ...filesUnder(join(PACKAGE_ROOT, 'runtime/prompts')).filter((path) =>
         path.endsWith('.md'),
       ),
+      ...filesUnder(join(PACKAGE_ROOT, 'templates/machine/config')),
       ...[
-        'templates/pi-crust.toml',
+        'templates/project/pi-crust.toml',
+        'templates/project/env.pi-crust.example',
         'LICENSE',
         'README.md',
         'references/config.md',
