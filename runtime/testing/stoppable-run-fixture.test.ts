@@ -45,6 +45,7 @@ export const stoppableRun = (
     second?: string
     task?: 'before' | 'change'
     chain?: string
+    lifecycle?: 'stop-fixture'
   }> = {},
 ) => {
   const root = mkdtempSync(join(tmpdir(), 'crust-stop-'))
@@ -108,6 +109,15 @@ input.on('line', line => {
     config,
     configText({
       defaults: { data_dir: data, protected_files: [] },
+      lifecycles: [
+        {
+          name: 'stop-fixture',
+          stages: [
+            { name: 'one', activities: ['first'] },
+            { name: 'two', activities: ['second'] },
+          ],
+        },
+      ],
       activities: Object.fromEntries(
         ['first', 'second'].map((name) => [
           name,
@@ -168,8 +178,9 @@ input.on('line', line => {
   }
   const run = invoke('run.ts', [
     'fixture request',
-    '--activities',
-    options.chain ?? 'first',
+    ...(options.lifecycle
+      ? ['--lifecycle', options.lifecycle]
+      : ['--activities', options.chain ?? 'first']),
     '--run-id',
     runId,
     '--config',
@@ -215,6 +226,7 @@ input.on('line', line => {
     trace,
     invoke,
     setBehaviours,
+    observedPids: () => [...observed],
     wait: async (predicate: () => boolean) => {
       // biome-ignore lint/plugin/no-intermediate-try-catch: fixture boundary adds the subprocess output to a failed precondition
       try {
@@ -239,7 +251,7 @@ input.on('line', line => {
       if (!dir) throw new Error('no session directory')
       appendFileSync(
         join(dir, 'inbox.jsonl'),
-        `${JSON.stringify({ kind: 'abort', text: '', from: 'fixture engineer', at: new Date().toISOString() })}\n`,
+        `${JSON.stringify({ kind: 'abort', message: '', from: 'fixture engineer', at: new Date().toISOString() })}\n`,
       )
     },
     [Symbol.dispose]: () => {

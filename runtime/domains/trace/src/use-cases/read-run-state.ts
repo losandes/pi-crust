@@ -16,6 +16,12 @@
  *      instead, from the session's own status.
  */
 
+import {
+  DIED_REASON,
+  pidAlive,
+  presentedStatus,
+  runLiveness,
+} from '../../../../../lib/run-liveness'
 import { safeParseSettlement, settledOr } from '../../../../../lib/typedefs'
 import type {
   TActivityRunLog,
@@ -28,6 +34,8 @@ import type {
   TTreeWarning,
 } from '../../../../lib/contracts'
 import {
+  RUN_STOPPED_EVENT,
+  runStopFromPayload,
   standingWarnings,
   WARNING_EVENT,
   warningFromPayload,
@@ -147,14 +155,38 @@ const envelopeRecords = (
 export const readRunState = (
   dbPath: string,
   runId?: string,
+  alive: (pid: number) => boolean = pidAlive((pid, signal) =>
+    process.kill(pid, signal),
+  ),
 ): TRunState | undefined => {
   const rows = readTrace(dbPath, runId)
   if (rows === undefined) {
     return undefined
   }
-  const activityRuns = rows.activityRuns.map((row) =>
-    activityRunState(row, rows),
+  const status = presentedStatus(
+    rows.session.status ?? '',
+    runLiveness(alive)(
+      rows.processes.map((row) => ({
+        pid: row.pid,
+        open: row.ended_at === undefined,
+      })),
+    ),
   )
+  const died = rows.session.status === 'running' && status === 'fail'
+  const endedAt = died
+    ? (rows.events.at(-1)?.started_at ?? rows.session.started_at ?? undefined)
+    : (rows.session.ended_at ?? undefined)
+  const activityRuns = rows.activityRuns.map((row) => {
+    const state = activityRunState(row, rows)
+    return died && state.status === 'running'
+      ? {
+          ...state,
+          status: 'fail',
+          error: state.error ?? DIED_REASON,
+          ended_at: endedAt,
+        }
+      : state
+  })
   const latest = latestByName(activityRuns)
   const completed = latest
     .filter((activityRun) => activityRun.status === 'success')
@@ -170,10 +202,21 @@ export const readRunState = (
     lifecycle: rows.session.lifecycle ?? '',
     name: rows.session.name ?? '',
     request: rows.session.request ?? '',
-    status: rows.session.status ?? '',
+    status,
+    stopped:
+      rows.session.status === 'stopped'
+        ? runStopFromPayload(
+            asObject(
+              rows.events.findLast(
+                (event) =>
+                  event.name === RUN_STOPPED_EVENT && event.type === 'log',
+              )?.payload_json ?? '{}',
+            ),
+          )
+        : undefined,
     engineer: rows.session.engineer ?? '',
     started_at: rows.session.started_at ?? undefined,
-    ended_at: rows.session.ended_at ?? undefined,
+    ended_at: endedAt,
     tokens: rows.session.total_tokens ?? 0,
     cost: rows.session.total_cost ?? 0,
     activityRuns,
@@ -184,7 +227,7 @@ export const readRunState = (
     resume_from: unfinished.find(
       (activityRun) => activityRun.status !== 'running',
     )?.name,
-    resumable: rows.session.status !== 'success',
+    resumable: status !== 'success',
     failed_gates: activityRuns
       .flatMap((activityRun) => activityRun.gates)
       .filter((gate) => !gate.passed)

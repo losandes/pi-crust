@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { sessionDirOf } from '../domains/cli'
-import { createTracer } from '../domains/trace'
+import { createTracer, mutateSessionStopped } from '../domains/trace'
 import { EXIT } from '../lib/contracts'
 import { SKIP_INTEGRATION } from '../testing/integration'
 import {
@@ -309,3 +309,30 @@ test(
     }
   },
 )
+
+for (const stopped of [false, true]) {
+  test(
+    [
+      `given a ${stopped ? 'stopped' : 'dead'} run`,
+      'when report reads it',
+      'it should return the distinct terminal exit code',
+    ].join(', '),
+    () => {
+      // given
+      using fixture = scratch()
+      const path = join(fixture.dir, 'crust.db')
+      const tracer = createTracer(path, join(fixture.dir, 'events.jsonl'))
+      try {
+        tracer.sessionStart('one', 'tester', 'fixture')
+        tracer.processStart('one', 'run', '', 99999999, 'fixture')
+        if (stopped) mutateSessionStopped(path)('one')
+        // when
+        const result = main(['one', '--db', path, '--json'])
+        // then
+        expect(result).toBe(stopped ? EXIT.STOPPED : EXIT.FAILED)
+      } finally {
+        tracer.close()
+      }
+    },
+  )
+}

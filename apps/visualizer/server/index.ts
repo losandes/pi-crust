@@ -21,6 +21,7 @@ import type {
   HealthResponse,
   WorkspaceInfo,
 } from '../shared/types.ts'
+import { abortRun, liveAbortPorts } from './abort'
 import type { PiCrustDb } from './db.ts'
 import { handoffDirFor } from './handoff.ts'
 import { pollMsFromEnv } from './poll-interval.ts'
@@ -398,6 +399,8 @@ const options: Parameters<typeof serveRoutes>[0] = {
         // steer a different agent, or none.
         const owner = forRun(req, runId)
         if (!owner) return notFound(`no session ${runId}`)
+        if (body.kind === 'abort')
+          return json(await abortRun(liveAbortPorts(owner))(runId, from))
         return json(postMessage(owner.path, runId, body.kind, message, from))
       }),
     },

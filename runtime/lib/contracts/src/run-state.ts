@@ -6,6 +6,7 @@
  * rather than a Set because JSON has neither.
  */
 
+import { z } from 'zod'
 import type { TGateCheck } from './gate'
 import type { TEventPayload } from './trace'
 import type { TTreeWarning } from './warning'
@@ -62,6 +63,7 @@ export type TRunState = Readonly<{
   name: string
   request: string
   status: string
+  stopped: TRunStop | undefined
   engineer: string
   started_at: string | undefined
   ended_at: string | undefined
@@ -107,6 +109,30 @@ export const EXIT = {
   USAGE: 2,
   WAITING: 3,
   RUNNING: 4,
+  STOPPED: 5,
 } as const
 
 export type TExitCode = (typeof EXIT)[keyof typeof EXIT]
+
+export const RUN_STOPPED_EVENT = 'run_stopped'
+const runStopSchema = z.object({
+  cause: z.enum(['abort', 'SIGTERM', 'SIGINT']),
+  from: z.string(),
+  at: z.string(),
+  signalled: z.number().int().nonnegative(),
+  killed: z.number().int().nonnegative(),
+  survivors: z.array(z.number().int().positive()),
+})
+export type TStopCause = Readonly<{
+  cause: 'abort' | 'SIGTERM' | 'SIGINT'
+  from: string
+  at: string
+}>
+export type TRunStop = TStopCause &
+  Readonly<{ signalled: number; killed: number; survivors: readonly number[] }>
+export const runStopFromPayload = (
+  payload: Readonly<Record<string, unknown>>,
+): TRunStop | undefined => {
+  const parsed = runStopSchema.safeParse(payload)
+  return parsed.success ? parsed.data : undefined
+}

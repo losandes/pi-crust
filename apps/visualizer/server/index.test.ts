@@ -201,8 +201,15 @@ test.skipIf(SKIP_INTEGRATION)(
         kind: 'follow_up',
         message: '',
       })
-      await request('/api/sessions/run/messages', 200, 'POST', {
-        kind: 'abort',
+      expect(
+        JSON.parse(
+          await request('/api/sessions/run/messages', 200, 'POST', {
+            kind: 'abort',
+          }),
+        ),
+      ).toMatchObject({
+        outcome: 'not_effective',
+        reason: 'the run is not running — its status is fail',
       })
       await request('/api/sessions/run/decision', 400, 'POST', {})
       await request('/api/sessions/run/decision', 400, 'POST', {

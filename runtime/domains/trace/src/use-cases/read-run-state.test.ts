@@ -3,6 +3,7 @@ import { expect, test } from 'bun:test'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { DIED_REASON } from '../../../../../lib/run-liveness'
 import type {
   TActivityRun,
   TActivityRunStatus,
@@ -14,6 +15,7 @@ import {
   WARNING_EVENT,
   warningPayload,
 } from '../../../../lib/contracts'
+import { mutateSessionStopped } from '../data/mutate-session-stopped'
 import { createTracer } from '../data/trace-db'
 import { latestLogPayload, readRunState } from './read-run-state'
 
@@ -209,6 +211,17 @@ test(
       name: 'verify',
       payload: { message: 'verify finished', level: 'info' },
     })
+    const activity = activityRunRecord('cccc3333', 1, 'verify', 'success')
+    tracer.gateRow(activity, 'tasks', {
+      checks: [{ item: 'lint', ok: false, note: 'lint failed' }],
+    })
+    tracer.envelopeRow(
+      activity,
+      'verify',
+      'GenericOutput',
+      JSON.stringify({ status: 'success' }),
+      true,
+    )
     tracer.close()
 
     // when
@@ -220,6 +233,17 @@ test(
 
     // then
     expect(actual).toEqual({ passed: false, failures: ['lint: exited 1'] })
+    expect(state?.failed_gates[0]).toMatchObject({
+      gate: 'tasks',
+      activityRun: 'verify',
+      passed: false,
+      violations: ['lint: lint failed'],
+    })
+    expect(state?.envelopes[0]).toMatchObject({
+      activityRun: 'verify',
+      output_type: 'GenericOutput',
+      payload: { status: 'success' },
+    })
   },
 )
 
@@ -345,6 +369,83 @@ for (const given of [
 
         // then
         expect(actual?.warnings).toEqual(given.expected)
+      } finally {
+        tracer.close()
+        rmSync(dir, { recursive: true, force: true })
+      }
+    },
+  )
+}
+
+for (const mode of [
+  'alive',
+  'dead',
+  'unknown',
+  'stopped',
+  'no-event',
+] as const) {
+  test(
+    [
+      `given a ${mode} run`,
+      'when its state is read',
+      'it should present liveness without changing the stored record',
+    ].join(', '),
+    () => {
+      // given
+      const dir = scratch()
+      const path = join(dir, 'crust.db')
+      const tracer = createTracer(path, join(dir, 'events.jsonl'))
+      try {
+        session(tracer, 'one', [[1, 'build', 'running']])
+        if (mode !== 'unknown')
+          tracer.processStart('one', 'run', '', 42, 'fixture')
+        if (mode !== 'no-event')
+          tracer.event({
+            run_id: 'one',
+            type: 'log',
+            name: 'last',
+            payload: {},
+            started_at: '2026-12-01',
+          })
+        if (mode === 'stopped') {
+          tracer.event({
+            run_id: 'one',
+            type: 'log',
+            name: 'run_stopped',
+            payload: {
+              cause: 'abort',
+              from: 'tester',
+              at: 'now',
+              signalled: 1,
+              killed: 0,
+              survivors: [],
+            },
+          })
+          mutateSessionStopped(path)('one')
+        }
+        // when
+        const state = readRunState(path, 'one', () => mode === 'alive')
+        // then
+        expect(state?.status).toBe(
+          mode === 'dead' || mode === 'no-event'
+            ? 'fail'
+            : mode === 'stopped'
+              ? 'stopped'
+              : 'running',
+        )
+        if (mode === 'dead' || mode === 'no-event') {
+          expect(state?.ended_at).toBe(
+            mode === 'dead' ? '2026-12-01' : state?.started_at,
+          )
+          expect(state?.activityRuns[0]?.error).toBe(DIED_REASON)
+          expect(state?.resume_from).toBe('build')
+          expect(state?.completed).toEqual([])
+        }
+        expect(state?.stopped?.cause).toBe(
+          mode === 'stopped' ? 'abort' : undefined,
+        )
+        if (mode !== 'stopped')
+          expect(readRunState(path, 'one', () => true)?.status).toBe('running')
       } finally {
         tracer.close()
         rmSync(dir, { recursive: true, force: true })

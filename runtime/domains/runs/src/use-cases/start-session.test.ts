@@ -1,4 +1,4 @@
-import { expect, spyOn, test } from 'bun:test'
+import { expect, test } from 'bun:test'
 import { basename } from 'node:path'
 import {
   restoreTerminal,
@@ -97,9 +97,14 @@ import type { TRunState } from '../../../../lib/contracts'
 import { activityRunParams, crustConfigSchema } from '../../../../lib/contracts'
 import { terminalOutput } from '../../../../testing/terminal-capture'
 import { defaultHandoffDir, recordedHandoffDir } from '../../../handoff'
-import { createTracer } from '../../../trace'
+import {
+  createTracer,
+  mutateSessionStopped,
+  readRunState,
+} from '../../../trace'
 import { repoRoot } from '../../../workspace'
 import { freshSessionId, resumeVerdict, startSession } from './start-session'
+import { guardRun, stopRun } from './stop-run'
 
 const engineerActionCases = [
   'pending',
@@ -349,27 +354,34 @@ test(
   ].join(', '),
   () => {
     using _terminal = captureTerminal()
-    // given — every signal listener any earlier startSession() in this file
-    // left behind is removed first, so only this call's own fires
-    process.removeAllListeners('SIGTERM')
-    process.removeAllListeners('SIGINT')
+    // given
     const cfg = scratchConfig()
-    startSession(cfg, 'a1b2c3d4')
-    const exitSpy = spyOn(process, 'exit').mockImplementation(
-      (() => undefined) as never,
+    const listeners = new Map<string, () => void>()
+    const guard = guardRun({
+      onSignal: (signal, listener) => {
+        listeners.set(signal, listener)
+      },
+      every: () => undefined,
+      inboxSince: () => ({ messages: [], consumed: 0 }),
+      stop: stopRun({
+        pid: 42,
+        stop: () => ({ signalled: 0, killed: 0, survivors: [] }),
+        markStopped: (path, id) => mutateSessionStopped(path)(id),
+      }),
+      exit: () => undefined,
+      now: () => new Date().toISOString(),
+    })
+    const run = startSession(cfg, 'a1b2c3d4', {}, guard)
+    // when
+    listeners.get('SIGTERM')?.()
+    // then
+    expect(readRunState(run.tracer.dbPath, run.runId)?.status).toBe('stopped')
+    const resumed = startSession(
+      cfg,
+      'a1b2c3d4',
+      { resume: true },
+      () => undefined,
     )
-
-    try {
-      // when — the same signal finalizeWhenKilled listens for
-      process.emit('SIGTERM')
-    } finally {
-      exitSpy.mockRestore()
-      process.removeAllListeners('SIGTERM')
-      process.removeAllListeners('SIGINT')
-    }
-
-    // then — the session no longer reads 'running'
-    const resumed = startSession(cfg, 'a1b2c3d4', { resume: true })
     expect(resumed).toBeDefined()
     resumed.tracer.close()
   },
@@ -546,14 +558,14 @@ test(
 test(
   [
     'given use-cases/start-session::resumeVerdict',
-    "when the status is 'running' and a process is still alive",
+    "when a dead run reads as 'fail' but another recorded process is alive",
     'it should refuse, naming `crust procs`',
   ].join(', '),
   () => {
     using _terminal = captureTerminal()
     // given
     const given = stateWith({
-      status: 'running',
+      status: 'fail',
       resume_from: 'build',
       resumable: true,
     })
@@ -570,14 +582,14 @@ test(
 test(
   [
     'given use-cases/start-session::resumeVerdict',
-    "when the status is 'running' but no process answers",
+    "when a dead run reads as 'fail' and no process answers",
     'it should allow the resume \u2014 a run that was SIGKILLed never closed its own rows',
   ].join(', '),
   () => {
     using _terminal = captureTerminal()
     // given
     const given = stateWith({
-      status: 'running',
+      status: 'fail',
       resume_from: 'build',
       resumable: true,
     })

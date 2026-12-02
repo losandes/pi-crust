@@ -51,6 +51,7 @@ export const ARCHIVED_OPTIONS: readonly string[] = ['active', 'archived']
 export const STATUS_ORDER: readonly string[] = [
   'running',
   'waiting',
+  'stopped',
   'success',
   'fail',
 ]

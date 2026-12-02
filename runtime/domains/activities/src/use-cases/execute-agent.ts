@@ -563,10 +563,9 @@ export const executeAgent = async <TEnvelope extends TEnvelopeBase>(
       const batch = inboxSince(run.sessionDir, consumed)
       consumed = batch.consumed
       for (const entry of batch.messages) {
+        if (entry.kind === 'abort') continue
         run.console.note(
-          entry.kind === 'abort'
-            ? `${entry.from} aborted this activityRun`
-            : `${entry.from} ${entry.kind === 'steer' ? 'steered' : 'queued a follow-up'}: ${entry.message}`,
+          `${entry.from} ${entry.kind === 'steer' ? 'steered' : 'queued a follow-up'}: ${entry.message}`,
         )
         run.tracer.event({
           run_id: run.runId,
@@ -576,8 +575,7 @@ export const executeAgent = async <TEnvelope extends TEnvelopeBase>(
           payload: { ...entry, agent: agent.name },
         })
         if (entry.kind === 'steer') control.steer(entry.message)
-        else if (entry.kind === 'follow_up') control.followUp(entry.message)
-        else control.abort()
+        else control.followUp(entry.message)
       }
     }, INBOX_POLL_MS)
     return () => clearInterval(timer)

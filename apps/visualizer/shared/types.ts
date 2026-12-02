@@ -14,7 +14,14 @@
  * missing here, so every component that switched on this type had no case
  * for the one state that needs the reader.
  */
-export type SessionStatus = 'running' | 'waiting' | 'success' | 'fail'
+export const SESSION_STATUSES = [
+  'running',
+  'waiting',
+  'stopped',
+  'success',
+  'fail',
+] as const
+export type SessionStatus = (typeof SESSION_STATUSES)[number]
 
 /** activityRuns.status — queued only for manifest-declared activityRuns not yet entered. */
 export type ActivityRunStatus =

@@ -185,6 +185,25 @@ for (const summaryHasFailures of [true, false]) {
   )
 }
 
+test(
+  [
+    'given a stopped session',
+    'when its card is rendered',
+    'it should show the stopped label, square icon and neutral tone',
+  ].join(', '),
+  async () => {
+    // given
+    const session = { ...fixture(), status: 'stopped' as const }
+    // when
+    await withCard(session, [], false, (container) => {
+      // then
+      expect(container.textContent).toContain('stopped')
+      expect(container.querySelector('.lucide-square')).toBeTruthy()
+      expect(container.innerHTML).toContain('border-border text-dim')
+    })
+  },
+)
+
 const NOW = Date.parse('2026-11-26T00:02:00Z')
 const at = (offset: number) => new Date(NOW + offset).toISOString()
 const fixture = (): SessionSummary => ({

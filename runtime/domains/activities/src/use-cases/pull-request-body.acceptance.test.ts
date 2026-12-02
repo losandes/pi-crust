@@ -54,6 +54,7 @@ const aState = (overrides: Readonly<Partial<TRunState>> = {}): TRunState => ({
   name: '',
   request: '',
   status: 'success',
+  stopped: undefined,
   engineer: 'tester',
   started_at: undefined,
   ended_at: undefined,

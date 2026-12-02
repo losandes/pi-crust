@@ -296,3 +296,34 @@ test(
     }
   },
 )
+
+for (const cause of ['abort', 'SIGTERM'] as const) {
+  test(
+    [
+      `given a stopped run from ${cause}`,
+      'when reported',
+      'it should show the reason and resume command',
+    ].join(', '),
+    () => {
+      // given
+      const state = aState({
+        status: 'stopped',
+        stopped: {
+          cause,
+          from: 'tester',
+          at: 'now',
+          signalled: 1,
+          killed: 0,
+          survivors: [],
+        },
+      })
+      // when
+      const text = renderReport(state)
+      // then
+      expect(text).toContain(
+        `stopped: ${cause === 'abort' ? 'abort requested by tester' : cause} at now`,
+      )
+      expect(text).toContain('--resume')
+    },
+  )
+}

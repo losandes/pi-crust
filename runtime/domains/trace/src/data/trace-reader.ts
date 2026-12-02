@@ -8,6 +8,7 @@
  * from.
  */
 
+import { z } from 'zod'
 import { openDatabase, type TDatabase } from '../../../../../lib/sqlite'
 import { fileExists } from '../../../../lib/system'
 export type TTraceSessionRow = Readonly<{
@@ -64,6 +65,7 @@ export type TTraceGateRow = Readonly<{
 /** Everything one session wrote, as rows. Shaping is the use-case's job. */
 export type TTraceRows = Readonly<{
   session: TTraceSessionRow
+  processes: readonly Readonly<{ pid: number; ended_at: string | undefined }>[]
   activityRuns: readonly TTraceActivityRunRow[]
   events: readonly TTraceEventRow[]
   envelopes: readonly TTraceEnvelopeRow[]
@@ -132,8 +134,39 @@ export const readTrace = (
     return undefined
   }
   const id = session.run_id
+  const processRows = db
+    .query<{ name: string }, []>(
+      `select m.name
+from sqlite_master m
+where m.type = 'table'
+  and m.name = 'processes'`,
+    )
+    .get()
+    ? z
+        .array(
+          z.object({
+            pid: z.number().nullable(),
+            ended_at: z.string().nullable(),
+          }),
+        )
+        .parse(
+          db
+            .query(`select p.pid,
+  p.ended_at
+from processes p
+where p.run_id = ?
+  and p.kind = 'run'
+order by p.id`)
+            .all(id),
+        )
+    : []
   const rows: TTraceRows = {
     session,
+    processes: processRows.flatMap((row) =>
+      typeof row.pid === 'number'
+        ? [{ pid: row.pid, ended_at: row.ended_at ?? undefined }]
+        : [],
+    ),
     activityRuns: db
       .query<TTraceActivityRunRow, [string]>(
         'SELECT activity_run_id, seq, name, kind, owner, description, status,' +

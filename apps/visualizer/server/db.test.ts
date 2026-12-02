@@ -11,6 +11,86 @@ import {
   insertSession,
 } from './trace-db-fixture.test.ts'
 
+for (const mode of ['dead', 'alive', 'unknown', 'legacy'] as const) {
+  test(
+    [
+      `given a ${mode} run process`,
+      'when summaries and details are read',
+      'it should present liveness while keeping stored session access unchanged',
+    ].join(', '),
+    () => {
+      // given
+      using fixture = databaseFixture(fixtureDbPath())
+      insertSession(fixture.path, {
+        run_id: 'one',
+        status: 'running',
+        started_at: 'start',
+      })
+      insertActivityRun(fixture.path, {
+        activity_run_id: 'build',
+        run_id: 'one',
+        status: 'running',
+        name: 'build',
+      })
+      insertEvent(fixture.path, {
+        event_id: 'last',
+        run_id: 'one',
+        started_at: 'last',
+      })
+      const writer = new Database(fixture.path)
+      try {
+        if (mode === 'legacy') writer.exec('drop table processes')
+        else if (mode !== 'unknown') {
+          writer.run(
+            "insert into processes (run_id, kind, pid, ended_at) values ('one', 'run', 41, 'closed')",
+          )
+          writer.run(
+            "insert into processes (run_id, kind, pid) values ('one', 'run', 42)",
+          )
+          writer.run(
+            "insert into processes (run_id, kind, pid) values ('one', 'run', NULL)",
+          )
+          writer.run(
+            "insert into processes (run_id, kind, pid) values ('one', 'agent', 43)",
+          )
+        }
+        const db = new PiCrustDb(fixture.path, '', () => mode === 'alive')
+        try {
+          // when
+          const summary = db.sessions()[0]
+          const detail = db.sessionDetail('one')
+          // then
+          expect(summary?.status).toBe(mode === 'dead' ? 'fail' : 'running')
+          expect(detail?.session.status).toBe(summary?.status)
+          expect(detail?.activityRuns[0]?.status).toBe(
+            mode === 'dead' ? 'fail' : 'running',
+          )
+          expect(summary?.activityRuns[0]?.status).toBe(
+            detail?.activityRuns[0]?.status,
+          )
+          expect(db.session('one')?.status).toBe('running')
+          expect(db.runProcesses([]).size).toBe(0)
+          expect(db.lastEventAt('missing')).toBeUndefined()
+          expect(db.lastEventAt('one')).toBe('last')
+          expect(db.runProcesses(['one']).get('one')).toEqual(
+            mode === 'dead' || mode === 'alive'
+              ? [
+                  { pid: 41, open: false },
+                  { pid: 42, open: true },
+                ]
+              : undefined,
+          )
+          if (mode === 'dead') expect(summary?.ended_at).toBe('last')
+        } finally {
+          db.close()
+        }
+      } finally {
+        writer.close()
+      }
+    },
+  )
+}
+
 for (const { label, error, type, name, payload, expected } of [
   {
     label: 'failed task gate @SC1 @SC6 @SC7',

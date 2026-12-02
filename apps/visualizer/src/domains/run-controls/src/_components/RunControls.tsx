@@ -9,6 +9,7 @@ import { sendConsult } from '../io/send-consult'
 import { sendMessage } from '../io/send-message'
 import { sendResume } from '../io/send-resume'
 import { sendSteer } from '../io/send-steer'
+import { ABORT_STOPPED_TEXT, abortOutcome } from '../usecases/abort-verdict'
 import { SteerDialog } from './SteerDialog'
 
 const BUTTON =
@@ -131,7 +132,7 @@ export const RunControls = ({
    * nothing to resume — every Activity Run is already green, and resuming
    * would re-launch a chain that would skip all of it.
    */
-  const failed = status === 'fail'
+  const failed = status === 'fail' || status === 'stopped'
 
   const settle = (result: TWriteResult, said: string): void => {
     setBusy(false)
@@ -477,16 +478,16 @@ export const RunControls = ({
         open={confirmAbort}
         title="abort this run?"
         body={
-          'The activity that is running loses the turn it is in — whatever it has ' +
-          'thought, read or written since its last recorded output goes with ' +
-          'it. Earlier activities keep their results, and the run can be started ' +
-          'again from the beginning.'
+          'This stops the whole run. The activity that is running loses the turn it is in, and every process the run started is ended. Earlier activities keep their results, and the run can be picked up again where it stopped.'
         }
         confirmLabel="abort the run"
         onCancel={() => setConfirmAbort(false)}
         onConfirm={() => {
           setConfirmAbort(false)
-          act(() => sendMessage(runId, 'abort', '', workspace), 'abort sent')
+          act(
+            () => sendMessage(runId, 'abort', '', workspace).then(abortOutcome),
+            ABORT_STOPPED_TEXT,
+          )
         }}
       />
     </section>

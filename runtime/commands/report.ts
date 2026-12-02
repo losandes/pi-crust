@@ -25,6 +25,7 @@ import { renderReport } from '../domains/runs'
  *     2  no such session, or a usage error
  *     3  it is waiting for a person
  *     4  it is still running
+ *     5  it was stopped
  *
  * `3` and `4` exist because the old set conflated them with failure. A report
  * on a healthy in-flight run exited 1, so `crust report` printed `recipe
@@ -61,6 +62,7 @@ export const main = (argv: readonly string[]): number => {
               ?.argv,
           ),
     )
+    if (state.status === 'stopped') return EXIT.STOPPED
     if (state.status === 'waiting') {
       return EXIT.WAITING
     }

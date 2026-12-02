@@ -261,13 +261,23 @@ test.skipIf(!browserTestsEnabled)(
           await page.getByRole('button', { name: 'abort', exact: true }).click()
           await page.keyboard.press('Escape')
           await page.getByRole('button', { name: 'abort', exact: true }).click()
-          await submit(page, 'abort the run', '/messages', {
+          const verdict = await submit(page, 'abort the run', '/messages', {
             kind: 'abort',
             message: '',
             from: 'the web app',
           })
 
           // then
+          expect(verdict).toMatchObject({
+            outcome: 'not_effective',
+            reason: 'no live process is recorded for this run',
+          })
+          await page
+            .getByText(
+              'the abort did not take effect: no live process is recorded for this run',
+              { exact: true },
+            )
+            .waitFor()
           const inbox = readFileSync(
             join(data, 'sessions/running/inbox.jsonl'),
             'utf8',
@@ -278,7 +288,6 @@ test.skipIf(!browserTestsEnabled)(
           expect(inbox.map((entry) => entry.kind)).toEqual([
             'steer',
             'follow_up',
-            'abort',
           ])
 
           // when, then — each decision is persisted before its resume starts.

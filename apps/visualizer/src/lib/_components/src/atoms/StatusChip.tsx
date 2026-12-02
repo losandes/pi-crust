@@ -1,5 +1,13 @@
 import type { ActivityRunStatus, SessionStatus } from '@shared/types'
-import { Check, Circle, Hand, History, LoaderCircle, X } from 'lucide-react'
+import {
+  Check,
+  Circle,
+  Hand,
+  History,
+  LoaderCircle,
+  Square,
+  X,
+} from 'lucide-react'
 import type { ComponentType } from 'react'
 import { cx } from '@/lib/cx'
 
@@ -20,6 +28,7 @@ const ICONS: Readonly<Record<string, ComponentType<TIconProps>>> = {
    */
   waiting: Hand,
   superseded: History,
+  stopped: Square,
 }
 
 const TONE: Readonly<Partial<Record<string, string>>> = {
@@ -32,6 +41,7 @@ const TONE: Readonly<Partial<Record<string, string>>> = {
   waiting:
     'border-waiting/[calc(var(--edge-alpha)*100%)] bg-waiting/12 text-waiting shadow-[0_0_--spacing(3.5)_rgb(var(--waiting-rgb)/0.22)]',
   superseded: 'border-border text-dim line-through',
+  stopped: 'border-border text-dim',
 } satisfies Readonly<Record<SessionStatus | ActivityRunStatus, string>>
 
 export const StatusChip = ({ status }: Readonly<{ status: string }>) => {

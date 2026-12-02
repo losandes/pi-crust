@@ -40,7 +40,8 @@
       "@sqlite": ["../../lib/sqlite/index.ts"],
       "@repository-path": ["../../lib/repository-path/index.ts"],
       "@engineer-actions": ["../../lib/engineer-actions/index.ts"],
-      "@run-directories": ["../../lib/run-directories/index.ts"]
+      "@run-directories": ["../../lib/run-directories/index.ts"],
+      "@run-liveness": ["../../lib/run-liveness/index.ts"]
     }
   },
   "include": [
@@ -53,6 +54,7 @@
     "../../lib/sqlite/**/*.ts",
     "../../lib/repository-path/**/*.ts",
     "../../lib/run-directories/**/*.ts",
+    "../../lib/run-liveness/**/*.ts",
     "../../lib/engineer-actions/**/*.ts"
   ]
 }

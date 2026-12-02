@@ -208,36 +208,62 @@ test(
   },
 )
 
+for (const outcome of ['stopped', 'not_effective', 'malformed'] as const) {
+  test(
+    [
+      `given RunControls with abort outcome ${outcome}`,
+      'when abort is pressed and confirmed',
+      'it should show the verified verdict rather than message delivery',
+    ].join(', '),
+    async () => {
+      // given
+      const requests = stubFetch(
+        200,
+        outcome === 'malformed' ? {} : { outcome, reason: 'already ended' },
+      )
+      const container = await mount({ runId: 'run-r4', status: 'running' })
+      // when
+      await click(findButton(container, 'abort'))
+      const confirmDialog = Array.from(
+        container.querySelectorAll('dialog'),
+      ).find((dialog) => dialog.open)
+      expect(confirmDialog?.textContent).toContain('This stops the whole run.')
+      await click(
+        Array.from(container.querySelectorAll('button')).find(
+          (button) => button.textContent === 'abort the run',
+        ),
+      )
+      // then
+      expect(requests[0]?.body).toMatchObject({ kind: 'abort' })
+      expect(confirmDialog?.open).toBe(false)
+      expect(container.textContent).toContain(
+        outcome === 'stopped'
+          ? 'the run is stopped — pick it up again when you are ready'
+          : `the abort did not take effect: ${outcome === 'malformed' ? 'the server did not say what happened' : 'already ended'}`,
+      )
+    },
+  )
+}
+
 test(
   [
-    'given RunControls for a run that is running',
-    'when "abort" is pressed and then confirmed',
-    'it should open the confirm dialog and, on confirm, POST an abort message',
+    'given a stopped run',
+    'when its controls are shown',
+    'it should offer the same resume action as a failed run',
   ].join(', '),
   async () => {
     // given
     const requests = stubFetch(200, {})
-    const container = await mount({ runId: 'run-r4', status: 'running' })
-
+    const container = await mount({
+      runId: 'stopped',
+      status: 'stopped',
+      consultStep: 'build',
+    })
     // when
-    await click(findButton(container, 'abort'))
-
-    // then — the confirm dialog opened
-    const confirmDialog = Array.from(container.querySelectorAll('dialog')).find(
-      (dialog) => dialog.open,
-    )
-    expect(confirmDialog).toBeTruthy()
-
-    // when
-    await click(
-      Array.from(container.querySelectorAll('button')).find(
-        (button) => button.textContent === 'abort the run',
-      ),
-    )
-
+    await click(findButton(container, 'pick it up where it stopped'))
     // then
-    expect(requests[0]?.body).toMatchObject({ kind: 'abort' })
-    expect(confirmDialog?.open).toBe(false)
+    expect(requests[0]?.url).toContain('/stopped/resume')
+    expect(container.textContent).toContain('picked up where it stopped')
   },
 )
 
@@ -368,7 +394,8 @@ test(
     'it should say only that the run has finished, disable the textarea and render no action buttons',
   ].join(', '),
   async () => {
-    // given, when
+    // given
+    // when
     const container = await mount({ runId: 'run-f1', status: 'success' })
 
     // then
@@ -509,7 +536,8 @@ test(
     'it should disable "steer from here\u2026"',
   ].join(', '),
   async () => {
-    // given, when
+    // given
+    // when
     const container = await mount({
       runId: 'run-c5',
       status: 'success',
@@ -721,7 +749,8 @@ test(
     'it should still render its header and textarea (the standalone gutter is CSS-only)',
   ].join(', '),
   async () => {
-    // given, when
+    // given
+    // when
     const container = await mount({
       runId: 'run-s1',
       status: 'running',

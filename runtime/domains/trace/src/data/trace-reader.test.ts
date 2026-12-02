@@ -109,6 +109,7 @@ for (const legacy of [false, true]) {
       const path = join(dir, 'crust.db')
       const tracer = createTracer(path, join(dir, 'events.jsonl'))
       tracer.sessionStart('run', 'engineer', 'run', 'label')
+      tracer.processStart('run', 'run', '', 42, 'fixture')
       tracer.event({ run_id: 'run', type: 'log', payload: { value: 1 } })
       tracer.close()
       const writer = new Database(path)
@@ -132,6 +133,9 @@ for (const legacy of [false, true]) {
         expect(readTrace(path, 'missing')).toBeUndefined()
         expect(readTrace(join(dir, 'missing.db'))).toBeUndefined()
         expect(runHasLiveProcess(path, 'run')).toBe(false)
+        expect(named?.processes).toEqual([{ pid: 42, ended_at: undefined }])
+        writer.exec('DROP TABLE processes')
+        expect(readTrace(path, 'run')?.processes).toEqual([])
         writer.exec('DELETE FROM sessions')
         expect(readTrace(path)).toBeUndefined()
       } finally {
