@@ -8,6 +8,7 @@ export {
   dbPathFromEnv,
   machineConfigDirFromEnv,
   packageConfigDirFromEnv,
+  skipMachineConfigFromEnv,
 } from './src/env-overrides'
 export {
   appendText,

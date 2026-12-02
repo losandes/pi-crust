@@ -1,10 +1,74 @@
 import { expect, test } from 'bun:test'
 import {
   configPathFromEnv,
+  dataDirFromEnv,
   dbPathFromEnv,
   machineConfigDirFromEnv,
   packageConfigDirFromEnv,
+  skipMachineConfigFromEnv,
 } from './env-overrides'
+
+for (const [value, expected] of [
+  [undefined, false],
+  ['', false],
+  [' \t ', false],
+  ...['true', 'TRUE', 'TrUe', '1', 'false', 'FALSE', 'FaLsE', '0'].flatMap(
+    (word) =>
+      [word, `'${word}'`, `"${word}"`, `  ${word}  `].map(
+        (value) => [value, ['true', '1'].includes(word.toLowerCase())] as const,
+      ),
+  ),
+] as const) {
+  test(
+    [
+      `given skip value ${JSON.stringify(value)}`,
+      `when parsed`,
+      `it should return ${expected}`,
+    ].join(', '),
+    () => {
+      // given
+      // when
+      const actual = skipMachineConfigFromEnv({
+        CRUST_SKIP_MACHINE_CONFIG: value,
+      })
+      // then
+      expect(actual).toEqual({ status: 'ok', data: expected })
+    },
+  )
+}
+for (const value of [
+  'yes',
+  'on',
+  'no',
+  '2',
+  '""',
+  "''",
+  '"true\'',
+  "' true'",
+  '"false "',
+  '"\'true\'"',
+]) {
+  test(
+    [
+      `given invalid skip value ${JSON.stringify(value)}`,
+      `when parsed`,
+      `it should explain accepted values`,
+    ].join(', '),
+    () => {
+      // given
+      // when
+      const actual = skipMachineConfigFromEnv({
+        CRUST_SKIP_MACHINE_CONFIG: value,
+      })
+      // then
+      expect(actual.status).toBe('error')
+      if (actual.status === 'error')
+        expect(actual.error.message).toBe(
+          `CRUST_SKIP_MACHINE_CONFIG is ${JSON.stringify(value.trim())}, which is not accepted. Use true or 1 to skip machine-level setup, false or 0 to allow it, in any letter case and optionally quoted, or leave it unset.`,
+        )
+    },
+  )
+}
 
 test(
   [
@@ -79,6 +143,7 @@ test(
 )
 
 for (const [variable, resolve] of [
+  ['CRUST_DATA_DIR', dataDirFromEnv],
   ['CRUST_MACHINE_CONFIG', machineConfigDirFromEnv],
   ['CRUST_PACKAGE_CONFIG', packageConfigDirFromEnv],
 ] as const) {

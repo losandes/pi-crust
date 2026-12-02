@@ -14,6 +14,68 @@ import { LIST_USAGE as CATALOGUE_USAGE, PRUNE_USAGE } from './usage'
  * transcribed by hand in recipe-docs.ts instead (issue #35, 1.3.5).
  */
 
+test(
+  [
+    'given init documentation',
+    'when resolved',
+    'it should explain every first-setup control',
+  ].join(', '),
+  () => {
+    // given
+    // when
+    const doc = recipeDoc('init')
+    // then
+    expect(doc?.usage).toBe('crust init [--yes] [--refresh]')
+    expect(doc?.flags).toEqual([
+      {
+        name: '--yes',
+        detail:
+          'first machine-level setup takes the defaults without asking: $HOME/.pi-crust, or the directory CRUST_MACHINE_CONFIG names, with the examples copied; required when no terminal is attached',
+      },
+      {
+        name: '--refresh',
+        detail:
+          'accepted for compatibility and changes nothing: every setup brings .env.pi-crust.example up to date and none replaces pi-crust.toml',
+      },
+    ])
+    expect(doc?.env).toEqual([
+      {
+        name: 'CRUST_SKIP_MACHINE_CONFIG',
+        detail:
+          'true or 1 leaves the machine level alone and asks nothing; false, 0 or unset allows setup; any other value stops crust init',
+      },
+      {
+        name: 'CRUST_MACHINE_CONFIG',
+        detail:
+          'the machine configuration directory first setup uses instead of asking for one',
+      },
+    ])
+    expect(doc?.examples).toEqual([
+      'crust init',
+      'crust init --yes',
+      'crust init --refresh',
+    ])
+  },
+)
+
+test(
+  [
+    'given update documentation',
+    'when resolved',
+    'it should request repository-only setup',
+  ].join(', '),
+  () => {
+    // given
+    // when
+    const doc = recipeDoc('update')
+    // then
+    expect(doc?.summary).toBe(
+      'repeat repository setup: add a missing pi-crust.toml, bring .env.pi-crust.example up to date, clear obsolete stamped runtime paths',
+    )
+    expect(doc?.run.fixed).toEqual(['--refresh', '--update'])
+  },
+)
+
 /** Every `--flag` token in a blob of transcribed prose. */
 const flagTokensIn = (text: string): readonly string[] =>
   Array.from(new Set(text.match(/--[\w-]+/g) ?? []))

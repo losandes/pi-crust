@@ -41,15 +41,29 @@ const fixture = () => {
     home,
     userHome,
     install: (...args: readonly string[]) =>
-      execFileSync('bun', [join(home, 'scripts/install.ts'), ...args], {
-        cwd: root,
-        env: { ...process.env, HOME: userHome, CRUST_MACHINE_CONFIG: '' },
-        encoding: 'utf8',
-      }),
+      execFileSync(
+        'bun',
+        [join(home, 'scripts/install.ts'), '--yes', ...args],
+        {
+          cwd: root,
+          env: {
+            ...process.env,
+            HOME: userHome,
+            CRUST_MACHINE_CONFIG: '',
+            CRUST_SKIP_MACHINE_CONFIG: '',
+          },
+          encoding: 'utf8',
+        },
+      ),
     make: (...args: readonly string[]) =>
       spawnSync('bun', [join(home, 'scripts/make-config.ts'), ...args], {
         cwd: root,
-        env: { ...process.env, HOME: userHome, CRUST_MACHINE_CONFIG: '' },
+        env: {
+          ...process.env,
+          HOME: userHome,
+          CRUST_MACHINE_CONFIG: '',
+          CRUST_SKIP_MACHINE_CONFIG: '',
+        },
         encoding: 'utf8',
       }),
     [Symbol.dispose]: () => rmSync(scratch, { recursive: true, force: true }),
@@ -75,11 +89,20 @@ test.skipIf(SKIP_INTEGRATION)(
     const before = readSnapshot(directory)
     const other = join(f.root, 'other')
     mkdirSync(other)
-    const second = execFileSync('bun', [join(f.home, 'scripts/install.ts')], {
-      cwd: other,
-      env: { ...process.env, HOME: f.userHome, CRUST_MACHINE_CONFIG: '' },
-      encoding: 'utf8',
-    })
+    const second = execFileSync(
+      'bun',
+      [join(f.home, 'scripts/install.ts'), '--yes'],
+      {
+        cwd: other,
+        env: {
+          ...process.env,
+          HOME: f.userHome,
+          CRUST_MACHINE_CONFIG: '',
+          CRUST_SKIP_MACHINE_CONFIG: '',
+        },
+        encoding: 'utf8',
+      },
+    )
     // then
     expect(first).toEqual(
       readSnapshot(join(f.home, 'templates/machine/config')),
@@ -101,12 +124,13 @@ test.skipIf(SKIP_INTEGRATION)(
     using f = fixture()
     const directory = join(f.root, 'elsewhere/config')
     // when
-    execFileSync('bun', [join(f.home, 'scripts/install.ts')], {
+    execFileSync('bun', [join(f.home, 'scripts/install.ts'), '--yes'], {
       cwd: f.root,
       env: {
         ...process.env,
         HOME: f.userHome,
         CRUST_MACHINE_CONFIG: directory,
+        CRUST_SKIP_MACHINE_CONFIG: '',
       },
     })
     // then
@@ -154,7 +178,7 @@ for (const args of MODES) {
     [
       `given a fresh repository and installer flags ${args.join(' ')}`,
       'when installed',
-      'it should create only the repository configuration file with one empty TOML configuration',
+      'it should create both project templates with one empty TOML configuration',
     ].join(', '),
     () => {
       // given
@@ -168,6 +192,11 @@ for (const args of MODES) {
       expect(parse(installed)).toEqual({})
       expect(
         installFaults({
+          example: readFileSync(join(f.root, '.env.pi-crust.example'), 'utf8'),
+          exampleTemplate: readFileSync(
+            join(f.home, 'templates/project/env.pi-crust.example'),
+            'utf8',
+          ),
           files,
           installed,
           template: readFileSync(
@@ -225,7 +254,7 @@ for (const args of MODES) {
     [
       `given an edited credential example and flags ${args.join(' ')}`,
       'when reinstalling',
-      'it should preserve its bytes and announce that it is no longer maintained',
+      'it should refresh its bytes and report replacement',
     ].join(', '),
     () => {
       // given
@@ -235,10 +264,12 @@ for (const args of MODES) {
       // when
       const report = f.install(...args)
       // then
-      expect(readFileSync(join(f.root, '.env.pi-crust.example'), 'utf8')).toBe(
-        'KEY=repository\r\n',
+      expect(readFileSync(join(f.root, '.env.pi-crust.example'))).toEqual(
+        readFileSync(join(f.home, 'templates/project/env.pi-crust.example')),
       )
-      expect(report).toContain('no longer written or refreshed')
+      expect(report).toContain(
+        'replaced: 1 file(s) — template-owned and out of date',
+      )
     },
   )
 }

@@ -163,7 +163,6 @@ const expected = {
   license: 'MIT',
   type: 'module',
   bin: { crust: 'runtime/cli.js' },
-  scripts: { postinstall: 'node scripts/postinstall.js || exit 0' },
   engines: { node: '>=22.19.0' },
   dependencies: { zod: '4.6.7' },
   publishConfig: { access: 'public' },
@@ -171,11 +170,10 @@ const expected = {
 const valid: TArchive = {
   expected,
   manifest: { ...expected, version: '1.2.3' },
-  programs: ['runtime/cli.js', 'scripts/postinstall.js'],
+  programs: ['runtime/cli.js'],
   examples: ['templates/machine/config/a.example.toml'],
   paths: [
     'runtime/cli.js',
-    'scripts/postinstall.js',
     'package.json',
     'apps/visualizer/dist/index.html',
     'apps/visualizer/dist/assets/main.js',
@@ -183,6 +181,7 @@ const valid: TArchive = {
     'LICENSE',
     'references/config.md',
     'templates/project/pi-crust.toml',
+    'templates/project/env.pi-crust.example',
     'templates/machine/config/a.example.toml',
     'runtime/config/crust.config.toml',
     'runtime/prompts/build/system.md',
@@ -190,6 +189,11 @@ const valid: TArchive = {
 }
 for (const row of [
   { name: 'valid', archive: valid, count: 0 },
+  ...[{}, undefined, 'anything'].map((scripts) => ({
+    name: `install lifecycle field ${JSON.stringify(scripts)}`,
+    archive: { ...valid, manifest: { ...valid.manifest, scripts } },
+    count: 1,
+  })),
   ...['extra', 'runtime/x.ts', 'runtime/x.test.js', 'templates/stray.toml'].map(
     (path) => ({
       name: path,

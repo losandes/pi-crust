@@ -359,7 +359,14 @@ const cases = [
   ['procs', 'trace', true, ['procs'], ['id'], false],
   ['observe', '../../scripts/observe', false, [], [], false],
   ['prune', 'prune', false, ['--older-than'], ['14d'], true],
-  ['update', '../../scripts/install', false, ['--refresh'], [], false],
+  [
+    'update',
+    '../../scripts/install',
+    false,
+    ['--refresh', '--update'],
+    [],
+    false,
+  ],
 ] as const
 
 for (const [name, program, config, fixed, args, repeat] of cases) {

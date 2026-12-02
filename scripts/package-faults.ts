@@ -91,6 +91,7 @@ export const archiveFaults = (archive: TArchive): readonly string[] => {
     'LICENSE',
     'references/config.md',
     'templates/project/pi-crust.toml',
+    'templates/project/env.pi-crust.example',
     ...archive.examples,
     'runtime/config/crust.config.toml',
     'package.json',
@@ -112,6 +113,9 @@ export const archiveFaults = (archive: TArchive): readonly string[] => {
     ...required
       .filter((path) => !archive.paths.includes(path))
       .map((path) => `missing archive path: ${path}`),
+    ...('scripts' in archive.manifest
+      ? ['unexpected manifest field: scripts']
+      : []),
     ...Object.entries(archive.expected)
       .filter(
         ([field, value]) =>

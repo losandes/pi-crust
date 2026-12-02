@@ -214,6 +214,8 @@ This lookup does not contact a remote or repair refs. A run's recorded starting 
 
 ## Environment variables and provenance
 
+### Variables you can set
+
 | Variable                         | Meaning                                                                                                                                                                                                                                         |
 | -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `CRUST_CONFIG`                   | Repository TOML file; `--config` wins. Default `pi-crust.toml`.                                                                                                                                                                                 |
@@ -222,7 +224,7 @@ This lookup does not contact a remote or repair refs. A run's recorded starting 
 | `CRUST_DATA_DIR`                 | Overrides `defaults.data_dir`.                                                                                                                                                                                                                  |
 | `CRUST_DB`                       | Per-command reader override; a supported `--db` flag wins. Never moves where a run writes or its session directories.                                                                                                                           |
 | `CRUST_BE_PORT`, `CRUST_FE_PORT` | Valid positive port numbers override configured ports. Invalid values leave the configured value in force.                                                                                                                                      |
-| `CRUST_POLL_MS`                  | Launcher-to-server channel, not a user override. The launcher replaces any existing value with the loaded polling interval.                                                                                                                     |
+| `CRUST_SKIP_MACHINE_CONFIG`      | `true` or `1` makes `crust init` leave the machine level alone; `false`, `0`, an empty value or unset allows setup. Letter case and one pair of surrounding quotes are ignored. Any other value stops `crust init`.                             |
 | `CRUST_HOME`                     | Another pi-crust checkout whose runtime carries out the whole command instead of this package's; a directory without a runtime is refused.                                                                                                      |
 | `CRUST_REDACT_PATHS`             | Only `false` shows full filesystem paths in the visualizer. Any other value, or none, hides home and run-root prefixes by default.                                                                                                              |
 | `PI_PATH`                        | The pi binary to run. Default `pi`, found on `PATH`.                                                                                                                                                                                            |
@@ -232,6 +234,20 @@ This lookup does not contact a remote or repair refs. A run's recorded starting 
 | `CRUST_TOKEN`                    | Secret the viewer's API requires on every write, sent as the `x-crust-token` header. Unset, every write answers 503; a wrong value answers 401. Reading never needs it.                                                                         |
 | `CRUST_WORKSPACES`               | Comma-separated stores the viewer opens instead of the shared trace, each `label=path` or `path`. A directory means `.pi-crust/data/crust.db` beneath it.                                                                                       |
 | `CRUST_ALL_WORKTREES`            | Any non-blank value adds every Git worktree holding a database at the same relative path as the selected one. Ignored when `CRUST_WORKSPACES` or `--workspace` names a store; no effect when the selected database is outside a Git repository. |
+
+`crust init` writes the same list, with example values, to `.env.pi-crust.example` at the repository root.
+
+### Variables pi-crust sets for itself
+
+A value a person sets for these is replaced or ignored.
+
+| Variable            | Meaning                                                                                                                     |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `CRUST_POLL_MS`     | Launcher-to-server channel, not a user override. The launcher replaces any existing value with the loaded polling interval. |
+| `CRUST_UI_HOST`     | Set by the installed `crust observe` launcher to the bind address; removed from source-mode child environments.             |
+| `CRUST_PATH_POLICY` | Set by the runtime to the policy file the path-policy extension reads.                                                      |
+
+### Where variables are read from
 
 Every variable is read from the invoking environment. `crust` also reads `.env` and `.env.local` from the nearest directory, starting where it is run and walking upward, that holds either file. Both are read from that one directory; `.env.local` overrides `.env`, and the invoking environment overrides both. Keep credential files out of Git.
 
@@ -438,7 +454,7 @@ A loading command that finds legacy repository YAML files announces the director
 
 ## Examples
 
-The files under `templates/machine/config/` are documentation, not automatically loaded configuration. Setup copies them into the machine configuration directory (`~/.pi-crust/config`, or `CRUST_MACHINE_CONFIG`) only when that directory does not exist. They remain inert until copied to an active name. Setup never adds to, replaces or removes anything in an existing directory, even an empty one. If the directory already existed, copy an example by hand from `<pi-crust>/templates/machine/config/` to the destination below; for a global npm install, `<pi-crust>` is `$(npm root -g)/@polyn/pi-crust`. Copy or merge only the settings you want:
+The files under `templates/machine/config/` are documentation, not automatically loaded configuration. Installation changes nothing at the machine level; only `crust init` sets it up. When the machine configuration location is absent, it asks for a machine directory (default `$HOME/.pi-crust`) and whether to copy the examples (default yes). `CRUST_MACHINE_CONFIG` supplies the location instead of asking for a directory. Declining examples creates an empty configuration directory. `--yes` takes defaults without a terminal; `CRUST_SKIP_MACHINE_CONFIG=true` skips machine setup. A non-default machine directory requires both `CRUST_MACHINE_CONFIG=<directory>/config` and `CRUST_DATA_DIR=<directory>/data` in the invoking environment or `.env` or `.env.local` from then on, with exact values printed by setup. Examples remain inert until copied to an active name. Setup never adds to, replaces or removes anything in an existing directory, even an empty one. If the directory already existed, copy an example by hand from `<pi-crust>/templates/machine/config/` to the destination below; for a global npm install, `<pi-crust>` is `$(npm root -g)/@polyn/pi-crust`. Copy or merge only the settings you want:
 
 | Example                                           | Destination                                                                   |
 | ------------------------------------------------- | ----------------------------------------------------------------------------- |
@@ -449,6 +465,6 @@ The files under `templates/machine/config/` are documentation, not automatically
 | `crust.activities.example.econ.toml`              | Economy model and thinking assignments for the same machine file              |
 | `crust.activities.example.value.toml`             | Value model and thinking assignments for the same machine file                |
 
-The repository template is `templates/project/pi-crust.toml`. Its task tables are commented out; uncomment one only after replacing its command with the repository's own.
+The repository template is `templates/project/pi-crust.toml`. Its task tables are commented out; uncomment one only after replacing its command with the repository's own. Both `crust init` and repository-only `crust update` keep the template-owned `.env.pi-crust.example` byte-identical to the shipped example, replacing a differing copy. Copy relevant variables into `.env` or `.env.local`; the example itself is never loaded.
 
 For setup, refresh flags and preservation guarantees, see [Install](https://github.com/losandes/pi-crust/blob/main/cookbooks/install.md).

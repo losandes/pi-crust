@@ -26,6 +26,11 @@ for (const mode of ['real', 'failed', 'empty'] as const) {
           join(scratch, 'scripts/install.ts'),
           `process.exit(${mode === 'failed' ? 3 : 0})`,
         )
+        mkdirSync(join(scratch, 'references'))
+        cpSync(
+          join(real, 'references/config.md'),
+          join(scratch, 'references/config.md'),
+        )
         cpSync(join(real, 'templates'), join(scratch, 'templates'), {
           recursive: true,
         })

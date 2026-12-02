@@ -47,7 +47,7 @@ CRUST_HOME=../pi-crust-wip crust run "..." --lifecycle ship
 
 ## Building the Node package
 
-Run `mise run build:package` from the repository root to build the installable Node package in `dist/`, including the web UI. The build bundles JavaScript programs and the path-policy extension and copies runtime configuration, prompts, installer templates and shipped documentation. The built manifest alone declares a best-effort global `postinstall` script: it places inert machine examples only when the machine configuration directory is absent and owned by the caller (or ownership is unavailable). First setup is the fallback when install scripts are skipped. A linked clone does not use this build: `crust` still runs its TypeScript working copy under bun. Local `dist/` is not ignored and must not be committed; only the release workflow commits the distribution.
+Run `mise run build:package` from the repository root to build the installable Node package in `dist/`, including the web UI. The build bundles JavaScript programs and the path-policy extension and copies runtime configuration, prompts, installer templates and shipped documentation. The built manifest declares no lifecycle scripts: installation changes nothing at the machine level. `crust init` alone sets it up, asking for a machine directory (default `$HOME/.pi-crust`) and whether to copy inert examples (default yes) when machine configuration is absent. Use `--yes` without a terminal or `CRUST_SKIP_MACHINE_CONFIG=true` to decline machine setup. A non-default directory requires both `CRUST_MACHINE_CONFIG` and `CRUST_DATA_DIR` from then on; setup prints the absolute values to put in the invoking environment or `.env` or `.env.local`. Existing machine configuration is untouched; `crust update` repeats repository setup only. A linked clone does not use this build: `crust` still runs its TypeScript working copy under bun. Local `dist/` is not ignored and must not be committed; only the release workflow commits the distribution.
 
 To build, pack and check an archive without creating a local `dist/`, use an installed Node with npm and the visualizer's Chromium:
 
@@ -55,7 +55,7 @@ To build, pack and check an archive without creating a local `dist/`, use an ins
 ( OUT="$(mktemp -d)"; bun scripts/build-package.ts --out "$OUT/pkg" && npm pack "$OUT/pkg" --pack-destination "$OUT" && bun scripts/check-package.ts --archive "$OUT"/polyn-pi-crust-*.tgz --node-bin "$(mise where node)/bin"; STATUS=$?; rm -rf "$OUT"; exit "$STATUS" )
 ```
 
-The check installs only into disposable prefixes and homes, verifies machine-example placement at global install and at first setup when install scripts are skipped, preserves pre-existing machine configuration, runs every command without bun, opens the UI in Chromium and verifies shutdown, restart and network bindings. The release workflow repeats it under exactly Node 22.19.0.
+The check installs only into disposable prefixes and homes. It verifies installation creates no machine directory, first `crust init --yes` places the shipped examples without changing effective settings or the catalogue, existing machine configuration survives both installation and setup byte for byte, and a blocked placement reports the failure without failing repository setup. It also checks the exact repository file set, runs every command without bun, opens the UI in Chromium and verifies shutdown, restart and network bindings. The release workflow repeats it under exactly Node 22.19.0.
 
 ## Releasing
 

@@ -44,7 +44,6 @@ test.skipIf(SKIP_INTEGRATION)(
       const programs = [
         ...new Set([
           'runtime/cli.ts',
-          'scripts/postinstall.ts',
           ...RECIPE_DOCS.map((doc) => doc.run.script),
           'apps/visualizer/server/index.ts',
           'runtime/extensions/path-policy.ts',
@@ -73,6 +72,7 @@ test.skipIf(SKIP_INTEGRATION)(
           ...actual.filter((path) => path.startsWith('apps/visualizer/dist/')),
           'package.json',
           'templates/project/pi-crust.toml',
+          'templates/project/env.pi-crust.example',
           ...examples,
           'LICENSE',
         ].toSorted(),
@@ -86,7 +86,6 @@ test.skipIf(SKIP_INTEGRATION)(
         license: manifest.license,
         type: 'module',
         bin: { crust: 'runtime/cli.js' },
-        scripts: { postinstall: 'node scripts/postinstall.js || exit 0' },
         engines: { node: manifest.engines.node },
         dependencies: manifest.dependencies,
         publishConfig: { access: 'public' },
@@ -113,6 +112,7 @@ test.skipIf(SKIP_INTEGRATION)(
         ...assets,
         ...examples,
         'templates/project/pi-crust.toml',
+        'templates/project/env.pi-crust.example',
         'LICENSE',
         'README.md',
         'references/config.md',

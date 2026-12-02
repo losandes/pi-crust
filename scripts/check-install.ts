@@ -11,7 +11,7 @@ import {
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { machineConfigDir } from '../runtime/lib/system'
-import { installFaults } from './install-faults'
+import { envExampleFaults, installFaults } from './install-faults'
 import { readSnapshot, snapshotFaults } from './machine-examples'
 
 export type TCheckInstallDeps = Readonly<{
@@ -28,10 +28,15 @@ export const main =
     try {
       const installed = spawnSync(
         'bun',
-        [join(packageRoot, 'scripts/install.ts')],
+        [join(packageRoot, 'scripts/install.ts'), '--yes'],
         {
           cwd: probe,
-          env: { ...process.env, HOME: home, CRUST_MACHINE_CONFIG: '' },
+          env: {
+            ...process.env,
+            HOME: home,
+            CRUST_MACHINE_CONFIG: '',
+            CRUST_SKIP_MACHINE_CONFIG: '',
+          },
           stdio,
         },
       )
@@ -49,7 +54,16 @@ export const main =
             .slice(probe.length + 1)
             .replaceAll('\\', '/'),
         )
+      const exampleTemplate = readFileSync(
+        join(packageRoot, 'templates/project/env.pi-crust.example'),
+        'utf8',
+      )
+      const examplePath = join(probe, '.env.pi-crust.example')
       const faults = installFaults({
+        example: existsSync(examplePath)
+          ? readFileSync(examplePath, 'utf8')
+          : '',
+        exampleTemplate,
         files,
         installed: existsSync(path) ? readFileSync(path, 'utf8') : '',
         template: readFileSync(
@@ -77,6 +91,13 @@ export const main =
       )
       const all = [
         ...faults,
+        ...envExampleFaults({
+          example: exampleTemplate,
+          reference: readFileSync(
+            join(packageRoot, 'references/config.md'),
+            'utf8',
+          ),
+        }),
         ...snapshotFaults('machine examples after a fresh install')(
           readSnapshot(join(packageRoot, 'templates/machine/config')),
           readSnapshot(machineConfigDir({ HOME: home })),

@@ -309,7 +309,6 @@ const main = async (argv: readonly string[]): Promise<number> => {
     const programs = [
       ...new Set([
         'runtime/cli.ts',
-        'scripts/postinstall.ts',
         ...RECIPE_DOCS.map((doc) => doc.run.script),
         'apps/visualizer/server/index.ts',
         'runtime/extensions/path-policy.ts',
@@ -333,7 +332,6 @@ const main = async (argv: readonly string[]): Promise<number> => {
           license: root.license,
           type: 'module',
           bin: { crust: 'runtime/cli.js' },
-          scripts: { postinstall: 'node scripts/postinstall.js || exit 0' },
           engines: { node: root.engines.node },
           dependencies: root.dependencies,
           publishConfig: { access: 'public' },
@@ -367,9 +365,9 @@ const main = async (argv: readonly string[]): Promise<number> => {
       return 1
     }
     add(
-      snapshotFaults('machine examples after npm install -g')(
-        shipped,
-        readSnapshot(machine(home)),
+      snapshotFaults('machine directory after npm install -g')(
+        undefined,
+        readSnapshot(join(home, '.pi-crust')),
       ),
     )
     // biome-ignore lint/plugin/no-intermediate-try-catch: disposable fixture setup boundary distinguishes environment failures (exit 2) from package faults
@@ -398,12 +396,19 @@ const main = async (argv: readonly string[]): Promise<number> => {
       warn(`cannot create fixture: ${String(error)}`)
       return 2
     }
-    const init = await invoke(['init'], {})
+    const settingsBefore = await invoke(['config'], {})
+    const catalogueBefore = await invoke(['list'], {})
+    const init = await invoke(['init', '--yes'], {})
     if (init.status !== 0)
       add([`crust init exited ${init.status}: ${init.output}`])
     const config = join(repo, 'pi-crust.toml')
     add(
       installFaults({
+        example: readFileSync(join(repo, '.env.pi-crust.example'), 'utf8'),
+        exampleTemplate: readFileSync(
+          join(PACKAGE_ROOT, 'templates/project/env.pi-crust.example'),
+          'utf8',
+        ),
         files: setupFiles(filesUnder(repo)),
         installed: existsSync(config) ? readFileSync(config, 'utf8') : '',
         template: readFileSync(
@@ -420,11 +425,17 @@ const main = async (argv: readonly string[]): Promise<number> => {
     )
     add(
       setupReportFaults({
-        label: 'first init after install hook',
+        label: 'first init after install',
         status: init.status ?? undefined,
         output: init.output,
-        contains: [],
-        excludes: ['machine examples:'],
+        contains: [
+          'machine examples: placed',
+          machine(home),
+          ...Object.keys(shipped ?? {}).map((name) =>
+            join(machine(home), name),
+          ),
+        ],
+        excludes: [],
       }),
     )
 
@@ -452,53 +463,24 @@ const main = async (argv: readonly string[]): Promise<number> => {
       )(ownedBefore, readSnapshot(machine(homeOwned))),
     )
 
-    const homeSkipped = join(scratch, 'home-skipped')
-    mkdirSync(homeSkipped)
-    const skippedInstall = command('npm', {
-      HOME: homeSkipped,
-      npm_config_prefix: join(scratch, 'prefix-skipped'),
-      npm_config_cache: join(home, '.npm'),
-    })(['install', '-g', '--ignore-scripts', archive])
+    const ownedSetup = await invoke(['init', '--yes'], { HOME: homeOwned })
     add(
       setupReportFaults({
-        label: 'npm install with scripts skipped',
-        status: skippedInstall.status ?? undefined,
-        output: '',
+        label: 'init over owned configuration',
+        status: ownedSetup.status ?? undefined,
+        output: ownedSetup.output,
         contains: [],
-        excludes: [],
+        excludes: ['machine examples:'],
       }),
     )
     add(
-      snapshotFaults(
-        'machine configuration after npm install -g --ignore-scripts',
-      )(undefined, readSnapshot(machine(homeSkipped))),
-    )
-    const settingsBefore = await invoke(['config'], { HOME: homeSkipped })
-    const catalogueBefore = await invoke(['list'], { HOME: homeSkipped })
-    const firstSetup = await invoke(['init'], { HOME: homeSkipped })
-    add(
-      snapshotFaults('machine examples after the first crust init')(
-        shipped,
-        readSnapshot(machine(homeSkipped)),
+      snapshotFaults('machine configuration after init')(
+        ownedBefore,
+        readSnapshot(machine(homeOwned)),
       ),
     )
-    add(
-      setupReportFaults({
-        label: 'first init without install hook',
-        status: firstSetup.status ?? undefined,
-        output: firstSetup.output,
-        contains: [
-          'machine examples: placed',
-          machine(homeSkipped),
-          ...Object.keys(shipped ?? {}).map((name) =>
-            join(machine(homeSkipped), name),
-          ),
-        ],
-        excludes: [],
-      }),
-    )
-    const settingsAfter = await invoke(['config'], { HOME: homeSkipped })
-    const catalogueAfter = await invoke(['list'], { HOME: homeSkipped })
+    const settingsAfter = await invoke(['config'], {})
+    const catalogueAfter = await invoke(['list'], {})
     for (const [label, result] of [
       ['settings before', settingsBefore],
       ['catalogue before', catalogueBefore],
@@ -522,7 +504,7 @@ const main = async (argv: readonly string[]): Promise<number> => {
     )
     const blocker = join(scratch, 'blocker')
     writeFileSync(blocker, 'blocked\n')
-    const blocked = await invoke(['init'], {
+    const blocked = await invoke(['init', '--yes'], {
       CRUST_MACHINE_CONFIG: join(blocker, 'config'),
     })
     add(

@@ -1,9 +1,71 @@
 import { expect, test } from 'bun:test'
 import {
+  envExampleFaults,
   FRESH_INSTALL_FILES,
   installFaults,
   type TFreshInstall,
 } from './install-faults'
+
+const NAMES = [
+  'CRUST_SKIP_MACHINE_CONFIG',
+  'CRUST_MACHINE_CONFIG',
+  'CRUST_DATA_DIR',
+]
+const example = `# Copy to .env.local\n${NAMES.map((name) => `# ${name}=value`).join('\n')}`
+const reference =
+  '### Variables you can set\n' +
+  NAMES.map((name) => `| \`${name}\` | meaning |`).join('\n')
+
+for (const [name, seen, expected] of [
+  ['matching', { example, reference }, []],
+  [
+    'example only',
+    { example: `${example}\n# EXTRA=value`, reference },
+    ['example variable not in reference: EXTRA'],
+  ],
+  [
+    'reference only',
+    { example, reference: `${reference}\n| \`EXTRA\` | meaning |` },
+    ['reference variable not in example: EXTRA'],
+  ],
+  [
+    'header',
+    { example: example.replace('.env.local', 'elsewhere'), reference },
+    ['example header must name .env.local'],
+  ],
+  [
+    'internal',
+    { example: `${example}\n# CRUST_UI_HOST=value`, reference },
+    [
+      'example variable not in reference: CRUST_UI_HOST',
+      'internal variable in example: CRUST_UI_HOST',
+    ],
+  ],
+  [
+    'required',
+    {
+      example: '# Copy to .env.local\n# OTHER=value',
+      reference:
+        '### Variables you can set\n| `OTHER` | meaning |\n## End\n| `NOT_PUBLIC` | x |',
+    },
+    NAMES.map((name) => `required variable missing from example: ${name}`),
+  ],
+] as const) {
+  test(
+    [
+      `given ${name} environment lists`,
+      `when compared`,
+      `it should report exactly the drift`,
+    ].join(', '),
+    () => {
+      // given
+      // when
+      const actual = envExampleFaults(seen)
+      // then
+      expect(actual).toEqual(expected)
+    },
+  )
+}
 
 const TEMPLATE =
   '# [tasks.verify]\n# when = [{ on = "change", skip = ["diagnose"] }]\n# run = "<command>"\n'
@@ -11,6 +73,8 @@ const valid = (): TFreshInstall => ({
   files: FRESH_INSTALL_FILES.toReversed(),
   installed: TEMPLATE,
   template: TEMPLATE,
+  example: 'example',
+  exampleTemplate: 'example',
 })
 
 for (const [name, transform, message] of [
@@ -34,6 +98,11 @@ for (const [name, transform, message] of [
       installed: `${value.installed}# changed\n`,
     }),
     'differs from templates',
+  ],
+  [
+    'changed example',
+    (value: TFreshInstall) => ({ ...value, example: 'outdated' }),
+    '.env.pi-crust.example differs from templates/project/env.pi-crust.example',
   ],
   [
     'parse failure',
