@@ -1,4 +1,5 @@
 import { deriveExhaustedReturns } from '@shared/exhausted-returns'
+import { taskBlocks } from '@shared/task-blocks'
 import { Bot, SquareTerminal, UserRound } from 'lucide-react'
 import type { ComponentProps, ComponentType, CSSProperties } from 'react'
 import { useMemo } from 'react'
@@ -10,7 +11,9 @@ import type {
   warningsIn as liveWarningsIn,
 } from '@/domains/activity-runs'
 import {
+  deriveFailedAttempts,
   deriveRegressions,
+  failedAttemptTitle,
   REGRESSION_GLYPH,
   regressionFor,
   regressionTitle,
@@ -34,7 +37,6 @@ import { navigate } from '@/lib/router'
 import { runNoticesOf } from '../usecases/notices'
 import { resolveBranchLabel } from '../usecases/resolve-branch-label'
 import { resolveRepositoryLabel } from '../usecases/resolve-repository-label'
-import { taskBlocks } from '../usecases/task-blocks'
 import type { TTrace } from '../usecases/use-trace'
 import {
   blockLayout,
@@ -49,6 +51,7 @@ import {
 } from '../usecases/waterfall'
 
 import { ExhaustedReturnNotice } from './ExhaustedReturnNotice'
+import { FailedAttemptNotice } from './FailedAttemptNotice'
 import { RegressionNotice } from './RegressionNotice'
 import { RunNotices } from './RunNotices'
 
@@ -187,6 +190,13 @@ export const createSessionTrace =
       () => deriveRegressions(trace.envelopes),
       [trace.envelopes],
     )
+    const failedAttempts = useMemo(
+      () => deriveFailedAttempts(activityRuns, events),
+      [activityRuns, events],
+    )
+    const selectedFailedAttempt = activityRunId
+      ? failedAttempts.get(activityRunId)
+      : undefined
     const running = session?.status === 'running'
     const tasks = useMemo(
       () => taskBlocks(events, activityRuns, running),
@@ -585,6 +595,9 @@ export const createSessionTrace =
                           regressions,
                           activityRun,
                         )
+                        const failedAttempt = failedAttempts.get(
+                          activityRun.activity_run_id,
+                        )
                         const duration = blockDurationMs(activityRun)
                         const tone = BLOCK_TONES[activityRun.status ?? '']
                         const selected =
@@ -599,7 +612,7 @@ export const createSessionTrace =
                               selected ? BLOCK_SELECTED : BLOCK_HOVER,
                             )}
                             style={blockStyle(activityRun, lane)}
-                            title={`${regression ? regressionTitle(activityRun.name ?? '', regression) : `${activityRun.name} — ${activityRun.status}`}${activityRun.description ? `\n${activityRun.description}` : ''}`}
+                            title={`${regression ? regressionTitle(activityRun.name ?? '', regression) : failedAttempt ? failedAttemptTitle(activityRun.name ?? '') : `${activityRun.name} — ${activityRun.status}`}${activityRun.description ? `\n${activityRun.description}` : ''}`}
                             onClick={() => selectActivityRun(activityRun)}
                           >
                             <span className="flex min-w-0 items-baseline gap-2.5">
@@ -608,13 +621,17 @@ export const createSessionTrace =
                                   'flex-none',
                                   regression
                                     ? 'text-warn'
-                                    : STATUS_TONES[activityRun.status ?? ''],
+                                    : failedAttempt
+                                      ? STATUS_TONES.fail
+                                      : STATUS_TONES[activityRun.status ?? ''],
                                 )}
                               >
                                 {regression
                                   ? REGRESSION_GLYPH
-                                  : (STATUS_GLYPH[activityRun.status ?? ''] ??
-                                    '\u25cb')}
+                                  : failedAttempt
+                                    ? STATUS_GLYPH.fail
+                                    : (STATUS_GLYPH[activityRun.status ?? ''] ??
+                                      '\u25cb')}
                               </span>
                               <span className="truncate text-[17px] font-bold">
                                 {activityRun.name}
@@ -777,6 +794,12 @@ export const createSessionTrace =
                   reviewRunIds(trace.envelopes),
                   selectedActivityRun,
                 )}
+              />
+            )}
+            {selectedFailedAttempt && (
+              <FailedAttemptNotice
+                name={selectedActivityRun.name ?? ''}
+                attempt={selectedFailedAttempt}
               />
             )}
             <ActivityRunDetail

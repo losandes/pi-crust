@@ -1,6 +1,13 @@
-import type { ActivityRun } from '@/domains/activity-runs'
-import { type EventRow, parsePayload } from '@/domains/events'
-import { ts } from '@/lib/format'
+import { safeParseSettlement } from '@typedefs'
+import { z } from 'zod'
+import type { ActivityRun, Event } from './types.ts'
+
+const payloadSchema = z.object({
+  task: z.string().min(1),
+  execution: z.string().min(1),
+  moment: z.unknown().optional(),
+  passed: z.unknown().optional(),
+})
 
 export type TTaskBlock = Readonly<{
   /** A chart block built from task events, not a persisted Activity Run. */
@@ -17,7 +24,7 @@ const DESCRIPTIONS: Readonly<Record<string, string>> = {
 }
 
 export const taskBlocks = (
-  events: readonly EventRow[],
+  events: readonly Event[],
   activityRuns: readonly ActivityRun[],
   running: boolean,
 ): readonly TTaskBlock[] => {
@@ -26,17 +33,16 @@ export const taskBlocks = (
       if (
         event.type !== 'log' ||
         (event.name !== 'task_start' && event.name !== 'task_end') ||
-        !Number.isFinite(ts(event.started_at))
+        !Number.isFinite(Date.parse(event.started_at ?? ''))
       )
         return []
-      const payload = parsePayload(event.payload_json)
-      if (
-        typeof payload?.task !== 'string' ||
-        payload.task.length === 0 ||
-        typeof payload.execution !== 'string' ||
-        payload.execution.length === 0
+      const json = safeParseSettlement((): unknown =>
+        JSON.parse(event.payload_json ?? '{}'),
       )
-        return []
+      if (json.status === 'error') return []
+      const parsed = payloadSchema.safeParse(json.data)
+      if (!parsed.success) return []
+      const payload = parsed.data
       return [
         {
           event,
@@ -51,15 +57,20 @@ export const taskBlocks = (
 
   const drawable = tasks.filter(({ event, execution }) =>
     event.name === 'task_end'
-      ? Number.isFinite(ts(event.ended_at))
+      ? Number.isFinite(Date.parse(event.ended_at ?? ''))
       : running &&
         !tasks.some(
           (other) =>
             (other.event.name === 'task_end' &&
               other.execution === execution) ||
-            ts(other.event.started_at) > ts(event.started_at),
+            Date.parse(other.event.started_at ?? '') >
+              Date.parse(event.started_at ?? ''),
         ) &&
-        !activityRuns.some((run) => ts(run.started_at) > ts(event.started_at)),
+        !activityRuns.some(
+          (run) =>
+            Date.parse(run.started_at ?? '') >
+            Date.parse(event.started_at ?? ''),
+        ),
   )
 
   return drawable
@@ -98,5 +109,9 @@ export const taskBlocks = (
           : undefined,
       }),
     )
-    .toSorted((a, b) => ts(a.block.started_at) - ts(b.block.started_at))
+    .toSorted(
+      (a, b) =>
+        Date.parse(a.block.started_at ?? '') -
+        Date.parse(b.block.started_at ?? ''),
+    )
 }

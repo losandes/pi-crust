@@ -89,6 +89,8 @@ const sessions = [
       ended_at: endedAt,
     })),
     exhaustedReturns: [],
+    failedAttempts: [],
+    failedTasks: [],
     regressions: {},
     activity_run_count: owners.length,
     agents: [],

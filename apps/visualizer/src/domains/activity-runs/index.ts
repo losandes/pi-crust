@@ -29,6 +29,16 @@ export {
   violations,
 } from './src/usecases/activity-run-facts'
 export type {
+  TFailedAttempt,
+  TFailedAttempts,
+  TFailedCheck,
+} from './src/usecases/derive-failed-attempts'
+export {
+  deriveFailedAttempts,
+  failedAttemptTitle,
+  failedTaskTitle,
+} from './src/usecases/derive-failed-attempts'
+export type {
   TRegression,
   TRegressionMarks,
   TRegressions,

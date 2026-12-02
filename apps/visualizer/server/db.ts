@@ -19,7 +19,10 @@ import { sessionsDirIn } from '@run-directories'
 import { openDatabase, type TDatabase } from '@sqlite'
 import { z } from 'zod'
 import { deriveExhaustedReturns } from '../shared/exhausted-returns.ts'
+import { deriveFailedAttempts } from '../shared/failed-attempts.ts'
+import { deriveGateOnlyFailedTasks } from '../shared/gate-only-failed-tasks.ts'
 import { deriveRegressions } from '../shared/regressions.ts'
+import { taskBlocks } from '../shared/task-blocks.ts'
 import type {
   ActivityRun,
   AgentSession,
@@ -38,6 +41,29 @@ import type {
 export const DEFAULT_DB_RELATIVE = '.pi-crust/data/crust.db'
 const MAX_LIMIT = 1000
 const DEFAULT_LIMIT = 500
+
+const failureEventSchema = z.object({
+  rowid: z.number(),
+  event_id: z
+    .string()
+    .nullable()
+    .transform((id) => id ?? ''),
+  run_id: z.string(),
+  activity_run_id: z.string().nullable(),
+  parent_id: z.string().nullable(),
+  type: z.enum(['gate_fail', 'log']),
+  name: z.string().nullable(),
+  payload_json: z.string().nullable(),
+  tokens: z.number().nullable(),
+  started_at: z.string().nullable(),
+  ended_at: z.string().nullable(),
+})
+const supersessionEventSchema = failureEventSchema.pick({
+  activity_run_id: true,
+  type: true,
+  name: true,
+  payload_json: true,
+})
 
 const exhaustedEventSchema = z.object({
   rowid: z.number(),
@@ -302,6 +328,77 @@ export class PiCrustDb {
       activityRunRows,
     )
 
+    const gateFailures = this.db
+      .query<Event, string[]>(
+        `SELECT e.rowid,
+                e.event_id,
+                e.run_id,
+                e.activity_run_id,
+                e.parent_id,
+                e.type,
+                e.name,
+                e.payload_json,
+                e.tokens,
+                e.started_at,
+                e.ended_at
+           FROM events AS e
+          WHERE e.run_id IN (${placeholders})
+            AND e.type = 'gate_fail'`,
+      )
+      .all(...ids)
+      .flatMap((row) => {
+        const parsed = failureEventSchema.safeParse(row)
+        return parsed.success ? [parsed.data] : []
+      })
+    const attemptSupersessions = this.db
+      .query<
+        Pick<Event, 'activity_run_id' | 'type' | 'name' | 'payload_json'>,
+        string[]
+      >(
+        `SELECT e.activity_run_id,
+                e.type,
+                e.name,
+                e.payload_json
+           FROM events AS e
+          WHERE e.run_id IN (${placeholders})
+            AND e.type = 'log'
+            AND e.name = 'attempt_superseded'`,
+      )
+      .all(...ids)
+      .flatMap((row) => {
+        const parsed = supersessionEventSchema.safeParse(row)
+        return parsed.success ? [parsed.data] : []
+      })
+    const taskEnds = this.db
+      .query<Event, string[]>(
+        `SELECT e.rowid,
+                e.event_id,
+                e.run_id,
+                e.activity_run_id,
+                e.parent_id,
+                e.type,
+                e.name,
+                e.payload_json,
+                e.tokens,
+                e.started_at,
+                e.ended_at
+           FROM events AS e
+          WHERE e.run_id IN (${placeholders})
+            AND e.type = 'log'
+            AND e.name = 'task_end'`,
+      )
+      .all(...ids)
+      .flatMap((row) => {
+        const parsed = failureEventSchema.safeParse(row)
+        return parsed.success ? [parsed.data] : []
+      })
+    const failedAttempts = deriveFailedAttempts(activityRunRows, [
+      ...gateFailures,
+      ...attemptSupersessions,
+    ])
+    const gatesByRun = Map.groupBy(gateFailures, (event) => event.run_id)
+    const tasksByRun = Map.groupBy(taskEnds, (event) => event.run_id)
+
     const byRun = new Map<string, ActivityRun[]>()
     for (const activityRun of activityRunRows) {
       const list = byRun.get(activityRun.run_id)
@@ -321,6 +418,22 @@ export class PiCrustDb {
         ...withRepository(session),
         workspace: this.label,
         activityRuns,
+        failedAttempts: activityRuns
+          .filter((run) => failedAttempts.has(run.activity_run_id))
+          .map((run) => run.activity_run_id),
+        failedTasks: [
+          ...taskBlocks(
+            tasksByRun.get(session.run_id) ?? [],
+            activityRuns,
+            false,
+          )
+            .filter(({ block }) => block.status === 'fail')
+            .map(({ block }) => block),
+          ...deriveGateOnlyFailedTasks([
+            ...(gatesByRun.get(session.run_id) ?? []),
+            ...(tasksByRun.get(session.run_id) ?? []),
+          ]),
+        ],
         exhaustedReturns: exhaustedReturns
           .filter(({ block }) => block.run_id === session.run_id)
           .map(({ block }) => block),

@@ -52,6 +52,8 @@ const session: SessionSummary = {
     },
   ],
   exhaustedReturns: [],
+  failedAttempts: [],
+  failedTasks: [],
   regressions: {},
   activity_run_count: 1,
   agents: [

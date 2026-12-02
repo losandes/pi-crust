@@ -32,6 +32,8 @@ const fixture = (
   total_cost: 0,
   total_tokens: 0,
   exhaustedReturns: [],
+  failedAttempts: [],
+  failedTasks: [],
   regressions: {},
   activity_run_count: 0,
   activityRuns: [],
@@ -340,6 +342,95 @@ for (const state of ['loading', 'empty', 'error'] as const) {
               : 'api unreachable — retrying offline',
         )
       })
+    },
+  )
+}
+
+for (const taskFailure of [true, false]) {
+  test(
+    [
+      `given a summary with ${taskFailure ? 'a failed task' : 'a failed replaced attempt'} @SC1 @SC3 @SC4`,
+      'when rendering the list with real cards and dots',
+      'it should draw ordered failures from the summary',
+    ].join(', '),
+    async () => {
+      // given
+      GlobalRegistrator.register()
+      const container = document.createElement('div')
+      const root = createRoot(container)
+      const build = {
+        activity_run_id: 'first',
+        run_id: 'run',
+        seq: 1,
+        name: 'build',
+        kind: 'agent' as const,
+        owner: 'builder',
+        description: '',
+        status: 'success' as const,
+        error: '',
+        started_at: '2026-01-01T00:00:01Z',
+        ended_at: '2026-01-01T00:00:02Z',
+      }
+      const session: SessionSummary = {
+        ...fixture('run', '/fixture', 'fixture'),
+        activityRuns: [
+          { ...build, status: taskFailure ? 'success' : 'superseded' },
+          {
+            ...build,
+            activity_run_id: 'second',
+            seq: 2,
+            started_at: '2026-01-01T00:00:03Z',
+          },
+        ],
+        failedAttempts: taskFailure ? [] : ['first'],
+        failedTasks: taskFailure
+          ? [
+              {
+                ...build,
+                activity_run_id: 'task:one',
+                name: 'verify-all',
+                kind: 'code',
+                status: 'fail',
+                started_at: '2026-01-01T00:00:02Z',
+              },
+            ]
+          : [],
+      }
+      const RealCard = createSessionCard({
+        useCardEvents: () => [],
+        archiveSession: async () => ({ ok: true, data: {} }),
+        ActivityRunDots,
+      })
+      const List = createSessionsList({
+        fetchSessions: async () => [session],
+        SessionCard: RealCard,
+      })
+      try {
+        // when
+        await act(() => {
+          root.render(<List />)
+        })
+        await waitFor(
+          () => container.querySelector('[title*="failed"]') !== null,
+        )
+        // then
+        const marks = [...container.querySelectorAll('[title]')].filter(
+          (el) =>
+            el.getAttribute('title')?.startsWith('build —') ||
+            el.getAttribute('title')?.startsWith('verify-all —'),
+        )
+        expect(marks.map((el) => el.textContent)).toEqual(
+          taskFailure ? ['●', '✗', '●'] : ['✗', '●'],
+        )
+        expect(marks[taskFailure ? 1 : 0]?.getAttribute('title')).toBe(
+          taskFailure
+            ? 'verify-all — repository task failed'
+            : 'build — failed, replaced by a later attempt',
+        )
+      } finally {
+        await act(() => root.unmount())
+        await GlobalRegistrator.unregister()
+      }
     },
   )
 }
