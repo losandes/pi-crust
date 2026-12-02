@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test'
 import { GlobalRegistrator } from '@happy-dom/global-registrator'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
-import type { ActivityRun } from '@/domains/activity-runs'
+import type { ActivityRun, Envelope } from '@/domains/activity-runs'
 import type { EventRow } from '@/domains/events'
 import type { SessionStatus } from '../typedefs/session'
 import type { TTrace } from '../usecases/use-trace'
@@ -168,73 +168,100 @@ for (const location of ['…/fixture', undefined]) {
   )
 }
 
-const regressionEvent = (
+const report = (
   id = 'build',
-  to = 'plan',
-  because = 'missing tests',
-): EventRow => ({
-  ...taskEvent(10, 'regression', '', 20, 20, id),
-  payload_json: JSON.stringify({ from: 'build', to, because }),
+  payload: unknown = {
+    regress_to: { activity: 'plan', because: 'missing tests' },
+  },
+  output_type = 'BuildOutput',
+): Envelope => ({
+  envelope_id: id,
+  run_id: 'run',
+  activity_run_id: id,
+  agent: 'builder',
+  output_type,
+  payload_json: JSON.stringify(payload),
+  valid: 1,
+  created_at: at(20),
 })
+const block = (container: HTMLDivElement, name: string) =>
+  container.querySelector<HTMLButtonElement>(`button[title^="${name} —"]`)
+const mark = (container: HTMLDivElement, name: string) =>
+  block(container, name)?.querySelector('span > span')
+const noticeText = (container: HTMLDivElement) =>
+  container.querySelector('[data-testid="regression-notice"]')?.textContent ??
+  ''
+const finding = `the manifest omits a caller ${'x'.repeat(600)}\nand a second line`
+const reason = `the plan omits the migration ${'y'.repeat(600)}\nand a second line`
 
-for (const status of ['success', 'fail'] as const) {
+for (const { name, status, payload, kind, glyph } of [
+  {
+    name: 'rejecting review',
+    status: 'success',
+    payload: { approved: false, blocking: [finding] },
+    kind: 'ReviewOutput',
+    glyph: '↶',
+  },
+  {
+    name: 'returning build',
+    status: 'success',
+    payload: { regress_to: { activity: 'plan', because: reason } },
+    kind: 'BuildOutput',
+    glyph: '↶',
+  },
+  {
+    name: 'failed returning build',
+    status: 'fail',
+    payload: { regress_to: { activity: 'plan', because: reason } },
+    kind: 'BuildOutput',
+    glyph: '✗',
+  },
+] as const) {
   test(
     [
-      `given two build runs with a ${status} asker`,
-      'when rendering its trace with the asker selected',
-      'it should distinguish that run and show its notice only for success',
+      `given a ${name}`,
+      'when rendering its selected trace block',
+      'it should replace only a successful choice and show its explanation',
     ].join(', '),
     async () => {
       // given
       const trace = {
         ...fixture(),
-        activityRuns: [
-          activity('build', 'agent', status, 80, 60),
-          {
-            ...activity('build', 'agent', 'success', 40, 20),
-            activity_run_id: 'build2',
-          },
-        ],
-        events: [regressionEvent()],
+        activityRuns: [activity('build', 'agent', status, 80, 60)],
+        events: [],
+        envelopes: [report('build', payload, kind)],
       }
       // when
       await withTrace(
         trace,
         (container) => {
-          const buttons = [
-            ...container.querySelectorAll('button[title^="build —"]'),
-          ]
-          const first = buttons[0]
-          const mark = first?.querySelector('span > span')
-          const notice = container.querySelector(
-            '[data-testid="regression-notice"]',
-          )
           // then
-          expect(mark?.textContent).toBe(status === 'success' ? '↶' : '✗')
+          expect(mark(container, 'build')?.textContent).toBe(glyph)
           expect(
-            mark?.classList.contains(
+            mark(container, 'build')?.classList.contains(
               status === 'success' ? 'text-warn' : 'text-red',
             ),
           ).toBe(true)
-          expect(buttons[1]?.querySelector('span > span')?.textContent).toBe(
-            '✓',
-          )
-          expect(
-            buttons[1]
-              ?.querySelector('span > span')
-              ?.classList.contains('text-green'),
-          ).toBe(true)
           if (status === 'success') {
-            expect(first?.getAttribute('title')).toBe(
-              'build — sent the run back to plan\nbuild description',
+            expect(block(container, 'build')?.textContent).not.toContain('✓')
+            expect(block(container, 'build')?.textContent).not.toContain('✗')
+            expect(block(container, 'build')?.title).toBe(
+              kind === 'ReviewOutput'
+                ? 'build — chose to send the run back: did not approve\nbuild description'
+                : 'build — chose to send the run back to plan\nbuild description',
             )
-            expect(notice?.textContent).toContain('missing tests')
-            expect(notice?.textContent).toContain('plan')
-            const detail = [...container.querySelectorAll('button')].find(
-              (button) => button.textContent === 'selected detail',
+            expect(noticeText(container)).toContain(
+              kind === 'ReviewOutput' ? finding : reason,
             )
-            expect(notice?.nextElementSibling).toBe(detail)
-          } else expect(notice).toBeNull()
+            expect(noticeText(container)).toContain(
+              kind === 'ReviewOutput'
+                ? 'no revising run answered this review'
+                : 'build asked to return to plan',
+            )
+          } else
+            expect(
+              container.querySelector('[data-testid="regression-notice"]'),
+            ).toBeNull()
         },
         'build',
       )
@@ -244,27 +271,185 @@ for (const status of ['success', 'fail'] as const) {
 
 test(
   [
-    'given two asking runs of build',
-    'when rendering their trace',
-    'it should keep each destination and reason separate',
+    'given approving and rejecting reviews followed by revise-plan',
+    'when selecting the rejecting review',
+    'it should show only its own complete findings and the revision',
   ].join(', '),
   async () => {
     // given
     const trace = {
       ...fixture(),
+      events: [],
       activityRuns: [
-        activity('build', 'agent', 'success', 80, 60),
-        {
-          ...activity('build', 'agent', 'success', 40, 20),
-          activity_run_id: 'build2',
-        },
+        activity('approve', 'agent', 'success', 90, 70),
+        activity('reject', 'agent', 'success', 89, 69),
+        activity('revise-plan', 'agent', 'success', 60, 40),
       ],
-      events: [
-        regressionEvent(),
-        {
-          ...regressionEvent('build2', 'request', 'wrong approach'),
-          rowid: 11,
+      envelopes: [
+        report('approve', { approved: true }, 'ReviewOutput'),
+        report(
+          'reject',
+          {
+            approved: false,
+            blocking: [finding, 'the rollback step is unspecified'],
+          },
+          'ReviewOutput',
+        ),
+      ],
+    }
+    // when
+    await withTrace(
+      trace,
+      (container) => {
+        // then
+        expect(mark(container, 'approve')?.textContent).toBe('✓')
+        expect(mark(container, 'reject')?.textContent).toBe('↶')
+        expect(noticeText(container)).toContain('reject did not approve')
+        expect(
+          [
+            ...container.querySelectorAll(
+              '[data-testid="regression-notice"] li',
+            ),
+          ].map((li) => li.textContent),
+        ).toEqual([finding, 'the rollback step is unspecified'])
+        expect(noticeText(container)).toContain('revise-plan redid the work')
+        expect(mark(container, 'revise-plan')?.textContent).toBe('✓')
+      },
+      'reject',
+    )
+  },
+)
+
+test(
+  [
+    'given two rejecting reviews with different findings',
+    'when selecting the first',
+    'it should show only that review findings',
+  ].join(', '),
+  async () => {
+    // given
+    const trace = {
+      ...fixture(),
+      events: [],
+      activityRuns: [
+        activity('first', 'agent', 'success', 90, 70),
+        activity('second', 'agent', 'success', 89, 69),
+        activity('revise', 'agent', 'success', 60, 40),
+      ],
+      envelopes: [
+        report(
+          'first',
+          { approved: false, blocking: [finding] },
+          'ReviewOutput',
+        ),
+        report(
+          'second',
+          { approved: false, blocking: ['other review only'] },
+          'ReviewOutput',
+        ),
+      ],
+    }
+    // when
+    await withTrace(
+      trace,
+      (container) => {
+        // then
+        expect(noticeText(container)).toContain(finding)
+        expect(noticeText(container)).not.toContain('other review only')
+        expect(noticeText(container)).toContain('revise redid the work')
+      },
+      'first',
+    )
+  },
+)
+
+for (const eventName of [
+  undefined,
+  'regression_exhausted',
+  'regression_refused',
+]) {
+  test(
+    [
+      `given a recorded return and ${eventName ?? 'no events'}`,
+      'when rendering the trace',
+      'it should mark the choice regardless of the outcome',
+    ].join(', '),
+    async () => {
+      // given
+      const trace = {
+        ...fixture(),
+        activityRuns: [activity('build', 'agent', 'success', 80, 60)],
+        envelopes: [report()],
+        events: eventName ? [taskEvent(10, eventName, '', 20, 20, '')] : [],
+      }
+      // when
+      await withTrace(
+        trace,
+        (container) => {
+          // then
+          expect(mark(container, 'build')?.textContent).toBe('↶')
+          expect(noticeText(container)).toContain('missing tests')
         },
+        'build',
+      )
+    },
+  )
+}
+
+test(
+  [
+    'given identical reports with or without event attribution',
+    'when rendering their traces',
+    'it should show identical marks titles and explanations',
+  ].join(', '),
+  async () => {
+    // given
+    const base = {
+      ...fixture(),
+      activityRuns: [activity('build', 'agent', 'success', 80, 60)],
+      envelopes: [report()],
+    }
+    const snapshots = new Map<string, unknown>()
+    // when
+    for (const id of ['build', ''])
+      await withTrace(
+        { ...base, events: [taskEvent(10, 'regression', '', 20, 20, id)] },
+        (container) => {
+          snapshots.set(id, [
+            mark(container, 'build')?.outerHTML,
+            block(container, 'build')?.title,
+            noticeText(container),
+          ])
+        },
+        'build',
+      )
+    // then
+    expect(snapshots.get('build')).toEqual(snapshots.get(''))
+  },
+)
+
+test(
+  [
+    'given a rejected review that also named plan',
+    'when selecting that review',
+    'it should show one mark with both explanations',
+  ].join(', '),
+  async () => {
+    // given
+    const trace = {
+      ...fixture(),
+      events: [],
+      activityRuns: [activity('review', 'agent', 'success', 80, 60)],
+      envelopes: [
+        report(
+          'review',
+          {
+            approved: false,
+            blocking: [finding],
+            regress_to: { activity: 'plan', because: reason },
+          },
+          'ReviewOutput',
+        ),
       ],
     }
     // when
@@ -273,87 +458,35 @@ test(
       (container) => {
         // then
         expect(
-          container.querySelectorAll(
-            'button[title^="build — sent the run back"]',
-          ),
-        ).toHaveLength(2)
+          block(container, 'review')?.textContent?.match(/↶/g),
+        ).toHaveLength(1)
+        expect(noticeText(container)).toContain(finding)
+        expect(noticeText(container)).toContain(
+          'review asked to return to plan',
+        )
+        expect(noticeText(container)).toContain(reason)
         expect(
-          container.querySelector('[data-testid="regression-notice"]')
-            ?.textContent,
-        ).toContain('wrong approach')
-        expect(
-          container.querySelector(
-            '[title^="build — sent the run back to plan"]',
-          ),
-        ).not.toBeNull()
-        expect(
-          container.querySelector(
-            '[title^="build — sent the run back to request"]',
-          ),
-        ).not.toBeNull()
+          container.querySelectorAll('[data-testid="regression-notice"]'),
+        ).toHaveLength(1)
       },
-      'build2',
+      'review',
     )
   },
 )
 
-for (const selected of [undefined, 'prepare']) {
-  test(
-    [
-      `given ignored regression requests and selected ${selected}`,
-      'when rendering the trace',
-      'it should preserve every block mark and title without a notice',
-    ].join(', '),
-    async () => {
-      // given
-      const trace = fixture()
-      const ignored = [
-        { ...regressionEvent(), name: 'regression_refused' },
-        { ...regressionEvent(), name: 'regression_exhausted' },
-        regressionEvent(''),
-      ]
-      const marks = (container: HTMLDivElement) =>
-        [...container.querySelectorAll('button[title]')].map((button) => [
-          button.getAttribute('title'),
-          button.querySelector('span > span')?.outerHTML,
-        ])
-      let baseline: ReturnType<typeof marks> = []
-      await withTrace(
-        { ...trace, events: [] },
-        (container) => {
-          baseline = marks(container)
-        },
-        selected,
-      )
-      // when
-      await withTrace(
-        { ...trace, events: ignored },
-        (container) => {
-          // then
-          expect(marks(container)).toEqual(baseline)
-          expect(
-            container.querySelector('[data-testid="regression-notice"]'),
-          ).toBeNull()
-          expect(container.textContent).not.toContain('↶')
-        },
-        selected,
-      )
-    },
-  )
-}
-
 for (const selected of [undefined, 'plan']) {
   test(
     [
-      `given a regression and selected ${selected}`,
-      'when the asker is not selected',
-      'it should retain the regression mark without showing its notice',
+      `given a marked report with selected ${selected}`,
+      'when the marked Activity is not selected',
+      'it should retain its mark without a notice',
     ].join(', '),
     async () => {
       // given
       const trace = {
         ...fixture(),
-        events: [regressionEvent()],
+        events: [],
+        envelopes: [report()],
         activityRuns: [
           activity('build', 'agent', 'success', 80, 60),
           activity('plan', 'agent', 'success', 50, 30),
@@ -364,11 +497,7 @@ for (const selected of [undefined, 'plan']) {
         trace,
         (container) => {
           // then
-          expect(
-            container
-              .querySelector('button[title^="build —"]')
-              ?.querySelector('span > span')?.textContent,
-          ).toBe('↶')
+          expect(mark(container, 'build')?.textContent).toBe('↶')
           expect(
             container.querySelector('[data-testid="regression-notice"]'),
           ).toBeNull()
@@ -382,7 +511,7 @@ for (const selected of [undefined, 'plan']) {
 test(
   [
     'given a mounted trace before a regression',
-    'when one trace commit adds the event and started destination',
+    'when one trace commit adds the report and started destination',
     'it should update the mark without remounting and never show the new row alone',
   ].join(', '),
   async () => {
@@ -422,7 +551,7 @@ test(
       // when
       trace = {
         ...trace,
-        events: [regressionEvent()],
+        envelopes: [report()],
         activityRuns: [
           ...trace.activityRuns,
           activity('plan', 'agent', 'running', 10, 0),

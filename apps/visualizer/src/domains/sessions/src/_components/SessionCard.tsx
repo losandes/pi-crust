@@ -1,6 +1,5 @@
 import { useMemo } from 'react'
 import type { ActivityRunDots as LiveActivityRunDots } from '@/domains/activity-runs'
-import { deriveRegressions } from '@/domains/activity-runs/trace'
 import { agentColor, dotColor, eventLabel } from '@/domains/events'
 import { StatChip, StatusChip } from '@/lib/_components'
 import { cx } from '@/lib/cx'
@@ -70,7 +69,10 @@ export const createSessionCard =
   }>) => {
     const running = session.status === 'running'
     const events = useCardEvents(session.run_id, running, session.workspace)
-    const regressions = useMemo(() => deriveRegressions(events), [events])
+    const regressions = useMemo(
+      () => new Map(Object.entries(session.regressions)),
+      [session.regressions],
+    )
 
     /**
      * The card is an <a> and the button lives inside it, so the click must not

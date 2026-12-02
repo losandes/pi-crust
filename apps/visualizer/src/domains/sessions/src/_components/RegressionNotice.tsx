@@ -6,11 +6,13 @@ import {
 type TRegressionNoticeProps = Readonly<{
   name: string
   regression: TRegression
+  revisedBy: string | undefined
 }>
 
 export const RegressionNotice = ({
   name,
   regression,
+  revisedBy,
 }: TRegressionNoticeProps) => (
   <div
     data-testid="regression-notice"
@@ -20,12 +22,40 @@ export const RegressionNotice = ({
       {REGRESSION_GLYPH}
     </span>
     <div className="min-w-0">
-      <p>
-        {name} sent the run back to {regression.to}
-      </p>
-      <p className="whitespace-pre-wrap">
-        {regression.because || 'no reason recorded'}
-      </p>
+      {regression.rejected && (
+        <>
+          <p>{name} did not approve</p>
+          {regression.blocking.length > 0 ? (
+            <ul>
+              {regression.blocking.map((finding, index) => (
+                // biome-ignore lint/suspicious/noArrayIndexKey: recorded findings have no ids and may repeat; these list items carry no state.
+                <li key={`${index}:${finding}`} className="whitespace-pre-wrap">
+                  {finding}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p>no blocking findings recorded</p>
+          )}
+          <p>
+            {revisedBy === undefined
+              ? 'no revising run answered this review'
+              : `${revisedBy} redid the work`}
+          </p>
+        </>
+      )}
+      {regression.to !== '' && (
+        <>
+          <p>
+            {name} asked to return to {regression.to}
+          </p>
+          <p className="whitespace-pre-wrap">
+            {regression.because.trim()
+              ? regression.because
+              : 'no reason recorded'}
+          </p>
+        </>
+      )}
     </div>
   </div>
 )

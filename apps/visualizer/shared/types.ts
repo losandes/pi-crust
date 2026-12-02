@@ -90,11 +90,19 @@ export interface Session {
   workspace: string
 }
 
+/** The choice a report made, without its findings or reason. */
+export type RegressionMark = Readonly<{
+  rejected: boolean
+  to: string
+}>
+
 /**
  * A session row with its activityRuns embedded, so the L1 table draws the
  * mini-progress dots without a second request per row.
  */
 export interface SessionSummary extends Session {
+  /** Keyed by activity_run_id; report choices without their text. */
+  regressions: Record<string, RegressionMark>
   /** Full activityRun rows, ordered by seq — one dot each. */
   activityRuns: ActivityRun[]
   activity_run_count: number

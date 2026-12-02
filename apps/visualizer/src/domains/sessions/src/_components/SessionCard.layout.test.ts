@@ -72,7 +72,9 @@ for (const theme of ['dark', 'light', 'dracula', 'high-contrast']) {
       // given
       await withCards('xl', async (page) => {
         await page
-          .locator('#regression [title="plan — sent the run back to request"]')
+          .locator(
+            '#regression [title="plan — chose to send the run back to request"]',
+          )
           .waitFor()
         await page.evaluate(
           (theme) => document.documentElement.setAttribute('data-theme', theme),
@@ -82,7 +84,9 @@ for (const theme of ['dark', 'light', 'dracula', 'high-contrast']) {
         await settleTransitions(page)
         // when
         const result = await page
-          .locator('#regression [title="plan — sent the run back to request"]')
+          .locator(
+            '#regression [title="plan — chose to send the run back to request"]',
+          )
           .evaluate((mark) => {
             const style = getComputedStyle(mark)
             const pixels = (glyph: string) => {

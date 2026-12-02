@@ -735,7 +735,9 @@ for (const recorded of ['absent', 'empty', 'recorded', 'null'] as const) {
       const reader = new PiCrustDb(path)
       try {
         // when
-        const rows = [reader.sessions()[0], reader.session('old')]
+        const summaries = reader.sessions()
+        const rows = [summaries[0], reader.session('old')]
+        expect(summaries[0]?.regressions).toEqual({})
         // then
         for (const row of rows) {
           expect(row?.repository).toBe(
@@ -757,3 +759,253 @@ for (const recorded of ['absent', 'empty', 'recorded', 'null'] as const) {
     },
   )
 }
+
+const choiceEnvelope = (
+  id: string,
+  runId = 'r1',
+  payload: unknown = { approved: false },
+) => ({
+  envelope_id: `e-${id}`,
+  run_id: runId,
+  activity_run_id: id,
+  agent: 'reviewer',
+  output_type: 'ReviewOutput',
+  payload_json: JSON.stringify(payload),
+  valid: 1,
+  created_at: '2026-01-01T00:00:00Z',
+})
+
+test(
+  [
+    'given a rejecting review and a build return',
+    'when listing their session',
+    'it should embed only the two mark fields',
+  ].join(', '),
+  () => {
+    // given
+    using fixture = databaseFixture(fixtureDbPath())
+    const path = fixture.path
+    insertSession(path, { run_id: 'r1' })
+    insertActivityRun(path, {
+      run_id: 'r1',
+      activity_run_id: 'review',
+      status: 'success',
+    })
+    insertActivityRun(path, {
+      run_id: 'r1',
+      activity_run_id: 'build',
+      status: 'success',
+    })
+    insertEnvelope(
+      path,
+      choiceEnvelope('review', 'r1', {
+        approved: false,
+        blocking: ['private findings'],
+      }),
+    )
+    insertEnvelope(path, {
+      ...choiceEnvelope('build', 'r1', {
+        regress_to: { activity: 'plan', because: 'private reason' },
+      }),
+      output_type: 'BuildOutput',
+    })
+    const reader = new PiCrustDb(path)
+    try {
+      // when
+      const actual = reader.sessions()
+      // then
+      expect(actual[0]?.regressions).toEqual({
+        review: { rejected: true, to: '' },
+        build: { rejected: false, to: 'plan' },
+      })
+    } finally {
+      reader.close()
+    }
+  },
+)
+
+test(
+  [
+    'given an approving review and a session without reports',
+    'when listing sessions',
+    'it should return empty mark records',
+  ].join(', '),
+  () => {
+    // given
+    using fixture = databaseFixture(fixtureDbPath())
+    const path = fixture.path
+    insertSession(path, { run_id: 'r1' })
+    insertSession(path, { run_id: 'r2' })
+    insertActivityRun(path, {
+      run_id: 'r1',
+      activity_run_id: 'review',
+      status: 'success',
+    })
+    insertEnvelope(path, choiceEnvelope('review', 'r1', { approved: true }))
+    const reader = new PiCrustDb(path)
+    try {
+      // when
+      const actual = reader.sessions()
+      // then
+      expect(actual.map((row) => row.regressions)).toEqual([{}, {}])
+    } finally {
+      reader.close()
+    }
+  },
+)
+
+test(
+  [
+    'given two listed runs with rejecting reviews',
+    'when listing sessions',
+    'it should keep each run choices separate',
+  ].join(', '),
+  () => {
+    // given
+    using fixture = databaseFixture(fixtureDbPath())
+    const path = fixture.path
+    for (const id of ['r1', 'r2']) {
+      insertSession(path, { run_id: id })
+      insertActivityRun(path, {
+        run_id: id,
+        activity_run_id: `${id}-review`,
+        status: 'success',
+      })
+      insertEnvelope(path, choiceEnvelope(`${id}-review`, id))
+    }
+    const reader = new PiCrustDb(path)
+    try {
+      // when
+      const actual = reader.sessions()
+      // then
+      for (const row of actual)
+        expect(row.regressions).toEqual({
+          [`${row.run_id}-review`]: { rejected: true, to: '' },
+        })
+    } finally {
+      reader.close()
+    }
+  },
+)
+
+test(
+  [
+    'given an invalid retry after a valid rejecting review',
+    'when listing sessions',
+    'it should retain the last valid choice',
+  ].join(', '),
+  () => {
+    // given
+    using fixture = databaseFixture(fixtureDbPath())
+    const path = fixture.path
+    insertSession(path, { run_id: 'r1' })
+    insertActivityRun(path, {
+      run_id: 'r1',
+      activity_run_id: 'review',
+      status: 'success',
+    })
+    insertEnvelope(path, choiceEnvelope('review'))
+    insertEnvelope(path, {
+      ...choiceEnvelope('review', 'r1', { approved: true }),
+      envelope_id: 'invalid',
+      valid: 0,
+      created_at: '2026-01-01T00:00:01Z',
+    })
+    const reader = new PiCrustDb(path)
+    try {
+      // when
+      const actual = reader.sessions()
+      // then
+      expect(actual[0]?.regressions).toEqual({
+        review: { rejected: true, to: '' },
+      })
+    } finally {
+      reader.close()
+    }
+  },
+)
+
+for (const nextStarted of [true, false]) {
+  test(
+    [
+      `given a rejecting review and ${nextStarted ? 'the next Activity started' : 'the run ended'}`,
+      'when reading one session summary',
+      'it should hold the latest statuses and review choice together',
+    ].join(', '),
+    () => {
+      // given
+      using fixture = databaseFixture(fixtureDbPath())
+      const path = fixture.path
+      insertSession(path, {
+        run_id: 'r1',
+        status: nextStarted ? 'running' : 'fail',
+        ended_at: nextStarted ? '' : '2026-01-01T00:00:02Z',
+      })
+      insertActivityRun(path, {
+        run_id: 'r1',
+        activity_run_id: 'review',
+        status: 'success',
+        seq: 1,
+      })
+      insertEnvelope(path, choiceEnvelope('review'))
+      if (nextStarted)
+        insertActivityRun(path, {
+          run_id: 'r1',
+          activity_run_id: 'revision',
+          name: 'revise-plan',
+          status: 'running',
+          seq: 2,
+        })
+      const reader = new PiCrustDb(path)
+      try {
+        // when
+        const actual = reader.sessions()[0]
+        // then
+        expect(actual?.status).toBe(nextStarted ? 'running' : 'fail')
+        expect(
+          actual?.activityRuns.find((row) => row.activity_run_id === 'review')
+            ?.status,
+        ).toBe('success')
+        expect(actual?.regressions).toEqual({
+          review: { rejected: true, to: '' },
+        })
+        if (nextStarted)
+          expect(actual?.activityRuns.at(-1)?.status).toBe('running')
+        else expect(actual?.ended_at).toBe('2026-01-01T00:00:02Z')
+      } finally {
+        reader.close()
+      }
+    },
+  )
+}
+
+test(
+  [
+    'given recorded envelopes',
+    'when listing sessions',
+    'it should leave every report byte unchanged',
+  ].join(', '),
+  () => {
+    // given
+    using fixture = databaseFixture(fixtureDbPath())
+    const path = fixture.path
+    insertSession(path, { run_id: 'r1' })
+    insertActivityRun(path, {
+      run_id: 'r1',
+      activity_run_id: 'review',
+      status: 'success',
+    })
+    const inserted = choiceEnvelope('review')
+    insertEnvelope(path, inserted)
+    const reader = new PiCrustDb(path)
+    try {
+      // when
+      reader.sessions()
+      const actual = reader.envelopes('r1')
+      // then
+      expect(actual).toEqual([inserted])
+    } finally {
+      reader.close()
+    }
+  },
+)

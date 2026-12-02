@@ -14,7 +14,7 @@ const Dots: Parameters<typeof createSessionCard>[0]['ActivityRunDots'] = ({
     {activityRuns.length} activities
     {[...regressions].map(([id, regression]) => (
       <span key={id} data-testid={`regression-${id}`}>
-        {regression.to}
+        {regression.rejected ? 'rejected' : regression.to}
       </span>
     ))}
   </span>
@@ -22,9 +22,37 @@ const Dots: Parameters<typeof createSessionCard>[0]['ActivityRunDots'] = ({
 
 test(
   [
-    'given card events naming a regression asker',
+    'given summary choices for a review and a build',
     'when rendering the card',
-    'it should pass its attributed destination to the dots',
+    'it should pass both choices to the dots',
+  ].join(', '),
+  async () => {
+    // given
+    const session = {
+      ...fixture(),
+      regressions: {
+        a0: { rejected: true, to: '' },
+        a1: { rejected: false, to: 'plan' },
+      },
+    }
+    // when
+    await withCard(session, [], false, (container) => {
+      // then
+      expect(
+        container.querySelector('[data-testid="regression-a0"]')?.textContent,
+      ).toBe('rejected')
+      expect(
+        container.querySelector('[data-testid="regression-a1"]')?.textContent,
+      ).toBe('plan')
+    })
+  },
+)
+
+test(
+  [
+    'given card events alongside an empty summary choice record',
+    'when rendering the card',
+    'it should pass exactly the summary choices to the dots',
   ].join(', '),
   async () => {
     // given
@@ -39,8 +67,8 @@ test(
     await withCard(fixture(), events, false, (container) => {
       // then
       expect(
-        container.querySelector('[data-testid="regression-a0"]')?.textContent,
-      ).toBe('plan')
+        container.querySelectorAll('[data-testid^="regression-"]'),
+      ).toHaveLength(0)
     })
   },
 )
@@ -67,6 +95,7 @@ const fixture = (): SessionSummary => ({
   total_tokens: 100,
   archived: 0,
   engineer: 'tester',
+  regressions: {},
   activity_run_count: 5,
   activityRuns: Array.from({ length: 5 }, (_, i) => ({
     activity_run_id: `a${i}`,

@@ -4,15 +4,63 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { RegressionNotice } from './RegressionNotice'
 
-for (const because of [
-  '',
-  `First paragraph ${'x'.repeat(600)}\nSecond paragraph`,
+const longFinding = `First finding ${'x'.repeat(600)}\nSecond paragraph`
+const longReason = `First reason ${'y'.repeat(600)}\nSecond paragraph`
+for (const { label, rejected, blocking, to, because, revisedBy } of [
+  {
+    label: 'review findings and revision',
+    rejected: true,
+    blocking: [longFinding, 'second finding'],
+    to: '',
+    because: '',
+    revisedBy: 'revise-plan',
+  },
+  {
+    label: 'review with no findings or revision',
+    rejected: true,
+    blocking: [],
+    to: '',
+    because: '',
+    revisedBy: undefined,
+  },
+  {
+    label: 'return with complete reason',
+    rejected: false,
+    blocking: [],
+    to: 'plan',
+    because: longReason,
+    revisedBy: undefined,
+  },
+  {
+    label: 'return without reason',
+    rejected: false,
+    blocking: [],
+    to: 'plan',
+    because: '',
+    revisedBy: undefined,
+  },
+  {
+    label: 'return with blank reason',
+    rejected: false,
+    blocking: [],
+    to: 'plan',
+    because: ' \n ',
+    revisedBy: undefined,
+  },
+  {
+    label: 'review and return together',
+    rejected: true,
+    blocking: [longFinding],
+    to: 'plan',
+    because: longReason,
+    revisedBy: 'revise',
+  },
 ]) {
   test(
     [
-      `given a regression with ${because ? 'a complete multiline' : 'no'} reason`,
+      `given ${label}`,
       'when rendering its notice',
-      'it should expose the destination and recorded reason without hovering',
+      'it should explain the complete choice without hovering',
     ].join(', '),
     async () => {
       // given
@@ -24,8 +72,9 @@ for (const because of [
         await act(() =>
           root.render(
             <RegressionNotice
-              name="build"
-              regression={{ to: 'plan', because }}
+              name="review"
+              regression={{ rejected, blocking, to, because }}
+              revisedBy={revisedBy}
             />,
           ),
         )
@@ -34,10 +83,42 @@ for (const because of [
         )
         const glyph = notice?.querySelector('[aria-hidden="true"]')
         // then
-        expect(notice?.textContent).toContain('build sent the run back to plan')
-        expect(notice?.textContent).toContain(because || 'no reason recorded')
         expect(glyph?.textContent).toBe('↶')
         expect(glyph?.classList.contains('text-warn')).toBe(true)
+        if (rejected) {
+          expect(notice?.textContent).toContain('review did not approve')
+          expect(
+            [...container.querySelectorAll('li')].map(
+              (item) => item.textContent,
+            ),
+          ).toEqual(blocking)
+          for (const item of container.querySelectorAll('li'))
+            expect(item.classList.contains('whitespace-pre-wrap')).toBe(true)
+          if (!blocking.length)
+            expect(notice?.textContent).toContain(
+              'no blocking findings recorded',
+            )
+          expect(notice?.textContent).toContain(
+            revisedBy
+              ? `${revisedBy} redid the work`
+              : 'no revising run answered this review',
+          )
+        }
+        if (to) {
+          expect(notice?.textContent).toContain(
+            'review asked to return to plan',
+          )
+          expect(notice?.textContent).toContain(
+            because.trim() ? because : 'no reason recorded',
+          )
+          expect(
+            container.querySelector('p.whitespace-pre-wrap')?.textContent,
+          ).toBe(because.trim() ? because : 'no reason recorded')
+        }
+        if (rejected && to)
+          expect((notice?.textContent ?? '').indexOf(longFinding)).toBeLessThan(
+            (notice?.textContent ?? '').indexOf('asked to return'),
+          )
       } finally {
         await act(() => root.unmount())
         await GlobalRegistrator.unregister()

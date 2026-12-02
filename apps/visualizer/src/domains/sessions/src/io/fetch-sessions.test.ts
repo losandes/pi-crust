@@ -273,3 +273,26 @@ test(
     ).rejects.toBe(failure)
   },
 )
+
+test(
+  [
+    'given summary regression marks with path redaction on',
+    'when fetching the list',
+    'it should preserve the marks unchanged',
+  ].join(', '),
+  async () => {
+    // given
+    const store = createRedactionStore({
+      fetchHealth: async () => ({ redact_paths: true, home_dir: '/Users/ada' }),
+    })
+    const regressions = {
+      review: { rejected: true, to: '' },
+      build: { rejected: false, to: 'plan' },
+    }
+    const request = async () => Response.json([{ ...rows[0], regressions }])
+    // when
+    const actual = await createFetchSessions(store, request)()
+    // then
+    expect(actual[0]?.regressions).toEqual(regressions)
+  },
+)
