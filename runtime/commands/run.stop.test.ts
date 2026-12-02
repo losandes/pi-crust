@@ -211,9 +211,12 @@ for (const late of [false, true]) {
         expect(alive(unrelated.pid ?? 0)).toBe(true)
         if (late) {
           expect(fixture.log('pids.log')).toHaveLength(1)
+          const latePids = fixture.log('pids.log').map(Number)
           expect(
-            fixture.log('pids.log').every((pid) => !alive(Number(pid))),
-          ).toBe(true)
+            processRows().filter(
+              (row) => latePids.includes(row.pid) && !row.zombie,
+            ),
+          ).toEqual([])
         }
       } finally {
         if (unrelated.pid)

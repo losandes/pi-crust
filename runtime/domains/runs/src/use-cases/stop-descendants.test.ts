@@ -161,10 +161,66 @@ test(
   },
 )
 
-for (const lateChild of [false, true]) {
+for (const phase of ['SIGTERM', 'SIGKILL'] as const) {
+  test(
+    [
+      `given a transient empty process scan after ${phase}`,
+      'when a new child remains in the target group',
+      'it should discover and stop that child before returning',
+    ].join(', '),
+    () => {
+      // given
+      let time = 0
+      let scans = 0
+      let hidChild = false
+      let childAlive = true
+      const signals = new Map<string, number>()
+      const list = () => {
+        scans += 1
+        if (scans === 1) return [row(2, 1)]
+        if (phase === 'SIGKILL' && !signals.has('SIGKILL:2')) return [row(2, 1)]
+        if (!hidChild) {
+          hidChild = true
+          return []
+        }
+        return childAlive ? [row(3, 1, 2), row(9, 1, 9)] : [row(9, 1, 9)]
+      }
+      // when
+      const outcome = stopDescendants({
+        list,
+        kill: (pid, signal) => {
+          signals.set(`${signal}:${pid}`, time)
+          if (pid === 3 && signal === 'SIGKILL') childAlive = false
+        },
+        now: () => time,
+        sleep: (ms) => {
+          time += ms
+        },
+      })(1)
+      // then
+      expect(childAlive).toBe(false)
+      expect(signals.has('SIGKILL:3')).toBe(true)
+      expect(signals.has('SIGTERM:3')).toBe(phase === 'SIGTERM')
+      expect(signals.has('SIGTERM:9')).toBe(false)
+      expect(signals.has('SIGKILL:9')).toBe(false)
+      expect(outcome).toEqual({
+        signalled: phase === 'SIGTERM' ? 2 : 1,
+        killed: phase === 'SIGTERM' ? 1 : 2,
+        survivors: [],
+      })
+      expect(time).toBeLessThanOrEqual(STOP_GRACE_MS + STOP_KILL_CONFIRM_MS)
+    },
+  )
+}
+
+for (const { lateChild, missScan } of [
+  { lateChild: false, missScan: false },
+  { lateChild: true, missScan: false },
+  { lateChild: true, missScan: true },
+]) {
   test.skipIf(SKIP_INTEGRATION)(
     [
-      `given a real detached child group with late child ${lateChild}`,
+      `given a real detached child group with late child ${lateChild} and missed scan ${missScan}`,
       'when its root descendants are stopped',
       'it should end the group and preserve an unrelated process',
     ].join(', '),
@@ -199,9 +255,14 @@ for (const lateChild of [false, true]) {
               (row) => row.pid === pids()[0] && row.pgid === row.pid,
             ),
         )
+        const list = resolveOsProcesses(spawnSync)
+        let scans = 0
         // when
         const outcome = stopDescendants({
-          list: resolveOsProcesses(spawnSync),
+          list: () => {
+            scans += 1
+            return missScan && scans === 2 ? [] : list()
+          },
           kill: (pid, signal) => {
             safeParseSettlement(() => process.kill(pid, signal))
           },
@@ -211,11 +272,14 @@ for (const lateChild of [false, true]) {
           },
         })(root.pid ?? 0)
         // then
+        if (lateChild) {
+          await waitFor(() => pids().length === 3)
+          expect(pids()).toHaveLength(3)
+        }
         expect(pids().every((pid) => !alive(pid))).toBe(true)
         expect(alive(unrelated.pid ?? 0)).toBe(true)
         expect(outcome.survivors).toEqual([])
-        if (lateChild) expect(pids()).toHaveLength(3)
-        else expect(outcome.killed).toBeGreaterThan(0)
+        if (!lateChild) expect(outcome.killed).toBeGreaterThan(0)
       } finally {
         for (const pid of [root.pid, unrelated.pid, ...pids()])
           if (pid) safeParseSettlement(() => process.kill(pid, 'SIGKILL'))

@@ -66,14 +66,23 @@ export const stopDescendants =
       signalled.add(pid)
     }
     targets.pids.forEach(terminate)
+    const confirmedList = (deadline: number): readonly TOsProcess[] => {
+      const listed = ports.list()
+      if (survivorsOf(listed, targets).length > 0) return listed
+      // A process scan can miss an exiting parent and its newly forked child.
+      // Confirm an empty scan before declaring the target groups gone.
+      const remaining = deadline - ports.now()
+      if (remaining > 0) ports.sleep(Math.min(STOP_POLL_MS, remaining))
+      return ports.list()
+    }
     const graceEnd = ports.now() + STOP_GRACE_MS
     // This cursor follows successive OS snapshots while the event loop is blocked.
-    let rows = ports.list()
+    let rows = confirmedList(graceEnd)
     while (survivorsOf(rows, targets).length > 0) {
       survivorsOf(rows, targets).forEach(terminate)
       if (ports.now() >= graceEnd) break
       ports.sleep(STOP_POLL_MS)
-      rows = ports.list()
+      rows = confirmedList(graceEnd)
     }
     const killRemaining = () => {
       const survivors = survivorsOf(rows, targets)
@@ -91,7 +100,7 @@ export const stopDescendants =
     const confirmEnd = ports.now() + STOP_KILL_CONFIRM_MS
     while (survivorsOf(rows, targets).length > 0) {
       killRemaining()
-      rows = ports.list()
+      rows = confirmedList(confirmEnd)
       if (survivorsOf(rows, targets).length === 0 || ports.now() >= confirmEnd)
         break
       ports.sleep(STOP_POLL_MS)
