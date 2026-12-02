@@ -1,11 +1,13 @@
-import { expect, test } from 'bun:test'
+import { expect, spyOn, test } from 'bun:test'
 import { GlobalRegistrator } from '@happy-dom/global-registrator'
 import { act, type ComponentProps } from 'react'
 import { createRoot } from 'react-dom/client'
+import { ActivityRunDots } from '@/domains/activity-runs/trace'
+import { PollIntervalContext } from '@/lib/polling'
 import type { fetchSessions } from '../io/fetch-sessions'
 import { FILTER_STORAGE_KEY } from '../state/filters-store'
 import type { SessionSummary } from '../typedefs/session'
-import type { createSessionCard } from './SessionCard'
+import { createSessionCard } from './SessionCard'
 import { createSessionsList } from './SessionsList'
 
 const fixture = (
@@ -29,6 +31,7 @@ const fixture = (
   ended_at: '',
   total_cost: 0,
   total_tokens: 0,
+  regressions: {},
   activity_run_count: 0,
   activityRuns: [],
   agents: [],
@@ -336,6 +339,138 @@ for (const state of ['loading', 'empty', 'error'] as const) {
               : 'api unreachable — retrying offline',
         )
       })
+    },
+  )
+}
+
+const waitFor = async (predicate: () => boolean) => {
+  for (let attempt = 0; attempt < 200 && !predicate(); attempt += 1) {
+    await act(() => new Promise<void>((resolve) => setTimeout(resolve, 5)))
+  }
+  expect(predicate()).toBe(true)
+}
+
+for (const nextStarted of [true, false]) {
+  test(
+    [
+      `given a live list before ${nextStarted ? 'the next Activity starts' : 'the run ends'}`,
+      'when the next summary response arrives',
+      'it should commit the choice with every displayed status and make no extra request',
+    ].join(', '),
+    async () => {
+      // given
+      GlobalRegistrator.register()
+      const container = document.createElement('div')
+      document.body.appendChild(container)
+      const root = createRoot(container)
+      const fetchSpy = spyOn(globalThis, 'fetch')
+      const pending = new Map<number, (rows: SessionSummary[]) => void>()
+      const fetcher: typeof fetchSessions = () =>
+        new Promise((resolve) => {
+          pending.set(pending.size, resolve)
+        })
+      const Card = createSessionCard({
+        useCardEvents: () => [],
+        archiveSession: async () => ({ ok: true, data: {} }),
+        ActivityRunDots,
+      })
+      const List = createSessionsList({
+        fetchSessions: fetcher,
+        SessionCard: Card,
+      })
+      const review = {
+        activity_run_id: 'review',
+        run_id: 'live',
+        seq: 1,
+        name: 'plan-readiness',
+        kind: 'agent' as const,
+        owner: 'reviewer',
+        description: '',
+        status: 'running' as const,
+        error: '',
+        started_at: '2026-01-01T00:00:00Z',
+        ended_at: '',
+      }
+      const first: SessionSummary = {
+        ...fixture('live', '/fixture', '…/fixture'),
+        status: 'running',
+        started_at: review.started_at,
+        activityRuns: [review],
+        activity_run_count: 1,
+      }
+      const second: SessionSummary = {
+        ...first,
+        status: nextStarted ? 'running' : 'fail',
+        activityRuns: [
+          { ...review, status: 'success' },
+          ...(nextStarted
+            ? [
+                {
+                  ...review,
+                  activity_run_id: 'revision',
+                  seq: 2,
+                  name: 'revise-plan',
+                  status: 'running' as const,
+                  started_at: '2026-01-01T00:00:01Z',
+                },
+              ]
+            : []),
+        ],
+        regressions: { review: { rejected: true, to: '' } },
+      }
+      const violations = new Map<number, string>()
+      const conditionShown = () =>
+        nextStarted
+          ? container.querySelector('[title="revise-plan — running"]') !== null
+          : [...container.querySelectorAll('span')].some(
+              (span) => span.textContent === 'fail',
+            )
+      const choice = () =>
+        container.querySelector('[title^="plan-readiness —"]')
+      const observer = new MutationObserver(() => {
+        if (conditionShown() && choice()?.textContent !== '↶')
+          violations.set(violations.size, 'status preceded choice')
+      })
+      try {
+        await act(() =>
+          root.render(
+            <PollIntervalContext.Provider value={5}>
+              <List />
+            </PollIntervalContext.Provider>,
+          ),
+        )
+        await waitFor(() => pending.has(0))
+        await act(() => pending.get(0)?.([first]))
+        await waitFor(
+          () => choice()?.getAttribute('title') === 'plan-readiness — running',
+        )
+        observer.observe(container, {
+          subtree: true,
+          childList: true,
+          characterData: true,
+          attributes: true,
+        })
+        await waitFor(() => pending.has(1))
+        expect(choice()?.textContent).toBe('◐')
+        expect(conditionShown()).toBe(false)
+        // when
+        await act(() => pending.get(1)?.([second]))
+        await waitFor(conditionShown)
+        // then
+        expect(choice()?.textContent).toBe('↶')
+        expect(choice()?.classList.contains('text-warn')).toBe(true)
+        expect(choice()?.getAttribute('title')).toBe(
+          'plan-readiness — chose to send the run back: did not approve',
+        )
+        expect([...violations.values()]).toEqual([])
+        expect(fetchSpy).not.toHaveBeenCalled()
+      } finally {
+        observer.disconnect()
+        fetchSpy.mockRestore()
+        await act(() => root.unmount())
+        container.remove()
+        await GlobalRegistrator.unregister()
+      }
     },
   )
 }

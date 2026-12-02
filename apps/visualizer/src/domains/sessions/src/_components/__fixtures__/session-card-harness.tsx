@@ -51,6 +51,7 @@ const session: SessionSummary = {
       ended_at: new Date(now).toISOString(),
     },
   ],
+  regressions: {},
   activity_run_count: 1,
   agents: [
     {
@@ -90,31 +91,20 @@ for (const variant of ['regression', 'success'] as const) {
   const Component = createSessionCard({
     ActivityRunDots,
     archiveSession: async () => ({ ok: true, data: {} }),
-    useCardEvents: () =>
-      variant === 'success'
-        ? []
-        : [
-            {
-              rowid: 1,
-              event_id: 'regression',
-              run_id: session.run_id,
-              activity_run_id: 'ar1',
-              parent_id: '',
-              type: 'log',
-              name: 'regression',
-              payload_json:
-                '{"from":"plan","to":"request","because":"missing tests"}',
-              tokens: 0,
-              started_at: session.started_at,
-              ended_at: session.ended_at,
-            },
-          ],
+    useCardEvents: () => [],
   })
   const parent = document.getElementById(variant)
   if (parent)
     createRoot(parent).render(
       <Component
-        session={session}
+        session={
+          variant === 'regression'
+            ? {
+                ...session,
+                regressions: { ar1: { rejected: false, to: 'request' } },
+              }
+            : session
+        }
         nowMs={now}
         workspaceRole="blue"
         onArchived={() => {}}

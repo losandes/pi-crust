@@ -224,19 +224,27 @@ const events = [
   ended_at: at(time),
 }))
 
-const regressionEvent = {
+const regressionEnvelope = {
+  envelope_id: 'choice',
+  run_id: runId,
+  activity_run_id: 'build',
+  agent: 'builder',
+  output_type: 'BuildOutput',
+  valid: 1,
+  payload_json: JSON.stringify({
+    regress_to: { activity: 'plan', because: 'the plan omits the migration' },
+  }),
+  created_at: at(1),
+}
+const endEvent = {
   rowid: events.length + 1,
-  event_id: 'regression-event',
+  event_id: 'build-ended',
   run_id: runId,
   activity_run_id: 'build',
   parent_id: '',
-  type: 'log',
-  name: 'regression',
-  payload_json: JSON.stringify({
-    from: 'build',
-    to: 'plan',
-    because: 'the plan omits the migration',
-  }),
+  type: 'activity_run_end',
+  name: 'build',
+  payload_json: '{}',
   tokens: 0,
   started_at: at(1),
   ended_at: at(1),
@@ -257,7 +265,7 @@ if (liveMode) {
 const writeRegression = () => {
   if (!armed || written) return
   written = true
-  liveEvents = [regressionEvent]
+  liveEvents = [endEvent]
   liveRows = [
     ...liveRows,
     ...activityRuns
@@ -362,31 +370,29 @@ window.fetch = new Proxy(window.fetch, {
                   created_at: at(0),
                 },
               ]
-            : url.pathname.endsWith('/events')
-              ? {
-                  events: (liveMode
-                    ? liveEvents
-                    : regressionFixture
-                      ? [...events, regressionEvent]
-                      : events
-                  ).filter(
-                    (event) =>
-                      event.rowid > Number(url.searchParams.get('after') ?? 0),
-                  ),
-                  cursor: liveMode
-                    ? (liveEvents.at(-1)?.rowid ?? 0)
-                    : regressionFixture
-                      ? regressionEvent.rowid
-                      : events.length,
-                  has_more: false,
-                }
-              : url.pathname.endsWith('/decision-request')
-                ? {
-                    present: true,
-                    markdown:
-                      '# Waiting for you\n\nShould this trace layout be kept?',
-                  }
+            : url.pathname.endsWith('/envelopes')
+              ? regressionFixture || (liveMode && written)
+                ? [regressionEnvelope]
                 : []
+              : url.pathname.endsWith('/events')
+                ? {
+                    events: (liveMode ? liveEvents : events).filter(
+                      (event) =>
+                        event.rowid >
+                        Number(url.searchParams.get('after') ?? 0),
+                    ),
+                    cursor: liveMode
+                      ? (liveEvents.at(-1)?.rowid ?? 0)
+                      : events.length,
+                    has_more: false,
+                  }
+                : url.pathname.endsWith('/decision-request')
+                  ? {
+                      present: true,
+                      markdown:
+                        '# Waiting for you\n\nShould this trace layout be kept?',
+                    }
+                  : []
     return Promise.resolve(Response.json(body))
   },
 })

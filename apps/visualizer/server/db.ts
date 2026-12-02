@@ -17,6 +17,7 @@ import { homedir } from 'node:os'
 import { dirname, isAbsolute, join, resolve } from 'node:path'
 import { sessionsDirIn } from '@run-directories'
 import { openDatabase, type TDatabase } from '@sqlite'
+import { deriveRegressions } from '../shared/regressions.ts'
 import type {
   ActivityRun,
   AgentSession,
@@ -237,6 +238,25 @@ export class PiCrustDb {
       )
       .all(...ids)
 
+    const envelopes = this.hasColumn('envelopes', 'payload_json')
+      ? this.db
+          .query<Envelope, string[]>(
+            `SELECT e.envelope_id,
+                  e.run_id,
+                  e.activity_run_id,
+                  e.agent,
+                  e.output_type,
+                  e.payload_json,
+                  e.valid,
+                  e.created_at
+             FROM envelopes AS e
+            WHERE e.run_id IN (${placeholders})
+            ORDER BY e.created_at, e.rowid`,
+          )
+          .all(...ids)
+      : []
+    const regressions = deriveRegressions(envelopes)
+
     const byRun = new Map<string, ActivityRun[]>()
     for (const activityRun of activityRunRows) {
       const list = byRun.get(activityRun.run_id)
@@ -257,6 +277,19 @@ export class PiCrustDb {
         workspace: this.label,
         activityRuns,
         activity_run_count: activityRuns.length,
+        regressions: Object.fromEntries(
+          activityRuns.flatMap((activityRun) => {
+            const regression = regressions.get(activityRun.activity_run_id)
+            return regression
+              ? [
+                  [
+                    activityRun.activity_run_id,
+                    { rejected: regression.rejected, to: regression.to },
+                  ],
+                ]
+              : []
+          }),
+        ),
         agents: agentsByAdw.get(session.run_id) ?? [],
       }
     })

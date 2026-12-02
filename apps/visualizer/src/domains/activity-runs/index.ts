@@ -30,14 +30,16 @@ export {
 } from './src/usecases/activity-run-facts'
 export type {
   TRegression,
+  TRegressionMarks,
   TRegressions,
 } from './src/usecases/derive-regressions'
 export {
   deriveRegressions,
-  REGRESSION_EVENT,
   REGRESSION_GLYPH,
   regressionFor,
   regressionTitle,
+  reviewRunIds,
+  revisingRunAfter,
 } from './src/usecases/derive-regressions'
 export { byStart, startedAfter } from './src/usecases/order'
 export type { TPromptPanel, TPrompts } from './src/usecases/use-prompts'

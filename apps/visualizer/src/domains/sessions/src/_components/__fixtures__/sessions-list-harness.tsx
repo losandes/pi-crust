@@ -88,6 +88,7 @@ const sessions = [
       started_at: startedAt,
       ended_at: endedAt,
     })),
+    regressions: {},
     activity_run_count: owners.length,
     agents: [],
   }

@@ -11,4 +11,5 @@ export type {
   GateCheck,
   GateResult,
   PromptsResponse,
+  RegressionMark,
 } from '@shared/types'

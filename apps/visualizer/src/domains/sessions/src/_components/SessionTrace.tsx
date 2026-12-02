@@ -13,6 +13,8 @@ import {
   REGRESSION_GLYPH,
   regressionFor,
   regressionTitle,
+  reviewRunIds,
+  revisingRunAfter,
 } from '@/domains/activity-runs/trace'
 import type {
   DecisionRequest as LiveDecisionRequest,
@@ -179,7 +181,10 @@ export const createSessionTrace =
   }>) => {
     const trace = useTrace(runId, workspace)
     const { session, handoffDir, activityRuns, agents, events, nowMs } = trace
-    const regressions = useMemo(() => deriveRegressions(events), [events])
+    const regressions = useMemo(
+      () => deriveRegressions(trace.envelopes),
+      [trace.envelopes],
+    )
     const running = session?.status === 'running'
     const tasks = useMemo(
       () => taskBlocks(events, activityRuns, running),
@@ -745,6 +750,11 @@ export const createSessionTrace =
               <RegressionNotice
                 name={selectedActivityRun.name ?? ''}
                 regression={selectedRegression}
+                revisedBy={revisingRunAfter(
+                  activityRuns,
+                  reviewRunIds(trace.envelopes),
+                  selectedActivityRun,
+                )}
               />
             )}
             <ActivityRunDetail

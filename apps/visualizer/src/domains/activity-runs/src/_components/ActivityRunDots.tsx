@@ -3,7 +3,7 @@ import {
   REGRESSION_GLYPH,
   regressionFor,
   regressionTitle,
-  type TRegressions,
+  type TRegressionMarks,
 } from '../usecases/derive-regressions'
 import { byStart } from '../usecases/order'
 
@@ -26,7 +26,7 @@ export const ActivityRunDots = ({
   regressions,
 }: Readonly<{
   activityRuns: readonly ActivityRun[]
-  regressions: TRegressions
+  regressions: TRegressionMarks
 }>) => {
   // By start, not by `seq`: two dots for a concurrent Stage must not claim
   // an order the run did not have.

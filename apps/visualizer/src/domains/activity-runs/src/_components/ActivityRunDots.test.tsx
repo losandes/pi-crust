@@ -3,7 +3,7 @@ import { GlobalRegistrator } from '@happy-dom/global-registrator'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { ActivityRun } from '../typedefs/activity-run'
-import type { TRegressions } from '../usecases/derive-regressions'
+import type { TRegressionMarks } from '../usecases/derive-regressions'
 import { ActivityRunDots } from './ActivityRunDots'
 
 const activity = (id: string, status: ActivityRun['status']): ActivityRun => ({
@@ -21,7 +21,7 @@ const activity = (id: string, status: ActivityRun['status']): ActivityRun => ({
 })
 const withDots = async (
   activityRuns: readonly ActivityRun[],
-  regressions: TRegressions,
+  regressions: TRegressionMarks,
   check: (container: HTMLDivElement) => void,
 ) => {
   GlobalRegistrator.register()
@@ -97,7 +97,7 @@ for (const status of ['success', 'fail'] as const) {
     ].join(', '),
     async () => {
       // given
-      const regressions = new Map([['a', { to: 'plan', because: 'tests' }]])
+      const regressions = new Map([['a', { rejected: false, to: 'plan' }]])
       // when
       await withDots(
         [activity('a', status), activity('b', 'success')],
@@ -117,7 +117,7 @@ for (const status of ['success', 'fail'] as const) {
           expect(marks[0]?.classList.contains('text-ok')).toBe(false)
           expect(marks[0]?.getAttribute('title')).toBe(
             status === 'success'
-              ? 'build — sent the run back to plan'
+              ? 'build — chose to send the run back to plan'
               : 'build — fail',
           )
           expect(marks[1]?.getAttribute('title')).toBe('build — success')
@@ -127,3 +127,29 @@ for (const status of ['success', 'fail'] as const) {
     },
   )
 }
+
+test(
+  [
+    'given a successful rejected review',
+    'when rendering its dot',
+    'it should draw the warning choice and review title',
+  ].join(', '),
+  async () => {
+    // given
+    const runs = [{ ...activity('review', 'success'), name: 'plan-readiness' }]
+    // when
+    await withDots(
+      runs,
+      new Map([['review', { rejected: true, to: '' }]]),
+      (container) => {
+        // then
+        const mark = container.querySelector('[title]')
+        expect(mark?.textContent).toBe('↶')
+        expect(mark?.classList.contains('text-warn')).toBe(true)
+        expect(mark?.getAttribute('title')).toBe(
+          'plan-readiness — chose to send the run back: did not approve',
+        )
+      },
+    )
+  },
+)
