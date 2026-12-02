@@ -8,6 +8,224 @@ import type { SessionStatus } from '../typedefs/session'
 import type { TTrace } from '../usecases/use-trace'
 import { createSessionTrace } from './SessionTrace'
 
+const exhaustion = (
+  from = 'build',
+  name = 'regression_exhausted',
+): EventRow => ({
+  ...taskEvent(50, name, '', 30, 30, ''),
+  payload_json: JSON.stringify({
+    from,
+    reason: `asked to return to 'plan', which has no attempts left in this run: ${reason}. Another lap over a stage that has spent its budget is a disagreement no agent is going to settle on its own.`,
+  }),
+})
+const exhaustedTrace = (): TTrace => ({
+  ...fixture('success'),
+  activityRuns: [
+    { ...activity('plan', 'agent', 'success', 90, 80), owner: 'planner' },
+    activity('build', 'agent', 'success', 70, 40),
+    {
+      ...activity('resumed-plan', 'agent', 'success', 20, 10),
+      name: 'plan',
+      owner: 'planner',
+    },
+  ],
+  envelopes: [
+    report('build', { regress_to: { activity: 'plan', because: reason } }),
+  ],
+  events: [
+    exhaustion(),
+    {
+      ...exhaustion(),
+      event_id: 'later-regression',
+      name: 'regression',
+      started_at: at(21),
+    },
+  ],
+})
+const exhaustedBlock = (container: HTMLDivElement) =>
+  container.querySelector<HTMLButtonElement>(
+    'button[title*="did not run — no attempts left"]',
+  )
+
+for (const selected of [undefined, 'exhausted:e50']) {
+  test(
+    [
+      `given a resumed historical run with selected ${selected} @SC1 @SC2 @SC3 @SC6 @SC7`,
+      'when rendering and activating the exhausted entry',
+      'it should retain its failed lane position and navigate without a detail conversation',
+    ].join(', '),
+    async () => {
+      // given
+      const trace = exhaustedTrace()
+      // when
+      await withTrace(
+        trace,
+        async (container) => {
+          // then
+          const failed = exhaustedBlock(container)
+          expect(failed?.tagName).toBe('BUTTON')
+          expect(failed?.textContent).toContain('✗')
+          expect(failed?.textContent).toContain('plan')
+          expect(failed?.parentElement?.parentElement?.textContent).toContain(
+            'planner',
+          )
+          const plans = [
+            ...container.querySelectorAll<HTMLButtonElement>(
+              'button[title^="plan —"]',
+            ),
+          ]
+          expect(Number.parseFloat(failed?.style.left ?? '')).toBeGreaterThan(
+            Number.parseFloat(block(container, 'build')?.style.left ?? ''),
+          )
+          expect(Number.parseFloat(failed?.style.left ?? '')).toBeLessThan(
+            Number.parseFloat(plans.at(-2)?.style.left ?? ''),
+          )
+          expect(failed?.querySelector('[title^="Duration —"]')).toBeNull()
+          expect(
+            block(container, 'build')?.querySelector('[title^="Duration —"]'),
+          ).not.toBeNull()
+          expect(failed?.querySelectorAll('span[style*="left"]')).toHaveLength(
+            0,
+          )
+          if (selected) {
+            expect(
+              container.querySelector('[data-testid="exhausted-return-notice"]')
+                ?.textContent,
+            ).toContain(reason)
+            expect(
+              container.querySelector('[data-testid="regression-notice"]'),
+            ).toBeNull()
+            for (const text of [
+              'selected detail',
+              'session context',
+              'decision',
+              'tree warnings',
+            ])
+              expect(container.textContent).not.toContain(text)
+          }
+          await act(() => failed?.click())
+          expect(window.location.hash).toBe(
+            selected ? '#/run' : '#/run/exhausted%3Ae50',
+          )
+        },
+        selected,
+      )
+    },
+  )
+}
+
+test(
+  [
+    'given concurrent reviews like c739bd19 @SC1',
+    'when an exhausted return follows both',
+    'it should draw the failed plan after both review blocks',
+  ].join(', '),
+  async () => {
+    // given
+    const trace = {
+      ...exhaustedTrace(),
+      activityRuns: [
+        { ...activity('plan', 'agent', 'success', 90, 80), owner: 'planner' },
+        activity('outcome-review', 'agent', 'success', 70, 40),
+        activity('code-review', 'agent', 'success', 65, 35),
+      ],
+      envelopes: [
+        report('outcome-review', {
+          regress_to: { activity: 'plan', because: reason },
+        }),
+      ],
+      events: [exhaustion('outcome-review')],
+    }
+    // when
+    await withTrace(trace, (container) => {
+      // then
+      const left = Number.parseFloat(
+        exhaustedBlock(container)?.style.left ?? '',
+      )
+      for (const name of ['outcome-review', 'code-review'])
+        expect(left).toBeGreaterThan(
+          Number.parseFloat(block(container, name)?.style.left ?? ''),
+        )
+    })
+  },
+)
+
+for (const [from, name] of [
+  ['tasks:deliver', 'regression_exhausted'],
+  ['build', 'regression_refused'],
+] as const) {
+  test(
+    [
+      `given ${from} emitting ${name} @SC8`,
+      'when rendering its trace',
+      'it should preserve persisted marks without an exhausted entry',
+    ].join(', '),
+    async () => {
+      // given
+      const base = exhaustedTrace()
+      const snapshots = new Map<number, string>()
+      // when
+      for (const events of [[], [exhaustion(from, name)]])
+        await withTrace({ ...base, events }, (container) => {
+          // then
+          expect(exhaustedBlock(container)).toBeNull()
+          snapshots.set(
+            events.length,
+            [...container.querySelectorAll('button[title]')]
+              .map((button) => button.outerHTML)
+              .join(''),
+          )
+        })
+      expect(snapshots.get(0)).toBe(snapshots.get(1))
+    },
+  )
+}
+
+test(
+  [
+    'given a mounted trace before exhaustion @SC4',
+    'when one trace commit adds the event',
+    'it should show the failed entry without a remount',
+  ].join(', '),
+  async () => {
+    // given
+    GlobalRegistrator.register()
+    const complete = exhaustedTrace()
+    let trace: TTrace = { ...complete, events: [] }
+    const Component = createSessionTrace({
+      useTrace: () => trace,
+      ActivityRunDetail: Detail,
+      DecisionRequest: Decision,
+      SessionContext: Context,
+      TreeWarnings: Warnings,
+      warningsIn: () => [],
+      sendDecision: async () => ({ ok: false, problem: 'unused' }),
+    })
+    const container = document.createElement('div')
+    const root = createRoot(container)
+    const render = () =>
+      root.render(
+        <Component
+          runId="run"
+          activityRunId={undefined}
+          workspace={undefined}
+        />,
+      )
+    try {
+      await act(render)
+      expect(exhaustedBlock(container)).toBeNull()
+      // when
+      trace = complete
+      await act(render)
+      // then
+      expect(exhaustedBlock(container)?.textContent).toContain('✗')
+    } finally {
+      await act(() => root.unmount())
+      await GlobalRegistrator.unregister()
+    }
+  },
+)
+
 const Detail = ({ onClose }: Readonly<{ onClose: () => void }>) => (
   <button type="button" onClick={onClose}>
     selected detail

@@ -1,6 +1,6 @@
 import { Database } from 'bun:sqlite'
 import { expect, test } from 'bun:test'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { PiCrustDb, resolveDbPath } from './db.ts'
@@ -10,6 +10,143 @@ import {
   insertEvent,
   insertSession,
 } from './trace-db-fixture.test.ts'
+
+for (const from of ['build', 'tasks:deliver']) {
+  test(
+    [
+      `given historical exhaustion from ${from} and another session @SC1 @SC7 @SC8`,
+      'when listing sessions',
+      'it should embed only derived blocks and retain persisted counts',
+    ].join(', '),
+    () => {
+      // given
+      using fixture = databaseFixture(fixtureDbPath())
+      const path = fixture.path
+      insertSession(path, { run_id: 'r1' })
+      insertSession(path, { run_id: 'r2' })
+      for (const [seq, name] of ['plan', 'build'].entries())
+        insertActivityRun(path, {
+          run_id: 'r1',
+          activity_run_id: name,
+          name,
+          seq,
+          kind: 'agent',
+          owner: name,
+          status: 'success',
+          started_at: `2026-01-01T00:00:0${seq}Z`,
+        })
+      insertEnvelope(path, {
+        ...choiceEnvelope('build', 'r1', {
+          regress_to: { activity: 'plan', because: 'private report reason' },
+        }),
+        output_type: 'BuildOutput',
+      })
+      insertEvent(path, {
+        event_id: 'exhausted',
+        run_id: 'r1',
+        type: 'log',
+        name: 'regression_exhausted',
+        started_at: '2026-01-01T00:00:03Z',
+        payload_json: JSON.stringify({
+          from,
+          reason:
+            "asked to return to 'plan', which has no attempts left in this run: private event reason. Another lap over a stage that has spent its budget is a disagreement no agent is going to settle on its own.",
+        }),
+      })
+      const reader = new PiCrustDb(path)
+      try {
+        // when
+        const actual = reader.sessions()
+        // then
+        const first = actual.find((row) => row.run_id === 'r1')
+        expect(first?.activityRuns).toHaveLength(2)
+        expect(first?.activity_run_count).toBe(2)
+        expect(first?.exhaustedReturns).toHaveLength(from === 'build' ? 1 : 0)
+        if (from === 'build')
+          expect(first?.exhaustedReturns[0]).toMatchObject({
+            name: 'plan',
+            status: 'fail',
+          })
+        expect(
+          actual.find((row) => row.run_id === 'r2')?.exhaustedReturns,
+        ).toEqual([])
+        expect(JSON.stringify(actual)).not.toContain('private report reason')
+        expect(JSON.stringify(actual)).not.toContain('private event reason')
+        expect(first?.exhaustedReturns[0]).not.toHaveProperty('because')
+      } finally {
+        reader.close()
+      }
+    },
+  )
+}
+
+test(
+  [
+    'given the session-list query notebook and a disposable fixture schema @SC1 @SC4',
+    'when executing its SQL cells',
+    'it should select only listed exhaustion events using the documented index',
+  ].join(', '),
+  () => {
+    // given
+    using fixture = databaseFixture(fixtureDbPath())
+    for (const [event_id, run_id, name] of [
+      ['selected', 'sample-run-1', 'regression_exhausted'],
+      ['refused', 'sample-run-1', 'regression_refused'],
+      ['other', 'unlisted-run', 'regression_exhausted'],
+    ])
+      insertEvent(fixture.path, {
+        event_id: event_id ?? '',
+        run_id: run_id ?? '',
+        type: 'log',
+        name,
+      })
+    const notebook = JSON.parse(
+      readFileSync(new URL('./db.dbcnb', import.meta.url), 'utf8'),
+    ) as { cells: { kind: number; languageId: string; value: string }[] }
+    const db = new Database(fixture.path, { readonly: true })
+    try {
+      // when
+      const results = notebook.cells
+        .filter((cell) => cell.languageId === 'sql')
+        .map((cell) => db.query(cell.value).all())
+      // then
+      expect(
+        notebook.cells.map((cell) => [cell.kind, cell.languageId]),
+      ).toEqual([
+        [1, 'markdown'],
+        [1, 'markdown'],
+        [2, 'sql'],
+        [2, 'sql'],
+      ])
+      expect(results[0]).toEqual([
+        {
+          rowid: 1,
+          event_id: 'selected',
+          run_id: 'sample-run-1',
+          activity_run_id: null,
+          parent_id: null,
+          type: 'log',
+          name: 'regression_exhausted',
+          payload_json: null,
+          tokens: null,
+          started_at: null,
+          ended_at: null,
+        },
+      ])
+      expect(
+        results[1]?.some(
+          (row) =>
+            typeof row === 'object' &&
+            row !== null &&
+            'detail' in row &&
+            String(row.detail).includes('idx_events_run_id_type'),
+        ),
+      ).toBe(true)
+    } finally {
+      db.close()
+    }
+  },
+)
 
 /**
  * Issue #24, 1.1.1: `apps/visualizer/server/db.ts:89` is named explicitly as
@@ -723,7 +860,7 @@ for (const recorded of ['absent', 'empty', 'recorded', 'null'] as const) {
         'CREATE TABLE agent_sessions (run_id TEXT, agent TEXT, coding_agent TEXT, model TEXT, session_id TEXT, created_at TEXT, last_used_at TEXT)',
       )
       db.run(
-        'CREATE TABLE events (run_id TEXT, activity_run_id TEXT, type TEXT, payload_json TEXT, started_at TEXT)',
+        'CREATE TABLE events (event_id TEXT, run_id TEXT, activity_run_id TEXT, parent_id TEXT, type TEXT, name TEXT, payload_json TEXT, tokens INTEGER, started_at TEXT, ended_at TEXT)',
       )
       db.run("INSERT INTO sessions(run_id) VALUES ('old')")
       if (recorded === 'recorded' || recorded === 'empty')

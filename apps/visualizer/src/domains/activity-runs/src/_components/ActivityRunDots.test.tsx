@@ -19,6 +19,44 @@ const activity = (id: string, status: ActivityRun['status']): ActivityRun => ({
   started_at: id,
   ended_at: '',
 })
+test(
+  [
+    'given build then an exhausted plan and a resumed plan @SC1 @SC6',
+    'when rendering their marks',
+    'it should retain the failed entry between successful runs',
+  ].join(', '),
+  async () => {
+    // given
+    const runs: ActivityRun[] = [
+      { ...activity('build', 'success'), started_at: '2026-01-01T00:00:01Z' },
+      {
+        ...activity('exhausted:e', 'fail'),
+        name: 'plan',
+        seq: null,
+        started_at: '2026-01-01T00:00:02Z',
+        ended_at: null,
+        description: 'did not run — no attempts left',
+      },
+      {
+        ...activity('resumed', 'success'),
+        name: 'plan',
+        started_at: '2026-01-01T00:00:03Z',
+      },
+    ]
+    // when
+    await withDots(runs, new Map(), (container) => {
+      // then
+      const marks = [...container.querySelectorAll('[title]')]
+      expect(marks.map((mark) => mark.textContent)).toEqual(['●', '✗', '●'])
+      expect(marks.map((mark) => mark.getAttribute('title'))).toEqual([
+        'build — success',
+        'plan — fail',
+        'plan — success',
+      ])
+    })
+  },
+)
+
 const withDots = async (
   activityRuns: readonly ActivityRun[],
   regressions: TRegressionMarks,

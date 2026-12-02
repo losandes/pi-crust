@@ -1,0 +1,24 @@
+{
+  "cells": [
+    {
+      "kind": 1,
+      "languageId": "markdown",
+      "value": "Session list. db.ts ships this statement in PiCrustDb.sessions(). Run these only against a database you are authorised to query."
+    },
+    {
+      "kind": 1,
+      "languageId": "markdown",
+      "value": "regression_exhausted events for the listed sessions: filters run_id and type through idx_events_run_id_type, one index search per listed run_id, and checks name on each row the index returns. Ordering by rowid across several run_ids can require a temporary sort. Few rows qualify: one per request to return that found no attempts left."
+    },
+    {
+      "kind": 2,
+      "languageId": "sql",
+      "value": "SELECT e.rowid,\n       e.event_id,\n       e.run_id,\n       e.activity_run_id,\n       e.parent_id,\n       e.type,\n       e.name,\n       e.payload_json,\n       e.tokens,\n       e.started_at,\n       e.ended_at\n  FROM events AS e\n WHERE e.run_id IN ('sample-run-1', 'sample-run-2')\n   AND e.type = 'log'\n   AND e.name = 'regression_exhausted'\n ORDER BY e.rowid"
+    },
+    {
+      "kind": 2,
+      "languageId": "sql",
+      "value": "explain query plan\nSELECT e.rowid,\n       e.event_id,\n       e.run_id,\n       e.activity_run_id,\n       e.parent_id,\n       e.type,\n       e.name,\n       e.payload_json,\n       e.tokens,\n       e.started_at,\n       e.ended_at\n  FROM events AS e\n WHERE e.run_id IN ('sample-run-1', 'sample-run-2')\n   AND e.type = 'log'\n   AND e.name = 'regression_exhausted'\n ORDER BY e.rowid"
+    }
+  ]
+}

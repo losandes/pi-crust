@@ -1,3 +1,4 @@
+import { deriveExhaustedReturns } from '@shared/exhausted-returns'
 import { Bot, SquareTerminal, UserRound } from 'lucide-react'
 import type { ComponentProps, ComponentType, CSSProperties } from 'react'
 import { useMemo } from 'react'
@@ -47,6 +48,7 @@ import {
   toolTickPositions,
 } from '../usecases/waterfall'
 
+import { ExhaustedReturnNotice } from './ExhaustedReturnNotice'
 import { RegressionNotice } from './RegressionNotice'
 import { RunNotices } from './RunNotices'
 
@@ -190,9 +192,20 @@ export const createSessionTrace =
       () => taskBlocks(events, activityRuns, running),
       [events, activityRuns, running],
     )
+    const exhaustedReturns = useMemo(
+      () => deriveExhaustedReturns(events, regressions, activityRuns),
+      [events, regressions, activityRuns],
+    )
     const chartRuns = useMemo(
-      () => [...activityRuns, ...tasks.map(({ block }) => block)],
-      [activityRuns, tasks],
+      () => [
+        ...activityRuns,
+        ...tasks.map(({ block }) => block),
+        ...exhaustedReturns.map(({ block }) => block),
+      ],
+      [activityRuns, tasks, exhaustedReturns],
+    )
+    const selectedExhausted = exhaustedReturns.find(
+      ({ block }) => block.activity_run_id === activityRunId,
     )
 
     const selectedActivityRun = activityRuns.find(
@@ -257,7 +270,7 @@ export const createSessionTrace =
           metaLines: [],
           color: agentColor(info?.color, start?.color, index),
           kind: 'agent',
-          activityRuns: activityRuns.filter(
+          activityRuns: chartRuns.filter(
             (p) => p.kind === 'agent' && p.owner === owner,
           ),
         }
@@ -689,61 +702,70 @@ export const createSessionTrace =
 
         The question still comes before the controls that answer it.
       */}
-        {session !== undefined && selectedActivityRun === undefined && (
-          <>
-            <RunNotices notices={runNoticesOf(events)} workspace={workspace} />
-            <DecisionRequest
-              runId={runId}
-              status={session.status ?? ''}
-              workspace={workspace}
-              standalone
-            />
-            {/*
+        {session !== undefined &&
+          selectedActivityRun === undefined &&
+          selectedExhausted === undefined && (
+            <>
+              <RunNotices
+                notices={runNoticesOf(events)}
+                workspace={workspace}
+              />
+              <DecisionRequest
+                runId={runId}
+                status={session.status ?? ''}
+                workspace={workspace}
+                standalone
+              />
+              {/*
             Controls only while there is something to control. On a finished
             run this card said "there is nobody to talk to" above a disabled
             field — a whole card to say nothing can be done. What CAN be done
             is asking a activity, and that belongs on the activity, where the
             conversation it continues is.
           */}
-            {(session.status === 'running' || session.status === 'waiting') && (
-              <RunControls
-                runId={runId}
-                status={session.status ?? ''}
-                workspace={workspace}
-                sendDecision={sendDecision}
-                standalone
-              />
-            )}
-            {/*
+              {(session.status === 'running' ||
+                session.status === 'waiting') && (
+                <RunControls
+                  runId={runId}
+                  status={session.status ?? ''}
+                  workspace={workspace}
+                  sendDecision={sendDecision}
+                  standalone
+                />
+              )}
+              {/*
             The run's own context, under the conversation: what was asked,
             and every document the run produced. A activity has its context in a
             tab because it has fifteen kinds; a run has two, so folding them
             would only cost a click.
           */}
-            <SessionContext
-              session={session}
-              runId={runId}
-              workspace={workspace}
-              handoffDir={handoffDir}
-              envelopes={trace.envelopes}
-              events={events}
-            />
-            {/*
+              <SessionContext
+                session={session}
+                runId={runId}
+                workspace={workspace}
+                handoffDir={handoffDir}
+                envelopes={trace.envelopes}
+                events={events}
+              />
+              {/*
             Everything the run saw in the working tree and could not
             attribute. On the run rather than on an Activity, because a
             reader with nothing selected is asking what happened to the
             repository, and a warning raised by the second of nine
             Activities is still the answer when the ninth has finished.
           */}
-            <TreeWarnings warnings={warningsIn(events)} standalone />
-          </>
-        )}
+              <TreeWarnings warnings={warningsIn(events)} standalone />
+            </>
+          )}
 
         {/*
         One agent at a time, chosen by the Gantt. Sankey curves across three
         concurrent agents interleaved by timestamp would be noise rather than
         insight, so the selected activityRun decides whose conversation is on screen.
       */}
+        {selectedExhausted !== undefined && (
+          <ExhaustedReturnNotice entry={selectedExhausted} />
+        )}
         {selectedActivityRun !== undefined && (
           <>
             {selectedRegression && (

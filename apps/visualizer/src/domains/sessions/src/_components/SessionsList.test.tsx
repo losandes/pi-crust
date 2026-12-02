@@ -31,6 +31,7 @@ const fixture = (
   ended_at: '',
   total_cost: 0,
   total_tokens: 0,
+  exhaustedReturns: [],
   regressions: {},
   activity_run_count: 0,
   activityRuns: [],
