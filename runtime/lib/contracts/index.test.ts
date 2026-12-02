@@ -10,7 +10,7 @@ test(
   () => {
     // given
     const payload = {
-      cause: 'abort',
+      cause: 'abort' as const,
       from: 'engineer',
       at: 'now',
       signalled: 1,

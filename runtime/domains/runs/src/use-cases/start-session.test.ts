@@ -231,6 +231,7 @@ const stateWith = (
     name: '',
     request: '',
     status: 'fail',
+    stopped: undefined,
     engineer: 'tester',
     started_at: undefined,
     ended_at: undefined,
