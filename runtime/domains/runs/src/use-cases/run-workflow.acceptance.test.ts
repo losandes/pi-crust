@@ -39,7 +39,7 @@ const recordDecision = (...args: readonly string[]): void => {
 }
 
 const acceptanceFixture = (
-  attempts = 1,
+  attempts = 2,
   withWriter = true,
   approved = false,
 ) => {
@@ -85,7 +85,7 @@ const acceptanceFixture = (
             body: 'Completed work',
           })
         : work(
-            attempts > 1
+            attempts > 2
               ? {
                   disputes: [
                     {
@@ -209,9 +209,9 @@ test.skipIf(SKIP_INTEGRATION)(
 for (const scenario of [
   {
     name: 'exhausted revise budget',
-    attempts: 1,
+    attempts: 2,
     writer: true,
-    reason: 'attempts left',
+    reason: 'has used all 2 of its attempts',
   },
   {
     name: 'deadlocked revise loop',

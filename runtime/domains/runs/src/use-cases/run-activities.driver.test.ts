@@ -219,13 +219,13 @@ test(
       expect(
         (actual.previous as Readonly<{ summary: string }>).summary,
       ).toEqual('approved')
-      const regressed = run.tracer.eventsNamed(run.runId, 'regression').at(0) as
-        | Readonly<{ from: string; to: string; because: string }>
-        | undefined
+      const regressed = run.tracer.eventsNamed(run.runId, 'regression').at(0)
       expect(regressed).toEqual({
         from: 'review',
         to: 'build',
         because: 'the design cannot work',
+        instance: 'build',
+        kind: 'chosen',
       })
     } finally {
       restoreTerminal()

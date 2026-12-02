@@ -114,6 +114,8 @@ test(
         from: 'build',
         to: 'plan',
         because: 'the probe disproved it',
+        instance: 'plan',
+        kind: 'chosen',
       })
     } finally {
       restoreTerminal()

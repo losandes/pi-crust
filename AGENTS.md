@@ -37,6 +37,7 @@ Read the listed record **before** producing code, prose or a plan for the matchi
 | SQL, schema, or query documentation                                                                                             | `.claude/skills/adr/sql/README.md`                                         |
 | Writing a commit message                                                                                                        | `.claude/skills/adr/git/use-conventional-commits.md`                       |
 | Deciding when a repository's tasks run, or where a task failure goes                                                            | `adr/deterministic-verification/run-repository-tasks-at-moments.md`        |
+| Changing how a run goes back — a retry, a return, a revise round — what it spends, or how going back is recorded or shown       | `adr/going-back/charge-every-execution-to-one-attempt-budget.md`           |
 | Deciding what a run reads from the issue or document its request references                                                     | `adr/activity-handoff/import-referenced-work.md`                           |
 | Deciding what an Activity is handed from the Activities before it — supersede vs annotate, single input vs whole history        | `adr/activity-handoff/envelope-succession.md`                              |
 | Deciding what a judging Activity is told to judge — its file list, where it reads the change, the run's start state             | `adr/activity-handoff/review-the-whole-run.md`                             |

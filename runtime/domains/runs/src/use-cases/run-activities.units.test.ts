@@ -542,7 +542,14 @@ test(
       const actual = runUnits({ run, units: given, start: contextFor(run) })
 
       // then
-      expect(actual).rejects.toThrow(/has spent all 2 attempt\(s\) this run/)
+      await expect(actual).rejects.toThrow(
+        [
+          "'build' has used all 2 of its attempts:",
+          '  1. first attempt',
+          '  2. gate failure: suite: exit 1',
+          'asked for another: gate failure: suite: exit 1',
+        ].join('\n'),
+      )
       await actual.catch(() => undefined)
       expect(runs).toHaveLength(2)
     } finally {
@@ -1240,7 +1247,9 @@ test(
 
       // then — the loop ends on the attempt ceiling rather than recursing
       // forever on an unspent, never-advancing budget
-      await expect(actual).rejects.toThrow(/has no attempts left/)
+      await expect(actual).rejects.toThrow(
+        "'build' has used all 2 of its attempts:",
+      )
       await actual.catch(() => undefined)
       expect(replay.calls()).toEqual(1)
       expect(runs).toHaveLength(2)
@@ -1343,7 +1352,9 @@ test(
       const actual = runUnits({ run, units: given, start: contextFor(run) })
 
       // then
-      await expect(actual).rejects.toThrow(/has no attempts left/)
+      await expect(actual).rejects.toThrow(
+        "'build' has used all 2 of its attempts:",
+      )
       await actual.catch(() => undefined)
       expect(upserted.some((id) => id.includes('replayed'))).toBe(false)
     } finally {

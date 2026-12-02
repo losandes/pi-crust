@@ -263,7 +263,7 @@ test.skipIf(SKIP_INTEGRATION)(
       await expect(
         execute(run, [writer('build', () => ['a.ts'], 1)], 'serial'),
       ).rejects.toThrow(
-        'build failed its gates and has no attempts left:\n- task check:',
+        "'build' has used all 1 of its attempts:\n  1. first attempt\nasked for another: gate failure: task check:",
       )
       expect(run.activityRuns()[0]?.status).toBe('fail')
     })

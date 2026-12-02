@@ -1,5 +1,7 @@
 /**
  * Turn the Stages a caller asked for into the Units the driver runs.
+ * Each occurrence resolves to its corresponding Activity across Stages;
+ * occurrences beyond the supplied list reuse its last Activity of that name.
  *
  * This is the only place the Stage boundary becomes execution. A serial Stage
  * contributes one Unit per Activity; a concurrent Stage contributes one Unit
@@ -19,18 +21,16 @@ export const unitsFrom = (
   stages: readonly TStage[],
   activities: readonly TActivity[],
 ): readonly TUnit[] => {
-  const byName = new Map(
-    activities.map((activity) => [activity.name as string, activity]),
-  )
-  const resolve = (names: readonly string[]): readonly TActivity[] =>
-    names.flatMap((name) => {
-      const activity = byName.get(name)
-
+  return stages.flatMap((stage, stageAt): readonly TUnit[] => {
+    const earlier = stages.slice(0, stageAt).flatMap((one) => one.activities)
+    const members = stage.activities.flatMap((name, at) => {
+      const occurrence = [...earlier, ...stage.activities.slice(0, at)].filter(
+        (one) => one === name,
+      ).length
+      const candidates = activities.filter((one) => one.name === name)
+      const activity = candidates[occurrence] ?? candidates.at(-1)
       return activity === undefined ? [] : [activity]
     })
-
-  return stages.flatMap((stage): readonly TUnit[] => {
-    const members = resolve(stage.activities)
     if (members.length === 0) {
       return []
     }

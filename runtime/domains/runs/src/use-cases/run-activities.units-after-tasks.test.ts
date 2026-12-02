@@ -226,7 +226,7 @@ test.skipIf(SKIP_INTEGRATION)(
   [
     'given @SC9 an after task that always fails and one attempt',
     'when settling its stage',
-    'it should fail with the existing gate exhaustion error',
+    'it should refuse with the same complete account as a gate retry',
   ].join(', '),
   async () => {
     // given
@@ -248,7 +248,13 @@ test.skipIf(SKIP_INTEGRATION)(
         start: context(f.run),
         moments: chainMoments(f.run),
       }),
-    ).rejects.toThrow('build failed its gates and has no attempts left')
+    ).rejects.toThrow(
+      [
+        "'build' has used all 1 of its attempts:",
+        '  1. first attempt',
+        'asked for another: gate failure: task verify: `false` exited 1',
+      ].join('\n'),
+    )
     expect(f.run.activityRuns()[0]?.status).toBe('fail')
     expect(f.run.tracer.eventsNamed(f.run.runId, 'task_end')).toMatchObject([
       { moment: 'after', passed: false },

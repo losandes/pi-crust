@@ -1,16 +1,8 @@
 /**
- * One ceiling: how many times one Activity instance may run in one run.
- *
- * It replaces three separate caps — a gate-failure retry count, two revise
- * rounds, one regression per stage — which each counted a different kind of
- * thing and none of which knew about the others. The failure modes are
- * correlated, not independent: one bad input or one bad prompt expresses
- * itself as a gate failure, then a revision, then a regression, and three
- * budgets let that burn three times before a person is asked.
- *
- * An attempt IS an Activity Run. Every autonomous re-execution gets its own
- * row, which is why this can be counted at all: the thing being budgeted and
- * the thing being recorded are finally the same thing.
+ * One ceiling: every execution counts against its Activity instance's budget
+ * in one run process, including revisions and executions after a return.
+ * Execution N happens; execution N+1 does not. Replay spends nothing, and
+ * a resumed process counts from zero.
  *
  * The budget is per INSTANCE, not per Activity. A Lifecycle naming `test`
  * twice gives `test` and `test_2` two each, because editing a Lifecycle must
@@ -21,17 +13,26 @@
  * the run's own decisions spend from this.
  */
 
+export type TRefusal = Readonly<{
+  instance: string
+  attempts: number
+  spent: readonly string[]
+  asked: string
+  account: string
+}>
+
 export type TAttemptLedger = Readonly<{
+  refusal: (
+    instance: string,
+    attempts: number,
+    asked: string,
+  ) => TRefusal | undefined
   /** Record one autonomous execution. Returns the attempt number it is. */
   spend: (instance: string, cause: string) => number
   /** How many attempts this instance has already spent. */
   spent: (instance: string) => number
   /** Every cause that spent this instance's budget, in order. */
   causes: (instance: string) => readonly string[]
-  /** How many attempts are left, given the Activity's declared ceiling. */
-  remaining: (instance: string, attempts: number) => number
-  /** An itemised account of where the budget went — one number explains nothing. */
-  report: (instance: string, attempts: number) => string
 }>
 
 /** The first attempt is an attempt. It is recorded with this reason. */
@@ -64,6 +65,22 @@ export const attemptLedger = (
 
   return {
     causes,
+    refusal: (instance, attempts, asked) => {
+      const spent = causes(instance)
+      return spent.length >= attempts
+        ? {
+            instance,
+            attempts,
+            spent,
+            asked,
+            account: [
+              `'${instance}' has used all ${attempts} of its attempts:`,
+              ...spent.map((cause, at) => `  ${at + 1}. ${cause}`),
+              `asked for another: ${asked}`,
+            ].join('\n'),
+          }
+        : undefined
+    },
     spent: (instance) => causes(instance).length,
     spend: (instance, cause) => {
       const next = [...causes(instance), cause]
@@ -71,15 +88,28 @@ export const attemptLedger = (
 
       return next.length
     },
-    remaining: (instance, attempts) =>
-      Math.max(0, attempts - causes(instance).length),
-    report: (instance, attempts) =>
-      `'${instance}' has spent all ${attempts} attempt(s) this run:\n` +
-      causes(instance)
-        .map((cause, at) => `  ${at + 1}. ${cause}`)
-        .join('\n'),
   }
 }
+
+/** A ledger on which the alias reads and writes the instance's account. */
+export const chargedTo =
+  (ledger: TAttemptLedger) =>
+  (alias: string, instance: string): TAttemptLedger => {
+    const account = (name: string) => (name === alias ? instance : name)
+    return {
+      spend: (name, cause) => ledger.spend(account(name), cause),
+      spent: (name) => ledger.spent(account(name)),
+      causes: (name) => ledger.causes(account(name)),
+      refusal: (name, attempts, asked) =>
+        ledger.refusal(account(name), attempts, asked),
+    }
+  }
+
+export const downstreamCause = (to: string): string =>
+  `executed again because the run returned to '${to}'`
+
+export const reReviewCause = (round: number): string =>
+  `judged again after revise round ${round}`
 
 /** Why an Activity is running again, in the words the report will use. */
 export const gateCause = (violations: readonly string[]): string =>

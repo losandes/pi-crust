@@ -521,8 +521,8 @@ test(
         attempts: 10,
         prompts: shippedPrompts('build'),
       },
-      { name: 'functional-check', output: 'reviewOutput' },
-      { name: 'safety-check', output: 'reviewOutput' },
+      { name: 'functional-check', output: 'reviewOutput', attempts: 10 },
+      { name: 'safety-check', output: 'reviewOutput', attempts: 10 },
     ])
     const { run } = fixture
     const built = work('work v1')
