@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { deriveFailedAttempts } from './failed-attempts'
+import { deriveFailedAttempts, type TFailedAttempt } from './failed-attempts'
 import type { ActivityRun, Event } from './types'
 
 const run = (patch: Partial<ActivityRun> = {}) => ({
@@ -28,19 +28,25 @@ for (const { label, runs, events, expected } of [
     label: 'task check failure @SC1 @SC5',
     runs: [run()],
     events: [event()],
-    expected: [['a', { checks: [{ gate: 'tasks', items: ['task test'] }] }]],
+    expected: [
+      ['a', { checks: [{ gate: 'tasks', items: ['task test'] }] }],
+    ] satisfies [string, TFailedAttempt][],
   },
   {
     label: 'after task @SC1',
     runs: [run()],
     events: [event({ name: 'tasks:after', payload_json: '{}' })],
-    expected: [['a', { checks: [{ gate: 'tasks:after', items: [] }] }]],
+    expected: [
+      ['a', { checks: [{ gate: 'tasks:after', items: [] }] }],
+    ] satisfies [string, TFailedAttempt][],
   },
   ...[null, '{not json', '5', '{"checks":{}}'].map((payload_json) => ({
     label: `missing checks ${payload_json} @SC1 @SC6`,
     runs: [run()],
     events: [event({ name: 'diff_matches_claims', payload_json })],
-    expected: [['a', { checks: [{ gate: 'diff_matches_claims', items: [] }] }]],
+    expected: [
+      ['a', { checks: [{ gate: 'diff_matches_claims', items: [] }] }],
+    ] satisfies [string, TFailedAttempt][],
   })),
   {
     label: 'ordered gates @SC5',
@@ -56,13 +62,13 @@ for (const { label, runs, events, expected } of [
           ],
         },
       ],
-    ],
+    ] satisfies [string, TFailedAttempt][],
   },
   {
     label: 'failed output @SC2',
     runs: [run({ error: 'plan never produced valid PlanOutput JSON' })],
     events: [],
-    expected: [['a', { checks: [] }]],
+    expected: [['a', { checks: [] }]] satisfies [string, TFailedAttempt][],
   },
   ...['', null].map((error) => ({
     label: `no error ${error} @SC7`,
@@ -98,7 +104,7 @@ for (const { label, runs, events, expected } of [
     label: `errorless failed supersession ${payload_json} @SC2`,
     runs: [run({ error: null })],
     events: [event({ type: 'log', name: 'attempt_superseded', payload_json })],
-    expected: [['a', { checks: [] }]],
+    expected: [['a', { checks: [] }]] satisfies [string, TFailedAttempt][],
   })),
   ...['{"was":"running"}', null, '{not json'].map((payload_json) => ({
     label: `nonfailed supersession ${payload_json} @SC7`,
