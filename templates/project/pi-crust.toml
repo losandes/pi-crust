@@ -43,6 +43,25 @@
 # run = "bun run check"
 # timeout_seconds = 10000
 
+# # Scan changed files for keys, passwords and tokens.
+# [tasks.secrets]
+# when = [{ on = "change" }]
+# run = "gitleaks dir --no-banner {{changed_paths}}"
+
+# # Scan commits made since the run started, for keys, passwords and tokens
+# # (including deleted ones). Uncommitted work is covered by tasks.secrets.
+# [tasks.secrets-history]
+# when = [{ on = "deliver" }]
+# run = "gitleaks git --no-banner --log-opts={{base_ref}}..HEAD"
+
+# # Static Application Security Testing (SAST): match changed TypeScript against
+# # known vulnerable patterns (injection, weak crypto, unsafe auth). Downloads
+# # the p/default rules from the Semgrep registry, so it needs network access.
+# [tasks.sast]
+# when = [{ on = "change" }]
+# match = ["**/*.ts", "**/*.tsx"]
+# run = "semgrep scan --error --config p/default {{changed_paths}}"
+
 # ──────────────────────────────────────────────────────────────────────────────
 # ACTIVITIES
 # ──────────────────────────────────────────────────────────────────────────────
