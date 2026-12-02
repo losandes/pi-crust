@@ -226,6 +226,8 @@ test(
         from: 'review',
         to: 'build',
         because: 'the design cannot work',
+        instance: 'build',
+        kind: 'chosen',
       })
     } finally {
       restoreTerminal()

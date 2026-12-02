@@ -58,6 +58,7 @@ import { repoRoot, resolveDataPaths } from '../../../workspace'
 import { resolveDecisionAnswer } from '../data/resolve-decision-answer'
 import type { TAttemptLedger } from './attempts'
 import { attemptLedger } from './attempts'
+import { recordNoReturn } from './going-back'
 import type { TGateReason } from './human-gate'
 import {
   acceptanceDecision,
@@ -527,13 +528,13 @@ export const runWorkflow = async (
         const verdict = await chainMoments(run).deliver(start)
         if (verdict.kind === 'fail') {
           const blockedReason = `deliver task(s) ${verdict.tasks.join(', ')} failed after the run was accepted; repair what they name, then resume`
-          run.tracer.event({
-            run_id: run.runId,
-            type: 'log',
-            name: 'regression_exhausted',
-            payload: { from: 'tasks:deliver', reason: blockedReason },
+          recordNoReturn(run)({
+            outcome: 'exhausted',
+            kind: 'failed-check',
+            from: 'tasks:deliver',
+            reason: blockedReason,
+            refusal: undefined,
           })
-          run.console.note(blockedReason)
           return finishBlocked(blockedReason)
         }
       }

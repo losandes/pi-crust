@@ -38,11 +38,12 @@ import {
   warningPayload,
 } from '../../../../lib/contracts'
 import type { TRegressionRecord } from '../../../gates'
-import { regressionNote, regressionVerdict } from '../../../gates'
+import { regressionVerdict } from '../../../gates'
 import { observationsIn, touchedBy, unexpectedWarnings } from '../../../policy'
 import type { TAttemptLedger } from './attempts'
 import {
   attemptLedger,
+  downstreamCause,
   FIRST_ATTEMPT,
   gateCause,
   regressionCause,
@@ -50,6 +51,8 @@ import {
 } from './attempts'
 import { changeTasks, noteUnverified } from './change-tasks'
 import { commitActivity } from './deliver'
+import type { TReturnKind } from './going-back'
+import { recordNoReturn, recordReturn } from './going-back'
 import type { TGateReason } from './human-gate'
 import {
   answerAsFact,
@@ -297,6 +300,47 @@ export const judgeGates = (
   })
 }
 
+const ensureRetry =
+  (run: TRun, ledger: TAttemptLedger) =>
+  (activity: TActivity, violations: readonly string[]): void => {
+    const refusal = ledger.refusal(
+      activity.instance,
+      activity.attempts,
+      gateCause(violations),
+    )
+    if (refusal === undefined) return
+    const standing = activityRunFor(run, activity.instance)
+    if (standing !== undefined)
+      settleStatus(run, standing.activity_run_id, 'fail')
+    throw new Error(refusal.account)
+  }
+
+const retry =
+  (
+    params: Readonly<{
+      run: TRun
+      unit: TUnit
+      ctx: TActivityContext
+      ledger: TAttemptLedger
+      moments: TMoments | undefined
+    }>,
+  ) =>
+  (activity: TActivity, violations: readonly string[]): Promise<TRan> => {
+    const { run, unit, ctx, ledger, moments } = params
+    const standing = activityRunFor(run, activity.instance)
+    if (standing !== undefined)
+      settleStatus(run, standing.activity_run_id, 'superseded')
+    run.console.note(
+      `${activity.instance}: ${violations.length} gate violation(s) — running it again ` +
+        `(attempt ${ledger.spent(activity.instance) + 1} of ${activity.attempts})`,
+    )
+    return runStep(run, unit, ctx, activity, ledger, {
+      cause: gateCause(violations),
+      feedback: violations,
+      ...(moments === undefined ? {} : { moments }),
+    })
+  }
+
 /**
  * Gate every Activity the Unit ran, re-running what did not hold.
  *
@@ -375,41 +419,6 @@ const settleGates = (
       }
     }
   }
-  const ensureRetry = (entry: TRan, violations: readonly string[]) => {
-    if (
-      ledger.remaining(entry.activity.instance, entry.activity.attempts) === 0
-    ) {
-      const standing = activityRunFor(run, entry.activity.instance)
-      // The row said success because the Activity ran; its work is what did
-      // not hold, and a trace that leaves it green is a trace that disagrees
-      // with the reason the run stopped.
-      if (standing !== undefined) {
-        settleStatus(run, standing.activity_run_id, 'fail')
-      }
-      throw new Error(
-        `${entry.activity.instance} failed its gates and has no attempts left:\n- ` +
-          `${violations.join('\n- ')}\n\n` +
-          ledger.report(entry.activity.instance, entry.activity.attempts),
-      )
-    }
-  }
-  const retry = (entry: TRan, violations: readonly string[]): Promise<TRan> => {
-    const standing = activityRunFor(run, entry.activity.instance)
-    if (standing !== undefined) {
-      settleStatus(run, standing.activity_run_id, 'superseded')
-    }
-    run.console.note(
-      `${entry.activity.instance}: ${violations.length} gate violation(s) — ` +
-        'running it again ' +
-        `(attempt ${ledger.spent(entry.activity.instance) + 1} of ${entry.activity.attempts})`,
-    )
-
-    return runStep(run, unit, ctx, entry.activity, ledger, {
-      cause: gateCause(violations),
-      feedback: violations,
-      ...(params.moments === undefined ? {} : { moments: params.moments }),
-    })
-  }
 
   const settleRound = async (
     round: readonly TRan[],
@@ -424,7 +433,7 @@ const settleGates = (
       const task = tasks.get(entry.activity.instance)
       const combined = [...violations, ...(task?.violations ?? [])]
       if (combined.length === 0) accept(entry, envelope, task?.unmatched ?? [])
-      else ensureRetry(entry, combined)
+      else ensureRetry(run, ledger)(entry.activity, combined)
       return { entry, violations: combined }
     })
     const pending = settled.filter(({ violations }) => violations.length > 0)
@@ -432,7 +441,10 @@ const settleGates = (
     const retried = await pending.reduce<Promise<readonly TRan[]>>(
       async (prior, { entry, violations }) => [
         ...(await prior),
-        await retry(entry, violations),
+        await retry({ run, unit, ctx, ledger, moments: params.moments })(
+          entry.activity,
+          violations,
+        ),
       ],
       Promise.resolve([]),
     )
@@ -645,6 +657,50 @@ export const runUnits = (
       .flatMap((unit) => unit.activities)
   }
 
+  const goBack = (
+    ctx: TActivityContext,
+    history: readonly TRegressionRecord[],
+    request: Readonly<{
+      kind: TReturnKind
+      from: string
+      destination: TActivity
+      at: number
+      because: string
+      cause: string
+      violations: readonly string[]
+      onRefused: (reason: string) => TActivityContext
+    }>,
+  ): Promise<TActivityContext> => {
+    const { destination, cause } = request
+    const refusal = ledger.refusal(
+      destination.instance,
+      destination.attempts,
+      cause,
+    )
+    if (refusal !== undefined) {
+      recordNoReturn(run)({
+        outcome: 'exhausted',
+        kind: request.kind,
+        from: request.from,
+        reason: refusal.account,
+        refusal,
+      })
+      return Promise.resolve(request.onRefused(refusal.account))
+    }
+    const record = {
+      from: request.from,
+      to: destination.name,
+      because: request.because,
+    }
+    recordReturn(run)({
+      ...record,
+      kind: request.kind,
+      instance: destination.instance,
+    })
+    pending.set(destination.instance, { cause, violations: request.violations })
+    return fold(ctx, request.at, [...history, record])
+  }
+
   const taskReturn = (
     ctx: TActivityContext,
     index: number,
@@ -658,52 +714,44 @@ export const runUnits = (
         ? `${verdict.moment} task(s) ${tasks} failed and this chain holds no Activity to return to ('${verdict.writer.instance}' changed files last)`
         : verdict.moment === 'before' && destination.unit >= stageStart(index)
           ? `before task(s) ${tasks} failed and '${verdict.writer.instance}', which changed files last, is not ahead of the stage being entered; returning to it would start the stage`
-          : ledger.remaining(
-                destination.activity.instance,
-                destination.activity.attempts,
-              ) === 0
-            ? `${verdict.moment} task(s) ${tasks} failed and '${destination.activity.instance}' has no attempts left\n${ledger.report(destination.activity.instance, destination.activity.attempts)}`
-            : undefined
-    if (reason !== undefined || destination === undefined) {
-      const blockedReason = reason ?? 'no destination'
-      run.tracer.event({
-        run_id: run.runId,
-        type: 'log',
-        name: 'regression_exhausted',
-        payload: { from: `tasks:${verdict.moment}`, reason: blockedReason },
-      })
-      run.console.note(blockedReason)
+          : undefined
+    const blocked = (blockedReason: string): TActivityContext => {
       recordUnreached(run, units.slice(index), 'cancelled', blockedReason)
       params.onTasksBlocked?.({
         moment: verdict.moment,
         tasks: verdict.tasks,
         reason: blockedReason,
       })
-      return Promise.resolve({
+      return {
         ...ctx,
         outcomes: [
           ...ctx.outcomes,
           { activity: `tasks:${verdict.moment}`, accepted: false },
         ],
+      }
+    }
+    if (reason !== undefined || destination === undefined) {
+      const blockedReason = reason ?? 'no destination'
+      recordNoReturn(run)({
+        outcome: 'exhausted',
+        kind: 'failed-check',
+        from: `tasks:${verdict.moment}`,
+        reason: blockedReason,
+        refusal: undefined,
       })
+      return Promise.resolve(blocked(blockedReason))
     }
-    const record = {
+    const cause = taskCause(verdict.moment, verdict.tasks)
+    return goBack(ctx, history, {
+      kind: 'failed-check',
       from: `tasks:${verdict.moment}`,
-      to: destination.activity.name,
-      because: taskCause(verdict.moment, verdict.tasks),
-    }
-    run.tracer.event({
-      run_id: run.runId,
-      type: 'log',
-      name: 'regression',
-      payload: { ...record, instance: destination.activity.instance },
-    })
-    run.console.note(regressionNote(record))
-    pending.set(destination.activity.instance, {
-      cause: record.because,
+      destination: destination.activity,
+      at: destination.unit,
+      because: cause,
+      cause,
       violations: verdict.violations,
+      onRefused: blocked,
     })
-    return fold(ctx, destination.unit, [...history, record])
   }
 
   const settleAfter = async (
@@ -752,21 +800,14 @@ export const runUnits = (
       const entry = entered.get(at)
       if (ownUnit === undefined || entry === undefined) return state
       const violations = verdict.get(activity.instance)?.violations ?? []
-      const standing = activityRunFor(run, activity.instance)
-      if (ledger.remaining(activity.instance, activity.attempts) === 0) {
-        if (standing !== undefined)
-          settleStatus(run, standing.activity_run_id, 'fail')
-        throw new Error(
-          `${activity.instance} failed its gates and has no attempts left:\n- ${violations.join('\n- ')}\n\n${ledger.report(activity.instance, activity.attempts)}`,
-        )
-      }
-      if (standing !== undefined)
-        settleStatus(run, standing.activity_run_id, 'superseded')
-      const retried = await runStep(run, ownUnit, entry.ctx, activity, ledger, {
-        cause: gateCause(violations),
-        feedback: violations,
+      ensureRetry(run, ledger)(activity, violations)
+      const retried = await retry({
+        run,
+        unit: ownUnit,
+        ctx: entry.ctx,
+        ledger,
         moments,
-      })
+      })(activity, violations)
       const settled = await settleGates({
         run,
         unit: ownUnit,
@@ -838,6 +879,16 @@ export const runUnits = (
       unit.activities.some((activity) => activity.name === name),
     )
 
+  const pendingCause = (
+    index: number,
+    history: readonly TRegressionRecord[],
+  ): string => {
+    const returned = history.at(-1)
+    return entered.has(index) && returned !== undefined
+      ? downstreamCause(returned.to)
+      : (params.cause ?? FIRST_ATTEMPT)
+  }
+
   const fold = async (
     ctx: TActivityContext,
     index: number,
@@ -849,6 +900,32 @@ export const runUnits = (
       return verdict?.kind === 'fail'
         ? taskReturn(ctx, index, history, verdict)
         : ctx
+    }
+    const cause = pendingCause(index, history)
+    if (entered.has(index)) {
+      const refused = unit.activities.flatMap((activity) => {
+        const refusal = ledger.refusal(
+          activity.instance,
+          activity.attempts,
+          pending.get(activity.instance)?.cause ?? cause,
+        )
+        return refusal === undefined ? [] : [refusal]
+      })
+      if (refused.length > 0) {
+        const account = refused.map((one) => one.account).join('\n')
+        for (const refusal of refused) run.console.note(refusal.account)
+        recordUnreached(run, units.slice(index), 'cancelled', account)
+        return {
+          ...ctx,
+          outcomes: [
+            ...ctx.outcomes,
+            ...refused.map((one) => ({
+              activity: `attempts:${one.instance}`,
+              accepted: false,
+            })),
+          ],
+        }
+      }
     }
     const first = stageStart(index)
     const replaying = unit.activities.every(
@@ -870,7 +947,7 @@ export const runUnits = (
       ctx,
       ran: await runUnit(run, unit, ctx, {
         ledger,
-        cause: params.cause ?? FIRST_ATTEMPT,
+        cause,
         pending,
         ...(params.moments === undefined ? {} : { moments: params.moments }),
       }),
@@ -1108,14 +1185,9 @@ export const runUnits = (
       request: regressionOf(result?.previous),
       names,
       askedAt: startOf(index),
-      history,
-      attemptsLeft:
-        destination === undefined
-          ? 0
-          : ledger.remaining(destination.instance, destination.attempts),
     })
 
-    if (verdict.kind === 'refused' || verdict.kind === 'exhausted') {
+    const refusedReturn = (reason: string): TActivityContext => {
       // Not a throw: the stage did its job and said something true. The run
       // is what cannot continue, and `finish` settles that with the reason.
       // A stage that reported `fail` alongside its request still failed: the
@@ -1123,28 +1195,7 @@ export const runUnits = (
       if (result?.previous?.status === 'fail') {
         settleStatus(run, handleIdOf(run, activity.instance), 'fail')
       }
-      recordUnreached(
-        run,
-        units.slice(index + 1),
-        'cancelled',
-        `regression ${verdict.kind}: ${verdict.reason}`,
-      )
-      run.console.note(`regression ${verdict.kind}: ${verdict.reason}`)
-      run.tracer.event({
-        run_id: run.runId,
-        type: 'log',
-        name: `regression_${verdict.kind}`,
-        payload: {
-          from: activity.name,
-          reason: verdict.reason,
-          ...(verdict.kind === 'exhausted' && destination !== undefined
-            ? {
-                attempts: destination.attempts,
-                spent: ledger.causes(destination.instance),
-              }
-            : {}),
-        },
-      })
+      recordUnreached(run, units.slice(index + 1), 'cancelled', reason)
       return {
         ...next,
         outcomes: [
@@ -1154,40 +1205,28 @@ export const runUnits = (
       }
     }
 
-    if (verdict.kind === 'regress') {
-      const record: TRegressionRecord = {
+    if (verdict.kind === 'refused') {
+      recordNoReturn(run)({
+        outcome: 'refused',
+        kind: 'chosen',
         from: activity.name,
-        to: verdict.to,
-        because: regressionOf(result?.previous)?.because ?? '',
-      }
-      run.console.note(regressionNote(record))
-      run.tracer.event({
-        run_id: run.runId,
-        type: 'log',
-        name: 'regression',
-        payload: { ...record },
+        reason: verdict.reason,
+        refusal: undefined,
       })
-      /*
-       * The lap costs the destination one attempt, spent by `runStep` when
-       * it executes. This hands that step the cause, as `taskReturn` does;
-       * spending here as well would charge one execution twice.
-       */
-      if (destination !== undefined) {
-        pending.set(destination.instance, {
-          cause: regressionCause(activity.name, record.because),
-          violations: [],
-        })
-      }
-      // Re-running a stage means its earlier success no longer settles the
-      // run: the chain from here is being redone, and the record of what the
-      // abandoned path decided stays in the trace rather than in the verdict.
-      /*
-       * Back to the Unit that holds the destination Activity, not to the
-       * destination's own index — those are different numbers now that a
-       * Unit can hold several Activities, and the flat one would re-enter
-       * the list in the wrong place.
-       */
-      return fold(next, unitHolding(verdict.to), [...history, record])
+      return refusedReturn(`regression refused: ${verdict.reason}`)
+    }
+    if (verdict.kind === 'regress' && destination !== undefined) {
+      const because = regressionOf(result?.previous)?.because ?? ''
+      return goBack(next, history, {
+        kind: 'chosen',
+        from: activity.name,
+        destination,
+        at: unitHolding(verdict.to),
+        because,
+        cause: regressionCause(activity.name, because),
+        violations: [],
+        onRefused: refusedReturn,
+      })
     }
 
     const boundary = await params.afterUnit?.(next, index)

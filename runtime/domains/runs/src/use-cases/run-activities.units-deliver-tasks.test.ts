@@ -74,7 +74,7 @@ test.skipIf(SKIP_INTEGRATION)(
 
 test.skipIf(SKIP_INTEGRATION)(
   [
-    'given @SC7 a writer with no attempts left',
+    'given @SC4 a writer with two attempts spent',
     'when deliver fails',
     'it should block without an extra execution and name every failed task',
   ].join(', '),
@@ -85,12 +85,12 @@ test.skipIf(SKIP_INTEGRATION)(
       second: { when: [{ on: 'deliver' }], run: 'false' },
     })
     const reasons = new Map<string, string>()
-    const ledger = attemptLedger()
+    const ledger = attemptLedger(['build'])
     // when
     const actual = await runUnits({
       run: f.run,
       units: serial([
-        writer('build', undefined, { attempts: 1, paths: ['a.ts'] }),
+        writer('build', undefined, { attempts: 2, paths: ['a.ts'] }),
       ]),
       start: context(f.run),
       moments: chainMoments(f.run),
@@ -104,10 +104,24 @@ test.skipIf(SKIP_INTEGRATION)(
       activity: 'tasks:deliver',
       accepted: false,
     })
-    expect(reasons.get('blocked')).toContain(
-      "deliver task(s) first, second failed and 'build' has no attempts left",
-    )
-    expect(ledger.spent('build')).toBe(1)
+    const account = [
+      "'build' has used all 2 of its attempts:",
+      '  1. an earlier run of this session',
+      '  2. first attempt',
+      'asked for another: deliver task(s) failed: first, second',
+    ].join('\n')
+    expect(reasons.get('blocked')).toBe(account)
+    expect(
+      f.run.tracer.eventsNamed(f.run.runId, 'regression_exhausted'),
+    ).toMatchObject([
+      {
+        kind: 'failed-check',
+        reason: account,
+        attempts: 2,
+        spent: ledger.causes('build'),
+      },
+    ])
+    expect(ledger.spent('build')).toBe(2)
     expect(f.run.tracer.eventsNamed(f.run.runId, 'regression')).toEqual([])
   },
 )

@@ -5,12 +5,11 @@
  * `output: reviewOutput` — feed their blocking findings back to that writer,
  * re-ask every member, and settle approved, deadlocked, or out of rounds.
  *
- * Bounded by the group's Activity Run attempt budget, which is the
- * reviser's `attempts` — the same ceiling a gate failure and a regression
- * spend from. Each round costs a build-sized agent call, and a round of a
- * disagreement nobody can settle is worse value than putting it in front of
- * the developer; a team that disagrees raises `attempts` on the Activity
- * doing the revising, in one place, for all three.
+ * Each round spends one attempt of the writer's chain instance and one
+ * of each review. Every execution shares that instance's ceiling, whatever
+ * caused it. Check the writer and every review before starting a round,
+ * so no revision starts that the group has no budget left to judge.
+ * A team needing more rounds raises the writer's and its reviews' budgets.
  *
  * Three rules the HARNESS applies, because neither agent may settle its own
  * disagreement:
@@ -69,7 +68,12 @@ import {
   writeLedger,
 } from '../../../gates'
 import type { TAttemptLedger } from './attempts'
-import { attemptLedger, reviseCause } from './attempts'
+import {
+  attemptLedger,
+  chargedTo,
+  reReviewCause,
+  reviseCause,
+} from './attempts'
 import type { TWaiting } from './run-activities'
 import { runActivities, runUnits } from './run-activities'
 
@@ -202,8 +206,8 @@ export const loopAgents = (
  *
  * Its own output type and prompts, plus `disputesSupported`, which is what
  * stops "I disagree" being an answer. Every round runs under the same
- * Activity Run name, so every round comes out of one budget rather than
- * minting a fresh one by calling itself `revise_2`.
+ * Activity Run name. `chargedTo` redirects its spending to the writer's
+ * chain instance without changing the recorded run name.
  */
 export const reviseActivity = (
   reviser: TActivityConfig,
@@ -242,7 +246,12 @@ export const reviseActivity = (
 /** What `finish` is told, per outcome. The developer's next move is in it. */
 export const outcomeReason = (
   outcome: TLoopOutcome,
-  params: Readonly<{ unmoved: number; reportPath: string; fallback: string }>,
+  params: Readonly<{
+    unmoved: number
+    reportPath: string
+    fallback: string
+    account: string
+  }>,
 ): string => {
   if (outcome === 'deadlocked') {
     return (
@@ -251,10 +260,7 @@ export const outcomeReason = (
     )
   }
   if (outcome === 'exhausted') {
-    return (
-      'the reviewer never approved, and the revising activity has no ' +
-      `attempts left — see ${params.reportPath}`
-    )
+    return `${params.account}\nsee ${params.reportPath}`
   }
   return params.fallback
 }
@@ -330,23 +336,6 @@ export const groupApproved = (
 const approvedOf = (ctx: TActivityContext, group: readonly string[]): boolean =>
   groupApproved(ctx.outcomes, group)
 
-/**
- * The group re-asked, as an Activity Run name and the instance it runs under.
- *
- * Numbered past what the chain itself already spent on each member, so a
- * re-ask is `code-review_2` rather than a second `code-review` sharing one
- * instance — which is also the budget each is kept against.
- */
-export const reAskedInstances = (
-  names: readonly string[],
-  group: readonly string[],
-  attempt: number,
-): readonly Readonly<{ name: string; instance: number }>[] =>
-  group.map((name) => ({
-    name,
-    instance: names.filter((one) => one === name).length + attempt,
-  }))
-
 type TLoopState = Readonly<{
   ctx: TActivityContext
   rounds: readonly TRoundRecord[]
@@ -375,7 +364,6 @@ export const runReviseLoop = (
     agentPorts?: TAgentPorts
   }>,
 ): Promise<TReviseLoopResult> => {
-  const ledger = params.ledger ?? attemptLedger()
   const selected = params.group ?? reviewGroups(params.names, run.cfg).at(-1)
   const notApplicable = (): Promise<TReviseLoopResult> =>
     Promise.resolve({
@@ -417,10 +405,22 @@ export const runReviseLoop = (
     occurrence,
   )
 
+  const writerAt = params.names.slice(0, selected.at).lastIndexOf(reviser.name)
+  const writerInstance = activityRunName(
+    reviser.name,
+    params.names.slice(0, writerAt + 1).filter((one) => one === reviser.name)
+      .length,
+  )
+  const ledger = chargedTo(params.ledger ?? attemptLedger())(
+    name,
+    writerInstance,
+  )
+
   const settle = (
     state: TLoopState,
     outcome: TLoopOutcome,
     unmoved: readonly string[],
+    account = '',
   ): TReviseLoopResult => {
     const reportPath = join(run.contextHandoffDir, disputeFilename(name, 'md'))
     if (outcome === 'deadlocked' || outcome === 'exhausted') {
@@ -442,6 +442,7 @@ export const runReviseLoop = (
         unmoved: unmoved.length,
         reportPath,
         fallback: params.fallbackReason,
+        account,
       }),
     }
   }
@@ -455,18 +456,10 @@ export const runReviseLoop = (
     })
   }
 
-  /** The group, re-asked: one Activity Run each, numbered past the chain's. */
-  const reAsked = (attempt: number): readonly TActivity[] =>
-    reAskedInstances(params.names, group, attempt).flatMap((one) =>
-      runnableActivities(
-        [one.name],
-        run.cfg,
-        {
-          ...params.options,
-          instance: one.instance,
-        },
-        params.agentPorts,
-      ),
+  /** Keep the chain review's recorded name and account when asking again. */
+  const reAsked = (): readonly TActivity[] =>
+    group.flatMap((name) =>
+      runnableActivities([name], run.cfg, params.options, params.agentPorts),
     )
 
   // The chain's own review is round 1; it had no revise before it. A resumed
@@ -492,16 +485,25 @@ export const runReviseLoop = (
     state: TLoopState,
     attempt: number,
   ): Promise<TReviseLoopResult> => {
-    /*
-     * The ceiling is the reviser's own `attempts`, spent against the single
-     * group instance. A round IS an Activity Run of it, so the loop has
-     * no count of its own to keep and cannot disagree with the budget every
-     * other re-execution comes out of.
-     */
-    if (ledger.remaining(name, reviser.attempts) === 0) {
-      run.console.note(ledger.report(name, reviser.attempts))
-
-      return settle(state, 'exhausted', [])
+    const reviewsToAsk = reAsked()
+    const refusals = [
+      ledger.refusal(name, reviser.attempts, reviseCause(attempt)),
+      ...reviewsToAsk.map((review) =>
+        ledger.refusal(
+          review.instance,
+          review.attempts,
+          reReviewCause(attempt),
+        ),
+      ),
+    ].flatMap((one) => (one === undefined ? [] : [one]))
+    if (refusals.length > 0) {
+      for (const refusal of refusals) run.console.note(refusal.account)
+      return settle(
+        state,
+        'exhausted',
+        [],
+        refusals.map((one) => one.account).join('\n'),
+      )
     }
     /*
      * Every re-asked reviewer's findings, in one round. A builder told about
@@ -514,7 +516,7 @@ export const runReviseLoop = (
       ),
     ]
     run.console.note(
-      `${name} round ${attempt} (${ledger.remaining(name, reviser.attempts)} ` +
+      `${name} round ${attempt} (${reviser.attempts - ledger.spent(name)} ` +
         `attempt(s) left): ${blocking.length} blocking`,
     )
     // The verdict being revisited is dropped from `accepted` before the round
@@ -590,12 +592,13 @@ export const runReviseLoop = (
         {
           stage: name,
           strategy: 'serial' as const,
-          activities: reAsked(attempt),
+          activities: reviewsToAsk,
           endsStage: true,
         },
       ],
       start: { ...revised, feedback: [] },
       ledger,
+      cause: reReviewCause(attempt),
       approveAfter: params.approveAfter ?? [],
       onWaiting,
       trust: run.trust,

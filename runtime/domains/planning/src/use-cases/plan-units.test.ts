@@ -75,6 +75,35 @@ test(
   },
 )
 
+for (const count of [1, 2]) {
+  test(
+    [
+      `given two places naming plan and ${count} supplied instances`,
+      'when resolving across Stages',
+      'it should select the corresponding instance or fall back to the last',
+    ].join(', '),
+    () => {
+      // given
+      const stages = [
+        stage('first', 'serial', ['plan']),
+        stage('second', 'concurrent', ['plan']),
+      ]
+      const activities = [
+        { ...activity('plan'), instance: 'plan' },
+        { ...activity('plan'), instance: 'plan_2' },
+      ].slice(0, count)
+
+      // when
+      const actual = unitsFrom(stages, activities)
+
+      // then
+      expect(
+        actual.flatMap((unit) => unit.activities.map((one) => one.instance)),
+      ).toEqual(['plan', count === 1 ? 'plan' : 'plan_2'])
+    },
+  )
+}
+
 test(
   [
     'given use-cases/plan-units::asSingleStage',

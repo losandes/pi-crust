@@ -62,6 +62,7 @@ import type { TAgentPorts } from '../../../activities'
 import type { TPiResult, TResolveModel } from '../../../agents'
 import { emptyUsage } from '../../../agents'
 import { createTracer } from '../../../trace'
+import { attemptLedger } from './attempts'
 import {
   ledgerSeed,
   runPlannedChain,
@@ -202,6 +203,57 @@ test.skipIf(SKIP_INTEGRATION)(
       // then
       expect(actual).toEqual(['build'])
       expect(seed).toEqual(['build'])
+    } finally {
+      tracer.close()
+      rmSync(root, { recursive: true, force: true })
+    }
+  },
+)
+
+test(
+  [
+    'given a stopped plan with three recorded attempts @SC3',
+    'when a person resumes the run',
+    'it should seed nothing and permit another execution',
+  ].join(', '),
+  () => {
+    // given
+    const root = mkdtempSync(join(tmpdir(), 'crust-resume-budget-'))
+    const tracer = createTracer(
+      join(root, 'crust.db'),
+      join(root, 'events.jsonl'),
+    )
+    const cfg = crustConfigSchema.parse({ defaults: { data_dir: root } })
+    tracer.sessionStart('aaaa1111', 'tester', 'compose')
+    for (const seq of [1, 2, 3])
+      tracer.activityRunUpsert({
+        activity_run_id: `aaaa1111_0${seq}_plan`,
+        run_id: 'aaaa1111',
+        seq,
+        params: activityRunParams({
+          name: 'plan',
+          kind: 'agent',
+          owner: 'plan',
+          description: 'Plan the requested implementation',
+        }),
+        status: 'success',
+        error: undefined,
+        started_at: undefined,
+        ended_at: undefined,
+      })
+    try {
+      // when
+      const seed = ledgerSeed(cfg, 'aaaa1111', true, root)
+      // then
+      expect(spentAlready(cfg, 'aaaa1111', root)).toEqual([
+        'plan',
+        'plan',
+        'plan',
+      ])
+      expect(seed).toEqual([])
+      expect(
+        attemptLedger(seed).refusal('plan', 3, 'first attempt'),
+      ).toBeUndefined()
     } finally {
       tracer.close()
       rmSync(root, { recursive: true, force: true })
@@ -1817,7 +1869,7 @@ test(
           ports,
           fixtureModel,
         ),
-      ).rejects.toThrow('has no attempts left')
+      ).rejects.toThrow("'open-issue' has used all 1 of its attempts:")
       const output = plain(terminalOutput())
       const lines = output.trimEnd().split('\n')
       expect(output.split('pi-crust run complete')).toHaveLength(2)

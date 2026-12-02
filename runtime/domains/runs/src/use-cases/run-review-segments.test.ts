@@ -90,8 +90,8 @@ const fixtureWith = (
   writeFileSync(join(dir, 'src/work.ts'), 'export const built = true\n')
   const entries = [
     { name: 'plan', output: 'planOutput', attempts: 3 },
-    { name: 'plan-comprehension', output: 'reviewOutput' },
-    { name: 'plan-readiness', output: 'reviewOutput' },
+    { name: 'plan-comprehension', output: 'reviewOutput', attempts: 3 },
+    { name: 'plan-readiness', output: 'reviewOutput', attempts: 3 },
     { name: 'build', output: 'buildOutput' },
     { name: 'test', output: 'buildOutput' },
     { name: 'code-review', output: 'reviewOutput' },
@@ -207,6 +207,106 @@ const execute = (
     ...(params.onWaiting === undefined ? {} : { onWaiting: params.onWaiting }),
   })
 
+for (const rejectAgain of [false, true]) {
+  test(
+    [
+      'given a plan executed once and revised once @SC3',
+      rejectAgain
+        ? 'when build returns to plan and the review rejects again'
+        : 'when build returns to plan',
+      rejectAgain
+        ? 'it should refuse a fourth execution with the writer account'
+        : 'it should execute a third time with each real cause',
+    ].join(', '),
+    async () => {
+      // given
+      using fixture = fixtureWith((name, attempt) => {
+        if (name === 'plan') return plan(attempt)
+        if (name === 'build')
+          return {
+            ...work('built'),
+            regress_to:
+              attempt === 1
+                ? { activity: 'plan', because: 'the probe disproved it' }
+                : { activity: '', because: '' },
+          }
+        return verdict(attempt === 2 || (!rejectAgain && attempt > 2))
+      })
+      const ledger = attemptLedger()
+      // when
+      const actual = await execute(
+        fixture,
+        ['plan', 'plan-readiness', 'build'],
+        { ledger },
+      )
+      // then
+      expect(ledger.causes('plan')).toEqual([
+        'first attempt',
+        'revise round 1 after a review that did not approve',
+        "sent back by 'build': the probe disproved it",
+      ])
+      expect(fixture.calls().filter((name) => name === 'plan')).toHaveLength(3)
+      if (rejectAgain) {
+        expect(actual.outcome).toBe('exhausted')
+        expect(actual.reason).toContain(
+          ledger.refusal(
+            'plan',
+            3,
+            'revise round 1 after a review that did not approve',
+          )?.account ?? 'missing refusal',
+        )
+        expect(
+          fixture.run
+            .activityRuns()
+            .filter((one) => one.params.name === 'revise-plan'),
+        ).toHaveLength(1)
+      } else expect(actual.accepted).toBe(true)
+    },
+  )
+}
+
+test(
+  [
+    'given a writer named in two places @SC3',
+    'when the first review rejects once and the second never approves',
+    'it should keep one shared execution and revision budget per place',
+  ].join(', '),
+  async () => {
+    // given
+    using fixture = fixtureWith((name, attempt) => {
+      if (name === 'plan') return plan(attempt)
+      return verdict(name === 'plan-comprehension' && attempt > 1)
+    })
+    const ledger = attemptLedger()
+    // when
+    const actual = await execute(
+      fixture,
+      ['plan', 'plan-comprehension', 'plan', 'plan-readiness', 'build'],
+      { ledger },
+    )
+    // then
+    expect(ledger.causes('plan')).toEqual([
+      'first attempt',
+      'revise round 1 after a review that did not approve',
+    ])
+    expect(ledger.causes('plan_2')).toEqual([
+      'first attempt',
+      'revise round 1 after a review that did not approve',
+      'revise round 2 after a review that did not approve',
+    ])
+    expect(actual.outcome).toBe('exhausted')
+    expect(actual.reason).toContain(
+      ledger.refusal(
+        'plan_2',
+        3,
+        'revise round 3 after a review that did not approve',
+      )?.account ?? 'missing refusal',
+    )
+    expect(ledger.spent('plan')).toBe(2)
+    expect(fixture.calls().filter((name) => name === 'plan')).toHaveLength(5)
+  },
+)
+
 test(
   [
     'given plan and code review groups in one chain',
@@ -259,10 +359,21 @@ test(
       'test',
       'code-review',
     ])
-    expect(ledger.spent('revise-plan')).toBe(1)
-    expect(ledger.spent('revise')).toBe(1)
-    expect(ledger.causes('revise-plan')).toEqual([
+    expect(ledger.causes('plan')).toEqual([
+      'first attempt',
       'revise round 1 after a review that did not approve',
+    ])
+    expect(ledger.causes('test')).toEqual([
+      'first attempt',
+      'revise round 1 after a review that did not approve',
+    ])
+    expect(ledger.causes('plan-readiness')).toEqual([
+      'first attempt',
+      'judged again after revise round 1',
+    ])
+    expect(ledger.causes('code-review')).toEqual([
+      'first attempt',
+      'judged again after revise round 1',
     ])
     const builtFrom = fixture
       .renders()
@@ -277,8 +388,35 @@ test(
 
 test(
   [
+    'given a review with no attempt left and a writer with spare attempts @SC3',
+    'when the review rejects the initial plan',
+    'it should refuse the whole round before revising the writer',
+  ].join(', '),
+  async () => {
+    // given
+    using fixture = fixtureWith((name, attempt) =>
+      name === 'plan' ? plan(attempt) : verdict(false),
+    )
+    const ledger = attemptLedger(['plan-readiness', 'plan-readiness'])
+    // when
+    const actual = await execute(fixture, ['plan', 'plan-readiness', 'build'], {
+      ledger,
+    })
+    // then
+    expect(actual.outcome).toBe('exhausted')
+    expect(fixture.calls()).toEqual(['plan', 'plan-readiness'])
+    expect(ledger.spent('plan')).toBe(1)
+    expect(actual.reason).toContain(
+      ledger.refusal('plan-readiness', 3, 'judged again after revise round 1')
+        ?.account ?? 'missing refusal',
+    )
+  },
+)
+
+test(
+  [
     'given a plan review that never approves a rewritten plan',
-    'when its three revision attempts are spent',
+    'when its three writer attempts are spent',
     'it should stop before build and report every reviewer in every round',
   ].join(', '),
   async () => {
@@ -298,13 +436,13 @@ test(
     // then
     expect(actual.outcome).toBe('exhausted')
     expect(actual.accepted).toBe(false)
-    expect(ledger.spent('revise-plan')).toBe(3)
-    expect(fixture.calls().filter((name) => name === 'plan')).toHaveLength(4)
+    expect(ledger.spent('plan')).toBe(3)
+    expect(fixture.calls().filter((name) => name === 'plan')).toHaveLength(3)
     expect(fixture.calls()).not.toContain('build')
     const path = join(fixture.run.contextHandoffDir, 'disputes-plan.md')
     expect(actual.reason).toContain(path)
     const report = readFileSync(path, 'utf8')
-    expect(report).toContain('## Round 4 reviewers')
+    expect(report).toContain('## Round 3 reviewers')
     expect(report).toContain('- plan-comprehension: (nothing blocking)')
     expect(report).toContain('- plan-readiness: name the files')
   },
@@ -314,7 +452,7 @@ test(
   [
     'given the same disputed plan finding and the same evidence on both sides',
     'when the reviewer repeats it after two identical disputes',
-    'it should deadlock before build without spending the remaining attempt',
+    'it should deadlock before build',
   ].join(', '),
   async () => {
     // given
@@ -332,7 +470,7 @@ test(
     expect(actual.outcome).toBe('deadlocked')
     expect(actual.accepted).toBe(false)
     expect(fixture.calls()).not.toContain('build')
-    expect(ledger.remaining('revise-plan', 3)).toBe(1)
+    expect(ledger.spent('plan')).toBe(3)
     expect(actual.reason).toContain('disputes-plan.md')
   },
 )
@@ -441,7 +579,7 @@ test(
     await expect(
       execute(fixture, ['plan', 'plan-readiness', 'build']),
     ).rejects.toThrow('review answered')
-    expect(fixture.calls().filter((name) => name === 'plan')).toHaveLength(4)
+    expect(fixture.calls().filter((name) => name === 'plan')).toHaveLength(3)
     expect(
       fixture.calls().filter((name) => name === 'plan-readiness'),
     ).toHaveLength(1)

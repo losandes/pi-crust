@@ -1,5 +1,6 @@
 /**
- * Going back, bounded — and deciding when going back has stopped helping.
+ * Decide whether a requested return names an earlier Activity.
+ * The run's attempt ledger decides whether that destination can execute.
  *
  * The lifecycle's Regression Rule: when new evidence invalidates an earlier
  * assumption or decision, return to the earliest affected stage rather than
@@ -41,18 +42,11 @@ export type TRegressionVerdict =
   | Readonly<{ kind: 'none' }>
   | Readonly<{ kind: 'regress'; to: string; index: number }>
   | Readonly<{ kind: 'refused'; reason: string }>
-  | Readonly<{ kind: 'exhausted'; reason: string }>
-
-/** How often a stage has already been returned to. */
-export const timesReturnedTo = (
-  history: readonly TRegressionRecord[],
-  stage: string,
-): number => history.filter((record) => record.to === stage).length
 
 /**
  * What the driver should do about a stage's request to go back.
  *
- * Four answers, and three of them are refusals — which is deliberate. The
+ * Three answers, including refusal of a destination outside the earlier chain. The
  * expensive mistake is not refusing a good regression; it is honouring a bad
  * one, because each lap costs every stage in between.
  */
@@ -62,11 +56,8 @@ export const regressionVerdict = (params: {
   readonly names: readonly string[]
   /** where the asking stage sits in that chain */
   readonly askedAt: number
-  readonly history: readonly TRegressionRecord[]
-  /** Activity Runs the destination instance has left in this run's budget */
-  readonly attemptsLeft: number
 }): TRegressionVerdict => {
-  const { request, names, askedAt, attemptsLeft } = params
+  const { request, names, askedAt } = params
   if (request === undefined) {
     return { kind: 'none' }
   }
@@ -87,16 +78,6 @@ export const regressionVerdict = (params: {
         `asked to return to '${request.activity}', which is not EARLIER in the ` +
         'chain. Regression goes backwards; a later stage is just the next ' +
         'activity.',
-    }
-  }
-  if (attemptsLeft <= 0) {
-    return {
-      kind: 'exhausted',
-      reason:
-        `asked to return to '${request.activity}', which has no attempts ` +
-        `left in this run: ${request.because}. Another lap over a stage ` +
-        'that has spent its budget is a disagreement no agent is going to ' +
-        'settle on its own.',
     }
   }
   return { kind: 'regress', to: request.activity, index }

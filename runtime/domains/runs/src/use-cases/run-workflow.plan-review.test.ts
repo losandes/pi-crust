@@ -53,11 +53,11 @@ const fixtureWith = (
   writeFileSync(user, '# User\n')
   const activities = [
     { name: 'plan', output: 'planOutput', attempts: planAttempts },
-    { name: 'plan-comprehension', output: 'reviewOutput' },
-    { name: 'plan-readiness', output: 'reviewOutput' },
+    { name: 'plan-comprehension', output: 'reviewOutput', attempts: 3 },
+    { name: 'plan-readiness', output: 'reviewOutput', attempts: 3 },
     { name: 'build', output: 'buildOutput' },
-    { name: 'test', output: 'buildOutput', attempts: 2 },
-    { name: 'code-review', output: 'reviewOutput' },
+    { name: 'test', output: 'buildOutput', attempts: 3 },
+    { name: 'code-review', output: 'reviewOutput', attempts: 3 },
     { name: 'gh-issue', output: 'genericOutput' },
   ].map((entry) => ({
     ...entry,
@@ -229,7 +229,7 @@ test(
     expect(actual).toBe(EXIT.FAILED)
     expect(fixture.calls()).not.toContain('build')
     expect(fixture.calls()).not.toContain('gh-issue')
-    expect(fixture.calls().filter((name) => name === 'plan')).toHaveLength(4)
+    expect(fixture.calls().filter((name) => name === 'plan')).toHaveLength(3)
   },
 )
 
@@ -273,7 +273,7 @@ test(
     // then
     expect(actual).toBeDefined()
     expect(fixture.calls()).not.toContain('build')
-    expect(fixture.calls().filter((name) => name === 'plan')).toHaveLength(4)
+    expect(fixture.calls().filter((name) => name === 'plan')).toHaveLength(3)
   },
 )
 
@@ -371,13 +371,13 @@ test(
     expect(actual).toBe(EXIT.FAILED)
     expect(fixture.calls()).not.toContain('build')
     expect(fixture.calls()).not.toContain('gh-issue')
-    expect(fixture.calls().filter((name) => name === 'plan')).toHaveLength(4)
+    expect(fixture.calls().filter((name) => name === 'plan')).toHaveLength(3)
     expect(
       fixture.calls().filter((name) => name === 'plan-comprehension'),
-    ).toHaveLength(4)
+    ).toHaveLength(3)
     expect(
       fixture.calls().filter((name) => name === 'plan-readiness'),
-    ).toHaveLength(4)
+    ).toHaveLength(3)
     expect(fixture.rounds('disputes-plan.json')).toMatchObject([
       {
         round: 1,
@@ -400,13 +400,6 @@ test(
           'plan-readiness': [],
         },
       },
-      {
-        round: 4,
-        reviewers: {
-          'plan-comprehension': [],
-          'plan-readiness': ['name the files'],
-        },
-      },
     ])
   },
 )
@@ -415,13 +408,13 @@ test(
   [
     'given issue #105 groups that both revise the same planner',
     'when each needs the only revision its planner permits',
-    'it should give each group its own budget and persisted conversation',
+    'it should give each place its own budget and persisted conversation',
   ].join(', '),
   async () => {
-    // given — 1.5 makes budgets and ledgers per group, not merely per writer.
+    // given — each place shares its execution and revision budget.
     using fixture = fixtureWith(
       response((attempt) => attempt > 1),
-      1,
+      2,
     )
     const stages: readonly TStage[] = [
       { name: 'first-plan', strategy: 'serial', activities: ['plan'] },
@@ -496,7 +489,7 @@ for (const { approvesCode, expected } of [
                 changed_files: ['src/work.test.ts'],
               })
             : ordinary(name, attempt),
-        1,
+        2,
       )
       const stages: readonly TStage[] = [
         ...STAGES.slice(0, 2),
@@ -646,7 +639,6 @@ for (const changedFiles of [[], ['handoff/plan.md']]) {
         'plan',
         'plan-comprehension',
         'plan-readiness',
-        'plan',
         'plan',
         'plan',
       ])

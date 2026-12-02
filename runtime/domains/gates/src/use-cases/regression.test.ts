@@ -1,10 +1,6 @@
 import { expect, test } from 'bun:test'
 import type { TRegressionRecord } from './regression'
-import {
-  regressionNote,
-  regressionVerdict,
-  timesReturnedTo,
-} from './regression'
+import { regressionNote, regressionVerdict } from './regression'
 
 const chain = ['identify', 'conceptualize', 'design', 'build', 'review']
 
@@ -15,8 +11,6 @@ const verdict = (
     request: undefined,
     names: chain,
     askedAt: 2,
-    history: [],
-    attemptsLeft: 1,
     ...fields,
   })
 
@@ -95,53 +89,6 @@ test(
 
     // then
     expect(actual.kind).toBe('refused')
-  },
-)
-
-test(
-  [
-    'given use-cases/regression::regressionVerdict',
-    'when the destination has no attempts left in this run',
-    'it should stop rather than pay for a lap nothing is budgeted for',
-  ].join(', '),
-  () => {
-    // given — a lap IS an Activity Run of the destination, so it comes out
-    // of that instance's `attempts`, like a gate retry and a revision
-    const history: readonly TRegressionRecord[] = [
-      { from: 'build', to: 'conceptualize', because: 'first time' },
-    ]
-    const request = { activity: 'conceptualize', because: 'still wrong' }
-
-    // when
-    const actual = verdict({ request, history, attemptsLeft: 0 })
-
-    // then
-    expect(actual.kind).toBe('exhausted')
-    expect(actual.kind === 'exhausted' ? actual.reason : '').toContain(
-      'still wrong',
-    )
-  },
-)
-
-test(
-  [
-    'given use-cases/regression::timesReturnedTo',
-    'when the history returned to different stages',
-    'it should count only the stage asked about',
-  ].join(', '),
-  () => {
-    // given
-    const history: readonly TRegressionRecord[] = [
-      { from: 'build', to: 'design', because: 'a' },
-      { from: 'build', to: 'conceptualize', because: 'b' },
-      { from: 'review', to: 'design', because: 'c' },
-    ]
-
-    // when
-    const actual = timesReturnedTo(history, 'design')
-
-    // then
-    expect(actual).toBe(2)
   },
 )
 

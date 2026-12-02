@@ -220,6 +220,7 @@ test(
       {
         name: 'review',
         output: 'reviewOutput',
+        purpose: 'Judge the revised work',
         prompts: PROMPT_ENGINEERING,
       },
     ])
@@ -243,7 +244,7 @@ test(
         { activity: 'review', accepted: false },
       ],
     })
-    const ledger = attemptLedger(['revise']) // build's own attempts: 1, already spent
+    const ledger = attemptLedger(['build']) // build's own attempts: 1, already spent
 
     // when
     const actual = await runReviseLoop(run, {
@@ -275,7 +276,7 @@ test(
     /*
      * 'build' wrote the thing, 'review' rejected it once. Resuming
      * replays BOTH the revise ('build' is the writer `reviserFor` revises
-     * with) and the re-asked 'review_2'. This fixture has no participant
+     * with) and the re-asked 'review'. This fixture has no participant
      * snapshots, so replay falls back to the legacy per-agent file,
      * `{sessionDir}/{config.name}/envelope.json`. Numbered review instances
      * still share one latest verdict rather than one envelope per attempt.
@@ -294,14 +295,8 @@ test(
         prompts: PROMPT_ENGINEERING,
       },
     ])
-    /*
-     * `reAsked` passes `instance: 2` through `runnableActivities(['review'], ...)`,
-     * but `runnableActivities` recomputes `instance` itself from the
-     * ARRAY IT WAS GIVEN — a singleton array always yields instance 1, so
-     * the re-ask in production actually runs as plain 'review', not
-     * 'review_2'. The resume set below names what `skipIfDone` actually
-     * checks (`activity.params.name`), not what `reAskedInstances` intended.
-     */
+    // Re-asked reviews keep their chain instance name, so replay checks
+    // the same name and real executions spend the same review account.
     const run = aRun(cfg, new Set(['revise', 'review']))
     const changedFile = join(run.sessionDir, 'fixed.ts')
     mkdirSync(run.sessionDir, { recursive: true })

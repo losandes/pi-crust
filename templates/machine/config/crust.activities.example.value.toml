@@ -11,6 +11,7 @@ thinking = "medium"
 attempts = 5
 
 [activities.code-review]
+attempts = 5
 model = "claude-code/claude-opus-5-5"
 thinking = "medium"
 
@@ -43,6 +44,7 @@ model = "claude-code/claude-fable-5-2"
 thinking = "high"
 
 [activities.outcome-review]
+attempts = 5
 model = "claude-code/claude-opus-5-5"
 thinking = "medium"
 

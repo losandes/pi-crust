@@ -229,7 +229,7 @@ Exit codes, because an agent will branch on them:
       "name": "build", "kind": "agent", "owner": "builder",
       "description": "Implement the plan exactly",
       "status": "fail",
-      "error": "build failed its gates and has no attempts left",
+      "error": "'build' has used all 2 of its attempts:",
       "started_at": "…", "ended_at": "…",
       "gates": [
         { "gate": "diffMatchesClaims", "activity run": "build",

@@ -12,7 +12,6 @@ import {
   loopAgents,
   loopApplies,
   outcomeReason,
-  reAskedInstances,
   reviewGroups,
   reviseActivity,
   reviseName,
@@ -208,32 +207,6 @@ test(
 
 test(
   [
-    'given use-cases/revise-loop::reAskedInstances',
-    'when a round re-asks a trailing Stage of two reviewers',
-    'it should re-ask both, each numbered past what the chain already spent',
-  ].join(', '),
-  () => {
-    // given
-    const given = ['build', 'review', 'code-review']
-
-    // when
-    const actual = reAskedInstances(
-      given,
-      reviewGroups(given, cfg)[0]?.members ?? [],
-      1,
-    )
-
-    // then — `review_2` and `code-review_2`, so each round is its own
-    // Activity Run rather than a second one sharing an instance
-    expect(actual).toEqual([
-      { name: 'review', instance: 2 },
-      { name: 'code-review', instance: 2 },
-    ])
-  },
-)
-
-test(
-  [
     'given use-cases/revise-loop::groupApproved',
     'when one reviewer of a trailing Stage approved and the other did not',
     'it should not count as approved, so the round runs again',
@@ -411,6 +384,7 @@ test(
       unmoved: 2,
       reportPath: 'handoff/disputes.md',
       fallback: 'a activity did not meet its own criterion',
+      account: "'build' has used all 2 of its attempts:",
     }
 
     // when
@@ -426,8 +400,7 @@ test(
         'side added evidence — see handoff/disputes.md',
     )
     expect(actual[1]).toEqual(
-      'the reviewer never approved, and the revising activity has no ' +
-        'attempts left — see handoff/disputes.md',
+      "'build' has used all 2 of its attempts:\nsee handoff/disputes.md",
     )
     expect(actual[2]).toEqual(params.fallback)
   },
