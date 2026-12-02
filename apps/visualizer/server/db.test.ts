@@ -82,6 +82,61 @@ for (const from of ['build', 'tasks:deliver']) {
 
 test(
   [
+    'given an exhaustion event with a NULL event_id @SC8',
+    'when listing its session',
+    'it should skip the malformed event without failing the session list',
+  ].join(', '),
+  () => {
+    // given
+    using fixture = databaseFixture(fixtureDbPath())
+    insertSession(fixture.path, { run_id: 'r1' })
+    insertActivityRun(fixture.path, {
+      run_id: 'r1',
+      activity_run_id: 'build',
+      name: 'build',
+      started_at: '2026-01-01T00:00:01Z',
+    })
+    insertEnvelope(fixture.path, {
+      ...choiceEnvelope('build', 'r1', {
+        regress_to: { activity: 'plan', because: 'needs another plan' },
+      }),
+      output_type: 'BuildOutput',
+    })
+    const writer = new Database(fixture.path)
+    try {
+      writer.run(
+        'INSERT INTO events (run_id, type, name, started_at, payload_json) VALUES (?, ?, ?, ?, ?)',
+        [
+          'r1',
+          'log',
+          'regression_exhausted',
+          '2026-01-01T00:00:03Z',
+          JSON.stringify({
+            from: 'build',
+            attempts: 1,
+            spent: ['first attempt'],
+          }),
+        ],
+      )
+    } finally {
+      writer.close()
+    }
+    const reader = new PiCrustDb(fixture.path)
+    try {
+      // when
+      const actual = reader.sessions()
+      // then
+      expect(actual).toHaveLength(1)
+      expect(actual[0]?.run_id).toBe('r1')
+      expect(actual[0]?.exhaustedReturns).toEqual([])
+    } finally {
+      reader.close()
+    }
+  },
+)
+
+test(
+  [
     'given the session-list query notebook and a disposable fixture schema @SC1 @SC4',
     'when executing its SQL cells',
     'it should select only listed exhaustion events using the documented index',

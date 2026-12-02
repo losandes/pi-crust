@@ -292,7 +292,10 @@ export class PiCrustDb {
           ORDER BY e.rowid`,
       )
       .all(...ids)
-      .map((row) => exhaustedEventSchema.parse(row))
+      .flatMap((row) => {
+        const parsed = exhaustedEventSchema.safeParse(row)
+        return parsed.success ? [parsed.data] : []
+      })
     const exhaustedReturns = deriveExhaustedReturns(
       exhaustedEvents,
       regressions,
