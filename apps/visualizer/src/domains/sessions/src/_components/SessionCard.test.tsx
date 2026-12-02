@@ -9,9 +9,20 @@ import { createSessionCard } from './SessionCard'
 const Dots: Parameters<typeof createSessionCard>[0]['ActivityRunDots'] = ({
   activityRuns,
   regressions,
+  failedAttempts,
+  failedTasks,
 }) => (
   <span>
     {activityRuns.length} activities
+    {[...failedAttempts].map((id) => (
+      <span key={id} data-testid={`failed-attempt-${id}`} />
+    ))}
+    {failedTasks.map((task) => (
+      <span
+        key={task.activity_run_id}
+        data-testid={`failed-task-${task.activity_run_id}`}
+      />
+    ))}
     {[...regressions].map(([id, regression]) => (
       <span key={id} data-testid={`regression-${id}`}>
         {regression.rejected ? 'rejected' : regression.to}
@@ -121,6 +132,59 @@ test(
   },
 )
 
+for (const summaryHasFailures of [true, false]) {
+  test(
+    [
+      `given ${summaryHasFailures ? 'summary failures' : 'only card event failures'} @SC1 @SC2 @SC3 @SC7`,
+      'when rendering the card',
+      'it should pass only summary failure marks',
+    ].join(', '),
+    async () => {
+      // given
+      const base = fixture()
+      const session = {
+        ...base,
+        failedAttempts: summaryHasFailures ? ['a0'] : [],
+        failedTasks: summaryHasFailures
+          ? [
+              {
+                ...(base
+                  .activityRuns[0] as SessionSummary['activityRuns'][number]),
+                activity_run_id: 'task:one',
+              },
+            ]
+          : [],
+      }
+      const events = [
+        event('gate', 0, { type: 'gate_fail', name: 'tasks' }),
+        event('task', 0, {
+          type: 'log',
+          name: 'task_end',
+          payload_json: '{"task":"test","execution":"one","passed":false}',
+        }),
+      ]
+      // when
+      await withCard(session, events, false, (container) => {
+        // then
+        expect(
+          container.querySelectorAll('[data-testid^="failed-attempt-"]'),
+        ).toHaveLength(summaryHasFailures ? 1 : 0)
+        expect(
+          container.querySelectorAll('[data-testid^="failed-task-"]'),
+        ).toHaveLength(summaryHasFailures ? 1 : 0)
+        if (summaryHasFailures) {
+          expect(
+            container.querySelector('[data-testid="failed-attempt-a0"]'),
+          ).not.toBeNull()
+          expect(
+            container.querySelector('[data-testid="failed-task-task:one"]'),
+          ).not.toBeNull()
+        }
+      })
+    },
+  )
+}
+
 const NOW = Date.parse('2026-11-26T00:02:00Z')
 const at = (offset: number) => new Date(NOW + offset).toISOString()
 const fixture = (): SessionSummary => ({
@@ -144,6 +208,8 @@ const fixture = (): SessionSummary => ({
   archived: 0,
   engineer: 'tester',
   exhaustedReturns: [],
+  failedAttempts: [],
+  failedTasks: [],
   regressions: {},
   activity_run_count: 5,
   activityRuns: Array.from({ length: 5 }, (_, i) => ({

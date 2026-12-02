@@ -8,6 +8,147 @@ import type { SessionStatus } from '../typedefs/session'
 import type { TTrace } from '../usecases/use-trace'
 import { createSessionTrace } from './SessionTrace'
 
+for (const scenario of [
+  'gate',
+  'task-gate',
+  'error',
+  'errorless',
+  'steer',
+  'delivery',
+  'regression',
+] as const) {
+  test(
+    [
+      `given a recorded ${scenario} attempt @SC1 @SC2 @SC4 @SC5 @SC7`,
+      'when rendering and selecting its timeline block',
+      'it should mark failed replacements and expose the recorded checks',
+    ].join(', '),
+    async () => {
+      // given
+      const name =
+        scenario === 'error' || scenario === 'steer' ? 'plan' : 'build'
+      const first = {
+        ...activity(
+          name,
+          'agent',
+          scenario === 'delivery' || scenario === 'regression'
+            ? 'success'
+            : 'superseded',
+          80,
+          60,
+        ),
+        error: scenario === 'error' ? 'invalid PlanOutput JSON' : null,
+      }
+      const gate: EventRow = {
+        ...taskEvent(
+          5,
+          scenario === 'task-gate' ? 'tasks' : 'files_non_empty',
+          '',
+          59,
+          59,
+          name,
+        ),
+        type: 'gate_fail',
+        payload_json: JSON.stringify({
+          checks: [{ ok: false, item: 'task test' }],
+        }),
+      }
+      const events =
+        scenario === 'gate' || scenario === 'task-gate'
+          ? [gate]
+          : scenario === 'errorless'
+            ? [
+                {
+                  ...gate,
+                  type: 'log' as const,
+                  name: 'attempt_superseded',
+                  payload_json: '{"was":"fail"}',
+                },
+              ]
+            : scenario === 'delivery'
+              ? [
+                  {
+                    ...taskEvent(6, 'task_end', 'verify-all', 59, 58, name),
+                    payload_json:
+                      '{"task":"verify-all","execution":"one","moment":"deliver","passed":false}',
+                  },
+                ]
+              : []
+      const trace = {
+        ...fixture('success'),
+        activityRuns: [
+          first,
+          { ...activity('later', 'agent', 'success', 40, 20), name },
+        ],
+        events,
+        envelopes: scenario === 'regression' ? [report(name)] : [],
+      }
+      // when
+      await withTrace(
+        trace,
+        (container) => {
+          // then
+          const failed = ['gate', 'task-gate', 'error', 'errorless'].includes(
+            scenario,
+          )
+          expect(mark(container, name)?.textContent).toBe(
+            failed
+              ? '✗'
+              : scenario === 'steer'
+                ? '○'
+                : scenario === 'regression'
+                  ? '↶'
+                  : '✓',
+          )
+          const notice = container.querySelector(
+            '[data-testid="failed-attempt-notice"]',
+          )
+          expect(Boolean(notice)).toBe(failed)
+          const title = block(container, name)?.getAttribute('title') ?? ''
+          if (failed) {
+            expect(mark(container, name)?.classList.contains('text-red')).toBe(
+              true,
+            )
+            expect(title).toBe(
+              `${name} — failed, replaced by a later attempt\n${name} description`,
+            )
+            expect(notice?.textContent).toContain(
+              `${name} failed, and a later attempt replaced it`,
+            )
+          }
+          if (scenario === 'gate' || scenario === 'task-gate')
+            expect(notice?.textContent).toContain(`${gate.name}: task test`)
+          if (scenario === 'error')
+            expect(notice?.querySelectorAll('li')).toHaveLength(0)
+          if (scenario === 'steer')
+            expect(title.startsWith('plan — superseded')).toBe(true)
+          if (scenario === 'delivery') {
+            expect(mark(container, 'verify-all')?.textContent).toBe('✗')
+            expect(
+              block(container, 'verify-all')
+                ?.getAttribute('title')
+                ?.startsWith('verify-all — fail'),
+            ).toBe(true)
+          }
+          if (scenario === 'regression')
+            expect(
+              container.querySelector('[data-testid="regression-notice"]'),
+            ).not.toBeNull()
+          const blocks = [
+            ...container.querySelectorAll<HTMLButtonElement>(
+              `button[title^="${name} —"]`,
+            ),
+          ]
+          expect(blocks.at(-1)?.querySelector('span > span')?.textContent).toBe(
+            '✓',
+          )
+        },
+        name,
+      )
+    },
+  )
+}
+
 const exhaustion = (
   from = 'build',
   name = 'regression_exhausted',

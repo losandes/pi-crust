@@ -1,8 +1,6 @@
 import { expect, test } from 'bun:test'
-import type { ActivityRun } from '@/domains/activity-runs'
-import type { EventRow } from '@/domains/events'
-import { ts } from '@/lib/format'
 import { taskBlocks } from './task-blocks'
+import type { ActivityRun, Event as EventRow } from './types'
 
 const START = '2026-11-26T00:00:00.000Z'
 const END = '2026-11-26T00:00:30.000Z'
@@ -70,7 +68,8 @@ test(
       },
     })
     expect(
-      ts(actual[0]?.block.ended_at) - ts(actual[0]?.block.started_at),
+      Date.parse(actual[0]?.block.ended_at ?? '') -
+        Date.parse(actual[0]?.block.started_at ?? ''),
     ).toBe(30000)
   },
 )

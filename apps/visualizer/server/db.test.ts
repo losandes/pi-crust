@@ -11,6 +11,272 @@ import {
   insertSession,
 } from './trace-db-fixture.test.ts'
 
+for (const { label, error, type, name, payload, expected } of [
+  {
+    label: 'failed task gate @SC1 @SC6 @SC7',
+    type: 'gate_fail',
+    name: 'tasks',
+    payload: {},
+    expected: ['old'],
+  },
+  {
+    label: 'failed output @SC2',
+    error: 'invalid PlanOutput JSON',
+    expected: ['old'],
+  },
+  {
+    label: 'errorless failed supersession @SC2',
+    type: 'log',
+    name: 'attempt_superseded',
+    payload: { was: 'fail' },
+    expected: ['old'],
+  },
+  {
+    label: 'running supersession @SC7',
+    type: 'log',
+    name: 'attempt_superseded',
+    payload: { was: 'running' },
+    expected: [],
+  },
+  {
+    label: 'delivery return @SC7',
+    type: 'gate_fail',
+    name: 'tasks:deliver',
+    payload: {},
+    expected: [],
+  },
+]) {
+  test(
+    [
+      `given ${label}`,
+      'when listing recorded sessions',
+      'it should embed only replaced failed attempt ids',
+    ].join(', '),
+    () => {
+      // given
+      using fixture = databaseFixture(fixtureDbPath())
+      for (const run_id of ['r1', 'r2']) {
+        insertSession(fixture.path, { run_id })
+        insertActivityRun(fixture.path, {
+          run_id,
+          activity_run_id: run_id === 'r1' ? 'old' : 'other',
+          name: 'build',
+          status: 'superseded',
+          error: run_id === 'r1' ? error : undefined,
+          seq: 1,
+        })
+        insertActivityRun(fixture.path, {
+          run_id,
+          activity_run_id: `${run_id}-new`,
+          name: 'build',
+          status: 'success',
+          seq: 2,
+        })
+      }
+      if (type)
+        insertEvent(fixture.path, {
+          event_id: 'event',
+          run_id: 'r1',
+          activity_run_id: 'old',
+          type,
+          name,
+          payload_json: JSON.stringify(payload),
+        })
+      const reader = new PiCrustDb(fixture.path)
+      try {
+        // when
+        const actual = reader.sessions()
+        // then
+        expect(
+          actual.find((row) => row.run_id === 'r1')?.failedAttempts,
+        ).toEqual(expected)
+        expect(
+          actual.find((row) => row.run_id === 'r2')?.failedAttempts,
+        ).toEqual([])
+      } finally {
+        reader.close()
+      }
+    },
+  )
+}
+
+for (const modern of [true, false]) {
+  test(
+    [
+      `given ${modern ? 'task ends' : 'gate-only task verdicts'} @SC3 @SC6 @SC7`,
+      'when listing sessions',
+      'it should add one failed task without changing successful builds',
+    ].join(', '),
+    () => {
+      // given
+      using fixture = databaseFixture(fixtureDbPath())
+      for (const run_id of ['r1', 'r2']) insertSession(fixture.path, { run_id })
+      for (const seq of [1, 2])
+        insertActivityRun(fixture.path, {
+          run_id: 'r1',
+          activity_run_id: `build${seq}`,
+          name: 'build',
+          status: 'success',
+          seq,
+        })
+      if (modern)
+        insertEvent(fixture.path, {
+          event_id: 'end',
+          run_id: 'r1',
+          activity_run_id: 'build1',
+          type: 'log',
+          name: 'task_end',
+          started_at: '2026-01-01T00:00:02Z',
+          ended_at: '2026-01-01T00:00:03Z',
+          payload_json: JSON.stringify({
+            task: 'verify-all',
+            execution: 'one',
+            moment: 'deliver',
+            passed: false,
+          }),
+        })
+      insertEvent(fixture.path, {
+        event_id: 'verdict',
+        run_id: 'r1',
+        activity_run_id: 'build1',
+        type: 'gate_fail',
+        name: 'tasks:deliver',
+        started_at: '2026-01-01T00:00:03Z',
+        payload_json: JSON.stringify({
+          checks: [{ ok: false, item: 'task verify-all' }],
+        }),
+      })
+      if (modern)
+        insertEvent(fixture.path, {
+          event_id: 'pass',
+          run_id: 'r1',
+          type: 'log',
+          name: 'task_end',
+          started_at: '2026-01-01T00:00:05Z',
+          ended_at: '2026-01-01T00:00:06Z',
+          payload_json: JSON.stringify({
+            task: 'verify-all',
+            execution: 'two',
+            moment: 'deliver',
+            passed: true,
+          }),
+        })
+      const reader = new PiCrustDb(fixture.path)
+      try {
+        // when
+        const actual = reader.sessions()
+        // then
+        const first = actual.find((row) => row.run_id === 'r1')
+        expect(first?.failedTasks).toHaveLength(1)
+        expect(first?.failedTasks[0]).toMatchObject({
+          name: 'verify-all',
+          status: 'fail',
+          kind: 'code',
+          started_at: modern ? '2026-01-01T00:00:02Z' : '2026-01-01T00:00:03Z',
+        })
+        expect(
+          first?.failedTasks[0]?.activity_run_id.startsWith(
+            modern ? 'task:' : 'task-verdict:',
+          ),
+        ).toBe(true)
+        expect(first?.activityRuns.map((run) => run.status)).toEqual([
+          'success',
+          'success',
+        ])
+        expect(actual.find((row) => row.run_id === 'r2')?.failedTasks).toEqual(
+          [],
+        )
+      } finally {
+        reader.close()
+      }
+    },
+  )
+}
+
+for (const gateOnly of [true, false]) {
+  test(
+    [
+      `given two sessions with ${gateOnly ? 'a later gate-only verdict' : 'colliding execution ids'} @SC3`,
+      'when listing sessions',
+      'it should derive tasks independently per session',
+    ].join(', '),
+    () => {
+      // given
+      using fixture = databaseFixture(fixtureDbPath())
+      for (const run_id of ['r1', 'r2']) {
+        insertSession(fixture.path, { run_id })
+        const gate = gateOnly && run_id === 'r2'
+        insertEvent(fixture.path, {
+          event_id: run_id,
+          run_id,
+          type: gate ? 'gate_fail' : 'log',
+          name: gate ? 'tasks:deliver' : 'task_end',
+          started_at: '2026-01-01T00:00:02Z',
+          ended_at: '2026-01-01T00:00:03Z',
+          payload_json: JSON.stringify(
+            gate
+              ? { checks: [{ ok: false, item: 'task verify-all' }] }
+              : { execution: 'same', task: 'verify-all', passed: false },
+          ),
+        })
+      }
+      const reader = new PiCrustDb(fixture.path)
+      try {
+        // when
+        const actual = reader.sessions()
+        // then
+        expect(actual.map((row) => row.failedTasks.length)).toEqual([1, 1])
+      } finally {
+        reader.close()
+      }
+    },
+  )
+}
+
+test(
+  [
+    'given historical task verdicts with missing identities or malformed payloads @SC6',
+    'when listing sessions',
+    'it should ignore undrawable task verdicts without losing a failed attempt',
+  ].join(', '),
+  () => {
+    // given
+    using fixture = databaseFixture(fixtureDbPath())
+    insertSession(fixture.path, { run_id: 'r1' })
+    insertActivityRun(fixture.path, {
+      run_id: 'r1',
+      activity_run_id: 'old',
+      status: 'superseded',
+    })
+    const writer = new Database(fixture.path)
+    try {
+      writer.run(
+        'INSERT INTO events (run_id, activity_run_id, type, name, payload_json, started_at) VALUES (?, ?, ?, ?, ?, ?)',
+        [
+          'r1',
+          'old',
+          'gate_fail',
+          'tasks',
+          '{"checks":[{"ok":false,"item":"task test"}]}',
+          '2026-01-01T00:00:01Z',
+        ],
+      )
+    } finally {
+      writer.close()
+    }
+    const reader = new PiCrustDb(fixture.path)
+    try {
+      // when
+      const actual = reader.sessions()[0]
+      // then
+      expect(actual?.failedAttempts).toEqual(['old'])
+      expect(actual?.failedTasks).toEqual([])
+    } finally {
+      reader.close()
+    }
+  },
+)
+
 for (const from of ['build', 'tasks:deliver']) {
   test(
     [
@@ -155,6 +421,14 @@ test(
         type: 'log',
         name,
       })
+    for (const run_id of ['sample-run-1', 'unlisted-run'])
+      for (const name of ['gate', 'attempt_superseded', 'task_end'])
+        insertEvent(fixture.path, {
+          event_id: `${run_id}-${name}`,
+          run_id,
+          type: name === 'gate' ? 'gate_fail' : 'log',
+          name,
+        })
     const notebook = JSON.parse(
       readFileSync(new URL('./db.dbcnb', import.meta.url), 'utf8'),
     ) as { cells: { kind: number; languageId: string; value: string }[] }
@@ -169,6 +443,15 @@ test(
         notebook.cells.map((cell) => [cell.kind, cell.languageId]),
       ).toEqual([
         [1, 'markdown'],
+        [1, 'markdown'],
+        [2, 'sql'],
+        [2, 'sql'],
+        [1, 'markdown'],
+        [2, 'sql'],
+        [2, 'sql'],
+        [1, 'markdown'],
+        [2, 'sql'],
+        [2, 'sql'],
         [1, 'markdown'],
         [2, 'sql'],
         [2, 'sql'],
@@ -188,6 +471,29 @@ test(
           ended_at: null,
         },
       ])
+      for (const index of [2, 4, 6]) {
+        expect(results[index]).toHaveLength(1)
+        expect(results[index]?.[0]).toMatchObject({
+          activity_run_id: null,
+          name:
+            index === 2
+              ? 'gate'
+              : index === 4
+                ? 'attempt_superseded'
+                : 'task_end',
+        })
+        if (index !== 4)
+          expect(results[index]?.[0]).toMatchObject({ run_id: 'sample-run-1' })
+        expect(
+          results[index + 1]?.some(
+            (row) =>
+              typeof row === 'object' &&
+              row !== null &&
+              'detail' in row &&
+              String(row.detail).includes('idx_events_run_id_type'),
+          ),
+        ).toBe(true)
+      }
       expect(
         results[1]?.some(
           (row) =>

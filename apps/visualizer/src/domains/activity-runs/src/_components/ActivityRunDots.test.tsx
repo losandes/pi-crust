@@ -57,10 +57,100 @@ test(
   },
 )
 
+for (const scenario of [
+  'attempt',
+  'steer',
+  'task',
+  'regression',
+  'task-only',
+] as const) {
+  test(
+    [
+      `given ${scenario} marks @SC1 @SC2 @SC3 @SC4 @SC7`,
+      'when rendering the row',
+      'it should preserve choices and place failures in start-time order',
+    ].join(', '),
+    async () => {
+      // given
+      const first = {
+        ...activity(
+          'first',
+          scenario === 'attempt' || scenario === 'steer'
+            ? 'superseded'
+            : 'success',
+        ),
+        name: scenario === 'steer' ? 'plan' : 'build',
+        started_at: '2026-01-01T00:00:01Z',
+      }
+      const second = {
+        ...activity('second', 'success'),
+        started_at: '2026-01-01T00:00:03Z',
+      }
+      const task = {
+        ...activity('task:one', 'fail'),
+        name: 'verify-all',
+        started_at: '2026-01-01T00:00:02Z',
+      }
+      const tasks = ['task', 'regression', 'task-only'].includes(scenario)
+        ? [task]
+        : []
+      const runs =
+        scenario === 'task-only'
+          ? []
+          : scenario === 'steer' || scenario === 'regression'
+            ? [first]
+            : [second, first]
+      const regressions =
+        scenario === 'regression'
+          ? new Map([['first', { rejected: false, to: 'plan' }]])
+          : new Map()
+      // when
+      await withDots(
+        runs,
+        regressions,
+        (container) => {
+          // then
+          const marks = [...container.querySelectorAll('[title]')]
+          expect(marks.map((mark) => mark.textContent)).toEqual(
+            scenario === 'attempt'
+              ? ['✗', '●']
+              : scenario === 'steer'
+                ? ['○']
+                : scenario === 'regression'
+                  ? ['↶', '✗']
+                  : scenario === 'task-only'
+                    ? ['✗']
+                    : ['●', '✗', '●'],
+          )
+          const failed = marks.find((mark) => mark.textContent === '✗')
+          if (failed) {
+            expect(failed.classList.contains('text-fail')).toBe(true)
+            expect(failed.getAttribute('title')).toBe(
+              scenario === 'attempt'
+                ? 'build — failed, replaced by a later attempt'
+                : 'verify-all — repository task failed',
+            )
+          }
+          if (scenario === 'steer') {
+            expect(marks[0]?.getAttribute('title')).toBe('plan — superseded')
+            expect(marks[0]?.classList.contains('text-fail')).toBe(false)
+          }
+          if (scenario === 'regression')
+            expect(marks[0]?.classList.contains('text-warn')).toBe(true)
+        },
+        new Set(scenario === 'attempt' ? ['first'] : []),
+        tasks,
+      )
+    },
+  )
+}
+
 const withDots = async (
   activityRuns: readonly ActivityRun[],
   regressions: TRegressionMarks,
   check: (container: HTMLDivElement) => void,
+  failedAttempts: ReadonlySet<string> = new Set(),
+  failedTasks: readonly ActivityRun[] = [],
 ) => {
   GlobalRegistrator.register()
   const container = document.createElement('div')
@@ -71,6 +161,8 @@ const withDots = async (
         <ActivityRunDots
           activityRuns={activityRuns}
           regressions={regressions}
+          failedAttempts={failedAttempts}
+          failedTasks={failedTasks}
         />,
       ),
     )

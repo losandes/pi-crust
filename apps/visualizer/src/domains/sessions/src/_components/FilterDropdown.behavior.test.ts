@@ -38,6 +38,8 @@ const session = (overrides: Partial<SessionSummary>): SessionSummary => ({
   workspace: 'alpha',
   activityRuns: [],
   exhaustedReturns: [],
+  failedAttempts: [],
+  failedTasks: [],
   regressions: {},
   activity_run_count: 0,
   agents: [],

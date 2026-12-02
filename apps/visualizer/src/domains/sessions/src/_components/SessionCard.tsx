@@ -71,6 +71,10 @@ export const createSessionCard =
       () => [...session.activityRuns, ...session.exhaustedReturns],
       [session.activityRuns, session.exhaustedReturns],
     )
+    const failedAttempts = useMemo(
+      () => new Set(session.failedAttempts),
+      [session.failedAttempts],
+    )
     const running = session.status === 'running'
     const events = useCardEvents(session.run_id, running, session.workspace)
     const regressions = useMemo(
@@ -314,7 +318,12 @@ export const createSessionCard =
         <div className="mt-auto flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-base">
           <span className="inline-flex min-w-0 flex-wrap items-center gap-x-3.5 gap-y-2">
             <StatusChip status={session.status ?? 'fail'} />
-            <ActivityRunDots activityRuns={dotRuns} regressions={regressions} />
+            <ActivityRunDots
+              activityRuns={dotRuns}
+              regressions={regressions}
+              failedAttempts={failedAttempts}
+              failedTasks={session.failedTasks}
+            />
           </span>
           <span className="text-dim">{fmtDate(session.started_at)}</span>
         </div>
