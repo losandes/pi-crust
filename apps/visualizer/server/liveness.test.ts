@@ -18,7 +18,7 @@ for (const mode of [
     ].join(', '),
     () => {
       // given
-      const run = {
+      const run: Parameters<ReturnType<typeof presentRun>>[0] = {
         session: {
           status:
             mode === 'ended' ? ('success' as const) : ('running' as const),

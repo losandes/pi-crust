@@ -21,7 +21,7 @@ test(
     // then
     expect([...statuses].toSorted()).toEqual([...SESSION_STATUSES].toSorted())
     expect(statuses[statuses.indexOf('waiting') + 1]).toBe('stopped')
-    expect(Object.keys(FILTER_LABELS)).toEqual(FILTER_KEYS)
+    expect(Object.keys(FILTER_LABELS)).toEqual([...FILTER_KEYS])
     expect(DEFAULT_FILTERS.archived).toEqual([ARCHIVED_OPTIONS[0]])
   },
 )

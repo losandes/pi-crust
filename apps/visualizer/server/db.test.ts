@@ -66,7 +66,7 @@ for (const mode of ['dead', 'alive', 'unknown', 'legacy'] as const) {
             mode === 'dead' ? 'fail' : 'running',
           )
           expect(summary?.activityRuns[0]?.status).toBe(
-            detail?.activityRuns[0]?.status,
+            mode === 'dead' ? 'fail' : 'running',
           )
           expect(db.session('one')?.status).toBe('running')
           expect(db.runProcesses([]).size).toBe(0)
