@@ -14,7 +14,7 @@
  * See specs/todos/FIX-WORKSPACE-AND-VCS-ROOTS.md.
  */
 
-import { isAbsolute, join, relative, resolve } from 'node:path'
+import { isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { fileExists } from '../../../../lib/system'
 export type TRoots = Readonly<{ workspaceRoot: string; vcsRoot: string }>
 
@@ -37,7 +37,9 @@ export const relativeToWorkspace = (
 ): string => {
   const within = relative(resolve(workspaceRoot), absolute)
 
-  return within === '' || within.startsWith('..') ? absolute : within
+  return within === '' || within === '..' || within.startsWith(`..${sep}`)
+    ? absolute
+    : within
 }
 
 /** A path as git printed it, normalised to the one spelling every consumer shares. */
