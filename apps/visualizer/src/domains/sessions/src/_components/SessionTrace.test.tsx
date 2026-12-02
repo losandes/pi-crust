@@ -367,11 +367,137 @@ test(
   },
 )
 
+const EngineerDetail = ({
+  activityRun,
+}: Readonly<{ activityRun: ActivityRun }>) => (
+  <div data-testid="selected-engineer">
+    {activityRun.activity_run_id} {activityRun.name}
+  </div>
+)
+
 const Detail = ({ onClose }: Readonly<{ onClose: () => void }>) => (
   <button type="button" onClick={onClose}>
     selected detail
   </button>
 )
+test(
+  [
+    'given a request and all six stopped-run engineer actions',
+    'when polling and selecting their timeline blocks',
+    'it should use one time axis and pass the selected derived block to the detail',
+  ].join(', '),
+  async () => {
+    // given
+    GlobalRegistrator.register()
+    const actions = ['approve', 'reject', 'answer', 'resume', 'steer', 'amend']
+    const base = fixture('fail')
+    const runs = [
+      activity('request', 'engineer', 'success', 100, 0),
+      activity('plan', 'agent', 'success', 99.5, 70),
+      activity('later', 'code', 'success', 10, 5),
+    ]
+    const recorded = actions.map((action, index) => ({
+      ...taskEvent(
+        index + 20,
+        'engineer_action',
+        '',
+        60 - index * 5,
+        60 - index * 5,
+        '',
+      ),
+      payload_json: JSON.stringify({
+        action,
+        text: `words for ${action}`,
+        from: 'tester',
+        activity: 'plan',
+      }),
+    }))
+    let polled = {
+      ...base,
+      activityRuns: runs,
+      events: [] as readonly EventRow[],
+    }
+    const Trace = createSessionTrace({
+      useTrace: () => polled,
+      ActivityRunDetail: EngineerDetail,
+      DecisionRequest: Decision,
+      SessionContext: Context,
+      TreeWarnings: Warnings,
+      warningsIn: () => [],
+      sendDecision: async () => ({ ok: false, problem: 'unused' }),
+    })
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    const render = (selected?: string) =>
+      act(() =>
+        root.render(
+          <Trace runId="run" activityRunId={selected} workspace={undefined} />,
+        ),
+      )
+    try {
+      await render()
+      const request = block(container, 'request')
+      const plan = block(container, 'plan')
+      expect(Number.parseFloat(request?.style.width ?? '')).toBeLessThanOrEqual(
+        3.5,
+      )
+      expect(Number.parseFloat(plan?.style.left ?? '')).toBeLessThanOrEqual(
+        Number.parseFloat(request?.style.left ?? '') +
+          Number.parseFloat(request?.style.width ?? '') +
+          1,
+      )
+      // when
+      polled = {
+        ...polled,
+        events: [
+          ...recorded,
+          { ...recorded[0], event_id: 'live', name: 'inbox_steer' } as EventRow,
+          {
+            ...recorded[0],
+            event_id: 'note',
+            name: 'developer_note',
+          } as EventRow,
+        ],
+      }
+      await render()
+      // then
+      for (const action of actions) {
+        const button = block(container, action)
+        expect(button).toBeDefined()
+        expect(button?.title.startsWith(`${action} — success`)).toBe(true)
+        expect(button?.parentElement).toBe(request?.parentElement)
+        expect(
+          Number.parseFloat(button?.style.width ?? ''),
+        ).toBeLessThanOrEqual(3.5)
+        expect(
+          Number.parseFloat(button?.style.left ?? ''),
+        ).toBeGreaterThanOrEqual(Number.parseFloat(plan?.style.left ?? ''))
+        expect(Number.parseFloat(button?.style.left ?? '')).toBeLessThanOrEqual(
+          Number.parseFloat(block(container, 'later')?.style.left ?? ''),
+        )
+      }
+      expect(request?.parentElement?.querySelectorAll('button')).toHaveLength(7)
+      await act(() => block(container, 'answer')?.click())
+      expect(window.location.hash).toContain('engineer%3Ae22')
+      await render('engineer:e22')
+      expect(
+        container.querySelector('[data-testid="selected-engineer"]')
+          ?.textContent,
+      ).toBe('engineer:e22 answer')
+      await render('request')
+      expect(
+        container.querySelector('[data-testid="selected-engineer"]')
+          ?.textContent,
+      ).toBe('request request')
+    } finally {
+      await act(() => root.unmount())
+      container.remove()
+      await GlobalRegistrator.unregister()
+    }
+  },
+)
+
 const Decision = () => <div>decision</div>
 const Context = () => <div>session context</div>
 const Warnings = () => <div>tree warnings</div>

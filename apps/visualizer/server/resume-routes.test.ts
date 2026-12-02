@@ -9,6 +9,7 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { ENGINEER_ACTION_FILENAME } from '../../../lib/engineer-actions'
 import { createTracer } from '../../../runtime/domains/trace'
 import { integrationTestsEnabled } from '../src/lib/testing'
 import { NO_RUNTIME, TOKEN_HEADER } from './writes'
@@ -48,7 +49,7 @@ for (const located of [true, false]) {
         )
       }
       const tracer = createTracer(db, join(data, 'events.jsonl'))
-      for (const id of ['failed', 'waiting']) {
+      for (const id of ['failed', 'waiting', 'messages']) {
         tracer.sessionStart(id, 'tester', 'test')
         tracer.sessionWorkspace(id, root, 'main', '', root)
         if (id === 'waiting') tracer.sessionWaiting(id)
@@ -98,9 +99,38 @@ for (const located of [true, false]) {
         // when
         const resumed = await post('/api/sessions/failed/resume', {})
         const decision = await post('/api/sessions/waiting/decision', {
-          action: 'approve',
+          action: 'answer',
+          text: '  the answer  ',
+        })
+        const messaged = await post('/api/sessions/messages/messages', {
+          kind: 'steer',
+          message: 'live instruction',
+          from: 'tester',
         })
         // then
+        expect(
+          JSON.parse(
+            readFileSync(
+              join(data, 'sessions/failed', ENGINEER_ACTION_FILENAME),
+              'utf8',
+            ),
+          ),
+        ).toMatchObject({ action: 'resume', text: '' })
+        expect(
+          JSON.parse(
+            readFileSync(
+              join(data, 'sessions/waiting', ENGINEER_ACTION_FILENAME),
+              'utf8',
+            ),
+          ),
+        ).toMatchObject({ action: 'answer', text: 'the answer' })
+        expect(
+          existsSync(join(data, 'sessions/messages', ENGINEER_ACTION_FILENAME)),
+        ).toBe(false)
+        expect(messaged.status).toBe(200)
+        expect(
+          readFileSync(join(data, 'sessions/messages/inbox.jsonl'), 'utf8'),
+        ).toContain('live instruction')
         expect(resumed.status).toBe(located ? 200 : 503)
         expect(decision.status).toBe(located ? 200 : 503)
         if (located) {

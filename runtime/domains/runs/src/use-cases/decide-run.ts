@@ -1,11 +1,12 @@
 import { join } from 'node:path'
+import { writePendingEngineerAction } from '../../../../../lib/engineer-actions'
 import {
   resolveRunDirectory,
   sessionsDirIn,
 } from '../../../../../lib/run-directories'
 import { safeParseSettlement } from '../../../../../lib/typedefs'
 import { DEFAULT_DB, EXIT } from '../../../../lib/contracts'
-import { fileExists, readText, writeText } from '../../../../lib/system'
+import { fileExists, nowIso, readText, writeText } from '../../../../lib/system'
 import { box, paint, writeLine } from '../../../../lib/terminal'
 import type { TDecideArgs } from '../../../cli'
 import { resumeRecordedRun } from '../../../cli'
@@ -100,6 +101,17 @@ export const decideRun = async (args: TDecideArgs): Promise<number> => {
    * launched with survive: a gate requested with `--approve-after plan` is a
    * property of the invocation and is recorded nowhere else.
    */
+  writePendingEngineerAction(runDir)({
+    action: args.verb,
+    text:
+      args.verb === 'approve'
+        ? ''
+        : args.verb === 'reject'
+          ? args.note.trim()
+          : answerText(args).trim(),
+    activity: '',
+    at: nowIso(),
+  })
   const resumed = resumeRecordedRun(
     runDir,
     args.detach ? 'detached' : 'attached',

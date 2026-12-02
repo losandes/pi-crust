@@ -35,6 +35,7 @@ import {
   freshRunId,
   isInboxKind,
   NO_WORKING_TREE,
+  pendEngineerAction,
   postMessage,
   recordDecision,
   refuseUnlessAuthorised,
@@ -446,6 +447,12 @@ const options: Parameters<typeof serveRoutes>[0] = {
         const path = recordDecision(owner.path, runId, action, text, from)
         // Resume re-launches the run in ITS tree, read from the invocation
         // record that tree holds.
+        pendEngineerAction(owner.path, runId, {
+          action,
+          text: text.trim(),
+          activity: '',
+          at: new Date().toISOString(),
+        })
         const resumed = resumeRun(owner.path, runId)
         return resumed.resumed
           ? json({ run_id: runId, action, recorded: path, ...resumed })
@@ -489,6 +496,12 @@ const options: Parameters<typeof serveRoutes>[0] = {
         const note = typeof body.note === 'string' ? body.note : ''
         const owner = forRun(req, runId)
         if (!owner) return notFound(`no session ${runId}`)
+        pendEngineerAction(owner.path, runId, {
+          action: 'resume',
+          text: note.trim(),
+          activity: '',
+          at: new Date().toISOString(),
+        })
         const resumed = resumeRun(owner.path, runId, note, 'the web app')
         return resumed.resumed
           ? json({ run_id: runId, ...resumed })

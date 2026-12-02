@@ -20,6 +20,7 @@
  * env: CRUST_DB and CRUST_CONFIG override the paths; the flags still win.
  */
 
+import { writePendingEngineerAction } from '../../lib/engineer-actions'
 import { resolveRunDirectory, sessionsDirIn } from '../../lib/run-directories'
 import { openDatabase } from '../../lib/sqlite'
 import { errorMessage, safeParseSettlement } from '../../lib/typedefs'
@@ -109,6 +110,12 @@ export const main = async (argv: readonly string[]): Promise<number> => {
     db.close()
   }
 
+  writePendingEngineerAction(runDir)({
+    action: 'resume',
+    text: note.trim(),
+    activity: '',
+    at: nowIso(),
+  })
   const resumed = resumeRecordedRun(runDir, detach ? 'detached' : 'attached')
   say(resumed.started ? `resumed: ${resumed.command}` : resumed.reason)
   if (!resumed.started) return 1

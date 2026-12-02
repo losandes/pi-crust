@@ -1,4 +1,5 @@
 import { join } from 'node:path'
+import { writePendingEngineerAction } from '../../../../../lib/engineer-actions'
 import {
   claimRunDirectory,
   registeredRepositoryPath,
@@ -98,6 +99,16 @@ export const steerOverwrite =
 
     say(`steering recorded in ${path}`)
     say(`replaying: ${replaying.join(' → ')}`)
+    writePendingEngineerAction(
+      resolveRunDirectory({ dbPath, sessionsDir: sessionsDirIn(dataDir) })(
+        runId,
+      ),
+    )({
+      action: 'steer',
+      text: note.trim(),
+      activity,
+      at: ports.now(),
+    })
     const resumed = ports.resume(
       resolveRunDirectory({ dbPath, sessionsDir: sessionsDirIn(dataDir) })(
         runId,
@@ -204,6 +215,12 @@ export const steerBranch =
       })
 
       sayBranch(`replaying: ${replaying.join(' \u2192 ')}`)
+      writePendingEngineerAction(seeded.sessionDir)({
+        action: 'steer',
+        text: note.trim(),
+        activity,
+        at: ports.now(),
+      })
       const resumed = ports.resume(seeded.sessionDir, 'attached')
       sayBranch(
         resumed.started ? `resumed: ${resumed.command}` : resumed.reason,

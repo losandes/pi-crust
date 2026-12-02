@@ -28,6 +28,45 @@ const activityRun = (
     ...overrides,
   }) as ActivityRun
 
+test(
+  [
+    'given engineer instants with different owners and a long recorded request duration',
+    'when laying out all lanes on one axis',
+    'it should clamp engineer starts and widths in their shared lane',
+  ].join(', '),
+  () => {
+    // given
+    const blocks = [
+      activityRun('request', at(-1), at(1000), {
+        kind: 'engineer',
+        owner: 'alice',
+      }),
+      activityRun('answer', at(1), at(999), { kind: 'engineer', owner: 'bob' }),
+      activityRun('resume', at(20), at(900), {
+        kind: 'engineer',
+        owner: 'charlie',
+      }),
+      activityRun('code', at(10), at(10), { kind: 'code', owner: 'code' }),
+      activityRun('plan', at(5), at(15), { owner: 'planner' }),
+    ]
+    // when
+    const layout = blockLayout(blocks, {
+      originMs: Date.parse(at(0)),
+      spanMs: 100_000,
+      nowMs: Date.parse(at(100)),
+    })
+    // then
+    expect(layout.request?.left).toBe(0)
+    expect(layout.request?.width).toBeCloseTo(layout.answer?.left ?? Number.NaN)
+    expect(layout.resume?.width).toBe(MIN_BLOCK_PCT)
+    expect(layout.code?.width).toBe(layout.resume?.width)
+    const starts = ['request', 'answer', 'plan', 'code', 'resume'].map(
+      (id) => layout[id]?.left ?? Number.NaN,
+    )
+    expect(starts).toEqual(starts.toSorted((a, b) => a - b))
+  },
+)
+
 const at = (seconds: number): string =>
   new Date(Date.UTC(2026, 0, 1, 0, 0, 0) + seconds * 1000).toISOString()
 
@@ -47,10 +86,8 @@ test(
 
     // when
     const layout = blockLayout(activityRuns, {
-      zonePct: 0,
       originMs: Date.parse(at(0)),
       spanMs: 120_000,
-      requestActivityRunId: undefined,
       nowMs: Date.parse(at(120)),
     })
 
@@ -83,10 +120,8 @@ test(
 
     // when
     const layout = blockLayout(activityRuns, {
-      zonePct: 0,
       originMs: Date.parse(at(0)),
       spanMs: 60_000,
-      requestActivityRunId: undefined,
       nowMs: Date.parse(at(60)),
     })
 
@@ -115,10 +150,8 @@ test(
 
     // when
     const layout = blockLayout(activityRuns, {
-      zonePct: 0,
       originMs: Date.parse(at(0)),
       spanMs: 8000,
-      requestActivityRunId: undefined,
       nowMs: Date.parse(at(8)),
     })
 
@@ -234,10 +267,8 @@ test(
 
     // when
     const layout = blockLayout(activityRuns, {
-      zonePct: 16,
       originMs: Date.parse(at(0)),
       spanMs: span,
-      requestActivityRunId: undefined,
       nowMs: Date.parse(at(1769)),
     })
 
@@ -264,10 +295,8 @@ test(
 
     // when
     const layout = blockLayout(activityRuns, {
-      zonePct: 16,
       originMs: Date.parse(at(0)),
       spanMs: 1769_000,
-      requestActivityRunId: undefined,
       nowMs: Date.parse(at(1769)),
     })
 
@@ -294,10 +323,8 @@ test(
 
     // when
     const layout = blockLayout(activityRuns, {
-      zonePct: 16,
       originMs: Date.parse(at(0)),
       spanMs: 1769_000,
-      requestActivityRunId: undefined,
       nowMs: Date.parse(at(1769)),
     })
 

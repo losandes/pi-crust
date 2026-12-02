@@ -8,16 +8,22 @@ import { programName } from '../../../../lib/system'
  */
 
 import { join, resolve } from 'node:path'
+import {
+  ENGINEER_ACTION_EVENT,
+  freshEngineerAction,
+  takePendingEngineerAction,
+} from '../../../../../lib/engineer-actions'
 import { repositoryPathAt } from '../../../../../lib/repository-path'
 import {
   claimRunDirectory,
+  resolveRunDirectory,
   runIdTaken,
   sessionsDirIn,
 } from '../../../../../lib/run-directories'
 import { safeParseSettlement } from '../../../../../lib/typedefs'
 import type { TPiCrustConfig, TRun, TRunState } from '../../../../lib/contracts'
 import { TRUST_DEFAULT } from '../../../../lib/contracts'
-import { newId, writeText } from '../../../../lib/system'
+import { newId, nowIso, writeText } from '../../../../lib/system'
 import {
   isSharedHandoffDir,
   recordedHandoffDir,
@@ -222,10 +228,16 @@ export const startSession = (
 ): TRun => {
   const workspaceRoot = resolve(repoRoot())
   const { dataDir, db } = resolveDataPaths(cfg, workspaceRoot)
+  const store = { dbPath: db, sessionsDir: sessionsDirIn(dataDir) }
+  const pending =
+    options.resume && runId
+      ? takePendingEngineerAction(resolveRunDirectory(store)(runId))
+      : undefined
+  const stoppedAt =
+    options.resume && runId ? readRunState(db, runId)?.ended_at : undefined
   const resume = options.resume
     ? completedActivityRuns(db, runId)
     : new Set<string>()
-  const store = { dbPath: db, sessionsDir: sessionsDirIn(dataDir) }
   const id = runId || freshSessionId(() => newId(8), runIdTaken(store))
   const claimed = claimRunDirectory(store)(id, repositoryPathAt(workspaceRoot))
   if (claimed.status === 'error') throw new Error(claimed.error.message)
@@ -257,6 +269,19 @@ export const startSession = (
     sessionLifecycle(options.lifecycle),
     options.name,
   )
+  if (options.resume) {
+    const action = freshEngineerAction(pending, {
+      stoppedAt,
+      actions: tracer.eventsNamed(id, ENGINEER_ACTION_EVENT),
+    }) ?? { action: 'resume', text: '', activity: '', at: nowIso() }
+    tracer.event({
+      run_id: id,
+      type: 'log',
+      name: ENGINEER_ACTION_EVENT,
+      payload: { ...action, from: run.engineer },
+      started_at: action.at,
+    })
+  }
   // Where the work is happening, not where the observer is. One UI can watch
   // several working trees at once, and a run that cannot name its own tree is
   // a run the reader cannot act on.

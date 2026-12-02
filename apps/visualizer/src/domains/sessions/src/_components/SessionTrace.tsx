@@ -11,6 +11,7 @@ import type {
   warningsIn as liveWarningsIn,
 } from '@/domains/activity-runs'
 import {
+  deriveEngineerActions,
   deriveFailedAttempts,
   deriveRegressions,
   failedAttemptTitle,
@@ -44,7 +45,6 @@ import {
   contextLabel,
   laneContext,
   originMs as postOriginMs,
-  REQ_ZONE_PCT,
   type TLaneContext,
   timeRange,
   toolTickPositions,
@@ -206,19 +206,24 @@ export const createSessionTrace =
       () => deriveExhaustedReturns(events, regressions, activityRuns),
       [events, regressions, activityRuns],
     )
+    const engineerActions = useMemo(
+      () => deriveEngineerActions(events),
+      [events],
+    )
     const chartRuns = useMemo(
       () => [
         ...activityRuns,
+        ...engineerActions,
         ...tasks.map(({ block }) => block),
         ...exhaustedReturns.map(({ block }) => block),
       ],
-      [activityRuns, tasks, exhaustedReturns],
+      [activityRuns, engineerActions, tasks, exhaustedReturns],
     )
     const selectedExhausted = exhaustedReturns.find(
       ({ block }) => block.activity_run_id === activityRunId,
     )
 
-    const selectedActivityRun = activityRuns.find(
+    const selectedActivityRun = [...activityRuns, ...engineerActions].find(
       (p) => p.activity_run_id === activityRunId,
     )
 
@@ -248,7 +253,7 @@ export const createSessionTrace =
         metaLines: ['engineer'],
         color: ENGINEER_COLOR,
         kind: 'engineer',
-        activityRuns: activityRuns.filter((p) => p.kind === 'engineer'),
+        activityRuns: chartRuns.filter((p) => p.kind === 'engineer'),
       }
 
       const codeLane: readonly TLane[] =
@@ -304,39 +309,22 @@ export const createSessionTrace =
     const requestActivityRun = activityRuns.find(
       (p) => p.kind === 'engineer' && p.started_at,
     )
-    const zonePct = requestActivityRun === undefined ? 0 : REQ_ZONE_PCT
     const origin = useMemo(
       () => postOriginMs(chartRuns, requestActivityRun, range),
       [chartRuns, requestActivityRun, range],
     )
     const postSpan = Math.max(range.t1 - origin, 1000)
 
-    const ticks = useMemo(
-      () =>
-        axisTicks(postSpan, 7).map((tick) => ({
-          pct: zonePct + (tick.pct * (100 - zonePct)) / 100,
-          label: tick.label,
-        })),
-      [postSpan, zonePct],
-    )
+    const ticks = useMemo(() => axisTicks(postSpan, 7), [postSpan])
 
     const layout = useMemo(
       () =>
         blockLayout(chartRuns, {
-          zonePct,
           originMs: origin,
           spanMs: postSpan,
-          requestActivityRunId: requestActivityRun?.activity_run_id,
           nowMs,
         }),
-      [
-        chartRuns,
-        zonePct,
-        origin,
-        postSpan,
-        requestActivityRun?.activity_run_id,
-        nowMs,
-      ],
+      [chartRuns, origin, postSpan, nowMs],
     )
 
     /** Tool-call marks per activityRun, read once rather than per block. */
@@ -363,13 +351,6 @@ export const createSessionTrace =
     const blockGeom = (
       activityRun: ActivityRun,
     ): { left: string; width: string } | undefined => {
-      // The request block fills its reserved zone; nothing else ever enters it.
-      if (
-        activityRun.activity_run_id === requestActivityRun?.activity_run_id &&
-        zonePct > 0
-      ) {
-        return { left: '0.4%', width: `${zonePct - 0.8}%` }
-      }
       const geom = layout[activityRun.activity_run_id]
       return geom === undefined
         ? undefined
@@ -478,14 +459,6 @@ export const createSessionTrace =
             >
               <div className={LABEL} />
               <div className="relative min-h-10 min-w-0 overflow-hidden">
-                {zonePct > 0 && (
-                  <span
-                    className="absolute inset-y-0 left-0 inline-flex items-center justify-center border-r-[length:var(--border-width)] border-border text-base text-amber"
-                    style={{ width: `${zonePct}%` }}
-                  >
-                    request
-                  </span>
-                )}
                 {ticks.map((tick) => (
                   <span
                     key={`${tick.label}-${tick.pct}`}
@@ -573,12 +546,6 @@ export const createSessionTrace =
                     ))}
                   </div>
                   <div className={TRACK}>
-                    {zonePct > 0 && (
-                      <span
-                        className="absolute inset-y-0 border-l-[length:var(--border-width)] border-border"
-                        style={{ left: `${zonePct}%` }}
-                      />
-                    )}
                     {ticks.map((tick) => (
                       <span
                         key={`grid-${tick.label}-${tick.pct}`}
