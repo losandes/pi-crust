@@ -101,6 +101,8 @@ export type RegressionMark = Readonly<{
  * mini-progress dots without a second request per row.
  */
 export interface SessionSummary extends Session {
+  /** Blocks derived from exhausted returns, never persisted Activity Run rows. */
+  exhaustedReturns: ActivityRun[]
   /** Keyed by activity_run_id; report choices without their text. */
   regressions: Record<string, RegressionMark>
   /** Full activityRun rows, ordered by seq — one dot each. */

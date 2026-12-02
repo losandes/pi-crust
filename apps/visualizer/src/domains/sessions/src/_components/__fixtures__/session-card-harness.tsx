@@ -51,6 +51,7 @@ const session: SessionSummary = {
       ended_at: new Date(now).toISOString(),
     },
   ],
+  exhaustedReturns: [],
   regressions: {},
   activity_run_count: 1,
   agents: [

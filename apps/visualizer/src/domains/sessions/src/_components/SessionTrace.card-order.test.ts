@@ -19,11 +19,12 @@ import { join } from 'node:path'
 const TSX_PATH = join(import.meta.dir, 'SessionTrace.tsx')
 const tsx = readFileSync(TSX_PATH, 'utf8')
 
-/** The standalone fragment: `session !== undefined && selectedActivityRun === undefined && (...)`. */
+const STANDALONE_GUARD =
+  /session !== undefined\s*&&\s*selectedActivityRun === undefined\s*&&\s*selectedExhausted === undefined\s*&&\s*\(/
+
+/** Run-level cards render only when neither kind of Activity entry is selected. */
 const standaloneFragment = (source: string): string => {
-  const marker =
-    'session !== undefined && selectedActivityRun === undefined && ('
-  const start = source.indexOf(marker)
+  const start = source.search(STANDALONE_GUARD)
   if (start === -1) throw new Error('standalone fragment guard not found')
   // The fragment closes with `)}` before the next top-level comment block
   // ("One agent at a time, chosen by the Gantt."); that marker is unique
@@ -58,6 +59,8 @@ test(
   () => {
     // given
     const fragment = standaloneFragment(tsx)
+
+    // when
     const positions = cardPositions(fragment)
 
     // then — every card is present
@@ -80,6 +83,8 @@ test(
   () => {
     // given
     const fragment = standaloneFragment(tsx)
+
+    // when
     const positions = cardPositions(fragment)
 
     // then — 1.1.2
@@ -98,7 +103,10 @@ test(
   ].join(', '),
   () => {
     // given
-    const fragment = standaloneFragment(tsx)
+    const source = tsx
+
+    // when
+    const fragment = standaloneFragment(source)
 
     // then — 1.1.3: same component, same props, same values
     expect(fragment).toMatch(
@@ -117,18 +125,22 @@ test(
   [
     'given SessionTrace.tsx',
     "when the standalone fragment's guard and the RunControls conditional are read",
-    'it should keep both conditions unchanged by this reorder',
+    'it should hide run-level cards for either selected entry and limit controls to active runs @SC3',
   ].join(', '),
   () => {
-    // then — 1.2.1: the guard for the whole block is untouched
-    expect(tsx).toMatch(
-      /session !== undefined && selectedActivityRun === undefined && \(/,
-    )
+    // given
+    const source = tsx
 
-    // then — 1.2.2: RunControls still only renders while running or waiting
-    expect(tsx).toMatch(
-      /\(session\.status === 'running' \|\| session\.status === 'waiting'\) && \(\s*\n\s*<RunControls/,
-    )
+    // when
+    const hasStandaloneGuard = STANDALONE_GUARD.test(source)
+    const hasActiveControlsGuard =
+      /\(session\.status === 'running'\s*\|\|\s*session\.status === 'waiting'\)\s*&&\s*\(\s*<RunControls/.test(
+        source,
+      )
+
+    // then
+    expect(hasStandaloneGuard).toBe(true)
+    expect(hasActiveControlsGuard).toBe(true)
   },
 )
 
@@ -153,6 +165,7 @@ test(
       '_components',
       'ActivityRunDetail.tsx',
     )
+    // when
     const activityDetailTsx = readFileSync(activityDetailPath, 'utf8')
 
     // then

@@ -17,6 +17,8 @@ import { homedir } from 'node:os'
 import { dirname, isAbsolute, join, resolve } from 'node:path'
 import { sessionsDirIn } from '@run-directories'
 import { openDatabase, type TDatabase } from '@sqlite'
+import { z } from 'zod'
+import { deriveExhaustedReturns } from '../shared/exhausted-returns.ts'
 import { deriveRegressions } from '../shared/regressions.ts'
 import type {
   ActivityRun,
@@ -36,6 +38,20 @@ import type {
 export const DEFAULT_DB_RELATIVE = '.pi-crust/data/crust.db'
 const MAX_LIMIT = 1000
 const DEFAULT_LIMIT = 500
+
+const exhaustedEventSchema = z.object({
+  rowid: z.number(),
+  event_id: z.string(),
+  run_id: z.string(),
+  activity_run_id: z.string().nullable(),
+  parent_id: z.string().nullable(),
+  type: z.literal('log'),
+  name: z.literal('regression_exhausted'),
+  payload_json: z.string().nullable(),
+  tokens: z.number().nullable(),
+  started_at: z.string().nullable(),
+  ended_at: z.string().nullable(),
+})
 
 /**
  * Expand a leading `~` to the user's home directory (issue #24, 1.1.1,
@@ -256,6 +272,35 @@ export class PiCrustDb {
           .all(...ids)
       : []
     const regressions = deriveRegressions(envelopes)
+    const exhaustedEvents = this.db
+      .query<Event, string[]>(
+        `SELECT e.rowid,
+                e.event_id,
+                e.run_id,
+                e.activity_run_id,
+                e.parent_id,
+                e.type,
+                e.name,
+                e.payload_json,
+                e.tokens,
+                e.started_at,
+                e.ended_at
+           FROM events AS e
+          WHERE e.run_id IN (${placeholders})
+            AND e.type = 'log'
+            AND e.name = 'regression_exhausted'
+          ORDER BY e.rowid`,
+      )
+      .all(...ids)
+      .flatMap((row) => {
+        const parsed = exhaustedEventSchema.safeParse(row)
+        return parsed.success ? [parsed.data] : []
+      })
+    const exhaustedReturns = deriveExhaustedReturns(
+      exhaustedEvents,
+      regressions,
+      activityRunRows,
+    )
 
     const byRun = new Map<string, ActivityRun[]>()
     for (const activityRun of activityRunRows) {
@@ -276,6 +321,9 @@ export class PiCrustDb {
         ...withRepository(session),
         workspace: this.label,
         activityRuns,
+        exhaustedReturns: exhaustedReturns
+          .filter(({ block }) => block.run_id === session.run_id)
+          .map(({ block }) => block),
         activity_run_count: activityRuns.length,
         regressions: Object.fromEntries(
           activityRuns.flatMap((activityRun) => {

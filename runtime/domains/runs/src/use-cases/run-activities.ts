@@ -1134,7 +1134,16 @@ export const runUnits = (
         run_id: run.runId,
         type: 'log',
         name: `regression_${verdict.kind}`,
-        payload: { from: activity.name, reason: verdict.reason },
+        payload: {
+          from: activity.name,
+          reason: verdict.reason,
+          ...(verdict.kind === 'exhausted' && destination !== undefined
+            ? {
+                attempts: destination.attempts,
+                spent: ledger.causes(destination.instance),
+              }
+            : {}),
+        },
       })
       return {
         ...next,

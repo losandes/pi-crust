@@ -127,7 +127,7 @@ test(
 
 test(
   [
-    'given a plan with three attempts @SC1 @SC4',
+    'given a plan with three attempts @SC1 @SC2 @SC4 @SC5',
     'when build requests a return on every execution',
     'it should honour two returns and refuse the request for a fourth execution',
   ].join(', '),
@@ -166,6 +166,14 @@ test(
         'regression_exhausted',
       )
       expect(exhausted).toHaveLength(1)
+      expect(exhausted.at(0)).toMatchObject({
+        attempts: 3,
+        spent: [
+          'first attempt',
+          "sent back by 'build': needs another plan",
+          "sent back by 'build': needs another plan",
+        ],
+      })
       expect(exhausted.at(0)?.reason).toContain(
         "'plan', which has no attempts left",
       )

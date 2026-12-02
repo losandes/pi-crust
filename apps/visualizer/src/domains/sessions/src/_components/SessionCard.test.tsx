@@ -73,6 +73,54 @@ test(
   },
 )
 
+test(
+  [
+    'given two persisted runs and an exhausted return @SC1',
+    'when rendering the session card',
+    'it should pass three marks without adding per-agent timeline rows',
+  ].join(', '),
+  async () => {
+    // given
+    const base = fixture()
+    const session = { ...base, activityRuns: base.activityRuns.slice(0, 2) }
+    const snapshots = new Map<string, string>()
+    // when
+    await withCard(session, [], false, (container) => {
+      snapshots.set('persisted', container.innerHTML)
+    })
+    await withCard(
+      {
+        ...session,
+        exhaustedReturns: [
+          {
+            activity_run_id: 'exhausted:e',
+            run_id: 'run',
+            name: 'plan',
+            kind: 'agent',
+            owner: 'new-owner',
+            seq: null,
+            description: 'did not run — no attempts left',
+            status: 'fail',
+            error: null,
+            started_at: at(1),
+            ended_at: null,
+          },
+        ],
+      },
+      [],
+      false,
+      (container) => {
+        // then
+        expect(container.textContent).toContain('3 activities')
+        expect(container.textContent).not.toContain('new-owner')
+        expect(
+          container.innerHTML.replace('3 activities', '2 activities'),
+        ).toBe(snapshots.get('persisted') ?? '')
+      },
+    )
+  },
+)
+
 const NOW = Date.parse('2026-11-26T00:02:00Z')
 const at = (offset: number) => new Date(NOW + offset).toISOString()
 const fixture = (): SessionSummary => ({
@@ -95,6 +143,7 @@ const fixture = (): SessionSummary => ({
   total_tokens: 100,
   archived: 0,
   engineer: 'tester',
+  exhaustedReturns: [],
   regressions: {},
   activity_run_count: 5,
   activityRuns: Array.from({ length: 5 }, (_, i) => ({

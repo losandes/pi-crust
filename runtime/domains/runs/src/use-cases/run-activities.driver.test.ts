@@ -236,7 +236,7 @@ test(
 test(
   [
     'given use-cases/run-activities::runUnits (fakeActivity)',
-    'when a stage asks to go back to an Activity this chain does not run',
+    'when a stage asks to go back to an Activity this chain does not run @SC8',
     'it should refuse the regression and record why, rather than throw',
   ].join(', '),
   async () => {
@@ -272,6 +272,8 @@ test(
         .eventsNamed(run.runId, 'regression_refused')
         .at(0) as Readonly<{ reason: string }> | undefined
       expect(refused?.reason).toContain('this chain does not')
+      expect(refused).not.toHaveProperty('attempts')
+      expect(refused).not.toHaveProperty('spent')
     } finally {
       restoreTerminal()
     }
