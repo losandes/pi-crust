@@ -50,6 +50,7 @@ const SUPPORTED_VARIABLES = [
   'context_handoff_dir',
   'output_document',
   'annotating_handoffs',
+  'superseding_handoffs',
   'changed_files',
   'change_base',
   'step_catalogue',

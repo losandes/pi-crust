@@ -48,6 +48,7 @@ import {
   postToInbox,
 } from '../../../agents'
 import { PATHS_TOUCHED, policyPaths } from '../../../policy'
+import { createTracer } from '../../../trace'
 import type { TAgentPorts } from './execute-agent'
 import {
   callAgent,
@@ -903,6 +904,88 @@ test(
     }
   },
 )
+
+for (const mode of ['recorded', 'fallback', 'absent'] as const) {
+  test(
+    [
+      `given a shared handoff with ${mode} provenance`,
+      'when executing an agent',
+      'it should render the trace writer or registry fallback only for an existing file',
+    ].join(', '),
+    async () => {
+      // given
+      const repoRoot = aRepo()
+      const traceRoot = mkdtempSync(
+        join(tmpdir(), 'crust-agent-handoff-trace-'),
+      )
+      const cfg = crustConfigSchema.parse({
+        defaults: { protected_files: [] },
+        agents: aConfig().agents,
+        activities: ['first', 'second'].map((name) => ({
+          name,
+          prompts: '.',
+          writes: ['{handoff}/shared.md'],
+        })),
+      })
+      const base = aRun(repoRoot, { cfg }).run
+      const tracer =
+        mode === 'recorded'
+          ? createTracer(
+              join(traceRoot, 'trace.db'),
+              join(traceRoot, 'events.jsonl'),
+            )
+          : undefined
+      const run = tracer ? { ...base, tracer } : base
+      if (mode !== 'absent')
+        writeFileSync(join(run.contextHandoffDir, 'shared.md'), 'shared work')
+      if (tracer) {
+        tracer.sessionStart(run.runId, 'tester', 'shared handoff')
+        tracer.activityRunUpsert({
+          ...anActivityRun(),
+          activity_run_id: 'second-run',
+          run_id: run.runId,
+          params: activityRunParams({
+            name: 'second',
+            kind: 'agent',
+            owner: 'second',
+            description: 'Write shared work',
+          }),
+        })
+        tracer.event({
+          run_id: run.runId,
+          activity_run_id: 'second-run',
+          type: 'artifacts',
+          name: 'second artifacts',
+          payload: { created: ['shared.md'] },
+        })
+      }
+      const renders: Record<string, string>[] = []
+      const { ports } = fakePorts({
+        render: (templatePath, variables) => {
+          // biome-ignore lint/plugin/no-array-mutation: recording rendered variables is the test
+          renders.push({ ...variables })
+          return `rendered:${templatePath}`
+        },
+      })
+      try {
+        // when
+        await executeAgent(run, anActivityRun(), aCall(), ports)
+        // then
+        expect(renders[0]?.superseding_handoffs).toBe(
+          mode === 'absent'
+            ? '(none)'
+            : `- ${mode === 'recorded' ? 'second' : 'first'}: ${run.contextHandoffDir}/shared.md`,
+        )
+      } finally {
+        tracer?.close()
+        rmSync(traceRoot, { recursive: true, force: true })
+        rmSync(repoRoot, { recursive: true, force: true })
+        rmSync(run.sessionDir, { recursive: true, force: true })
+        rmSync(run.contextHandoffDir, { recursive: true, force: true })
+      }
+    },
+  )
+}
 
 for (const hasReviewer of [true, false]) {
   test(

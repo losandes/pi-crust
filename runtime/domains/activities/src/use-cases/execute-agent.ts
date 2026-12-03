@@ -7,7 +7,11 @@
 
 import { join, resolve } from 'node:path'
 import type { TSettlement } from '../../../../../lib/typedefs'
-import { errorMessage, safeParseSettlement } from '../../../../../lib/typedefs'
+import {
+  errorMessage,
+  safeParseSettlement,
+  settledOr,
+} from '../../../../../lib/typedefs'
 import type {
   TActivityRun,
   TActivityRunHandle,
@@ -28,7 +32,7 @@ import {
   WARNING_EVENT,
   warningPayload,
 } from '../../../../lib/contracts'
-import { ensureDir, newId, writeText } from '../../../../lib/system'
+import { ensureDir, fileExists, newId, writeText } from '../../../../lib/system'
 import type {
   TPiHooks,
   TPiRequest,
@@ -58,11 +62,13 @@ import {
   refusalsIn,
   stopMessage,
 } from '../../../policy'
+import { resolveHandoffWrites } from '../../../trace'
 import type { TRoots, TTreeSnapshot } from '../../../workspace'
 import { activityCatalogue } from './activity-catalogue'
 import { liveAgent } from './execute-agent-live'
 import { extractJson } from './extract-json'
 import { listAnnotatingHandoffs } from './list-annotating-handoffs'
+import { listSupersedingHandoffs } from './list-superseding-handoffs'
 import { envelopeHistoryPath } from './read-envelope'
 /**
  * What a gate said about the LAST attempt, appended to this one's prompt.
@@ -442,6 +448,18 @@ export const executeAgent = async <TEnvelope extends TEnvelopeBase>(
       resolve(run.contextHandoffDir),
     annotating_handoffs: listAnnotatingHandoffs({
       activities: run.cfg.activities,
+      except: agent.name,
+      repoRoot: run.repoRoot,
+      handoffDir: run.contextHandoffDir,
+    }),
+    superseding_handoffs: listSupersedingHandoffs({ exists: fileExists })({
+      activities: run.cfg.activities,
+      planners: run.cfg.planners,
+      recorded: settledOr(
+        resolveHandoffWrites(run.tracer.dbPath)(run.runId),
+        [],
+      ),
+      history: call.upstream ?? [],
       except: agent.name,
       repoRoot: run.repoRoot,
       handoffDir: run.contextHandoffDir,

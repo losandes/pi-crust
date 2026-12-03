@@ -204,7 +204,7 @@ Opening an Activity Run shows what the agent was thinking, turn by turn, and eve
 
 **Settle the outcome in an issue, then ship it.** The flow in the [TL;DR](#running-one) splits the work at the point where your judgement is cheapest to apply:
 
-1. `crust gh-issue` runs `identify`, then opens one issue whose body is identify's document — the outcome and the criteria anyone could check — between `> _Handoff: Identify_` and `> _End of handoffs_` markers. It changes nothing in the repository
+1. `crust gh-issue` runs `identify`, then opens one issue whose body is identify's document — the outcome and the criteria anyone could check — between `> _Handoff: Identify_` and `> _End of handoffs_` markers. It labels the issue `identify`, after the Activity whose document the body carries, creating that label when the repository has none of that name. It changes nothing in the repository
 2. You read and edit that issue. Correcting an outcome here costs one edit; correcting it after a build costs a review loop. Keep the markers, because the next run splits the body at them
 3. `git worktree add ... -b <topic>` gives the run its own branch without disturbing your checkout. Delivery refuses to push from the base branch and does not create a branch for you
 4. `crust ship-outcome` with the issue's URL imports the issue and hands identify's document to `plan`, so the run starts from the outcome you approved: plan, plan reviews, build, build reviews, pull request
