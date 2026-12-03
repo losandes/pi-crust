@@ -18,18 +18,19 @@ An Activity names one prompt directory containing `system.md` and `user.md`; [th
 
 `runtime/domains/activities/src/use-cases/execute-agent.ts` builds the whole set:
 
-| Variable              | Carries                                                                                                                                                        |
-| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `prompt`              | The operator's request for this run                                                                                                                            |
-| `previous_envelope`   | The immediately preceding Activity's report as JSON, or `(none)`                                                                                               |
-| `previous_envelopes`  | Every upstream envelope, each labelled with its Activity — identical to the above when there is one upstream                                                   |
-| `context_handoff_dir` | The absolute handoff directory for this run                                                                                                                    |
-| `output_document`     | Where this Activity's own document goes, derived from its `writes`                                                                                             |
-| `annotating_handoffs` | Each Activity whose succession resolves to `annotates`, as `- <activity>: <handoff document>`, or `(none)`                                                     |
-| `changed_files`       | The paths the call is about, or `(none)`: for a judging Activity the run's change or the named scope, otherwise the working tree's changed and untracked paths |
-| `change_base`         | Where that change is when it is not the uncommitted working tree: the named scope, or the commit the run started from with the command for reading it          |
-| `step_catalogue`      | The Activity registry, rendered — only the operator prompt uses it                                                                                             |
-| `trust_stance`        | The trust dial in words                                                                                                                                        |
+| Variable               | Carries                                                                                                                                                                           |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `prompt`               | The operator's request for this run                                                                                                                                               |
+| `previous_envelope`    | The immediately preceding Activity's report as JSON, or `(none)`                                                                                                                  |
+| `previous_envelopes`   | Every upstream envelope, each labelled with its Activity — identical to the above when there is one upstream                                                                      |
+| `context_handoff_dir`  | The absolute handoff directory for this run                                                                                                                                       |
+| `output_document`      | Where this Activity's own document goes, derived from its `writes`                                                                                                                |
+| `annotating_handoffs`  | Each Activity whose succession resolves to `annotates`, as `- <activity>: <handoff document>`, or `(none)`                                                                        |
+| `superseding_handoffs` | Each superseding Activity whose handoff document is in this run's handoff directory, attributed to the Activity that wrote it, as `- <activity>: <handoff document>`, or `(none)` |
+| `changed_files`        | The paths the call is about, or `(none)`: for a judging Activity the run's change or the named scope, otherwise the working tree's changed and untracked paths                    |
+| `change_base`          | Where that change is when it is not the uncommitted working tree: the named scope, or the commit the run started from with the command for reading it                             |
+| `step_catalogue`       | The Activity registry, rendered — only the operator prompt uses it                                                                                                                |
+| `trust_stance`         | The trust dial in words                                                                                                                                                           |
 
 Three absences are deliberate and worth knowing before inventing a placeholder:
 
@@ -47,8 +48,9 @@ Three absences are deliberate and worth knowing before inventing a placeholder:
 
 ## Sections tests assert
 
-Four suites read prompt files and assert on their contents, so a heading or sentence they name is part of the contract:
+Five suites read prompt files and assert on their contents, so a heading or sentence they name is part of the contract:
 
+- `runtime/prompts/gh-issue-labels.test.ts` — the superseding handoff variable, heading attribution, Activity label creation and deduplication, label read-back and reporting rules, and import treatment of file-name headings
 - `runtime/prompts/request-capture.test.ts` — the `## Carry the request forward` section in `identify/user.md` and `diagnose/user.md`, required to be byte-identical in both, and the equivalent instruction in `gh-issue/user.md`
 - `runtime/prompts/gh-pull-request/prompt-content.test.ts` — the prohibition on arguing the change should be merged, the statement that the harness owns the issue link and the `## Activities` and `## Checks` sections, and the no-attribution, no-envelope-JSON, no-git-or-`gh`, read-only instructions
 - `runtime/prompts/handoff-authorization.test.ts` — the paragraph opening `## Intake` in every prompt that names `{{context_handoff_dir}}`, which authorizes reading and writing the run's handoff directory although it is gitignored and may sit outside the worktree. An agent whose own instructions forbid either stops and asks for permission without it

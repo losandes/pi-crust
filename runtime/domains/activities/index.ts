@@ -12,6 +12,7 @@ export type {
   TDeliveryPorts,
   TTerminalActivity,
 } from './src/use-cases/gh-pull-request'
+export { listSupersedingHandoffs } from './src/use-cases/list-superseding-handoffs'
 export {
   envelopeHistoryPath,
   readEnvelope,

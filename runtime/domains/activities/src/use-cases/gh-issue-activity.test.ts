@@ -5,7 +5,97 @@ import { promptFile, render } from '../../../agents'
 import { loadLifecycles } from '../../../planning'
 import { resolveActivities, resolvedNamed } from './activity-registry'
 import { listAnnotatingHandoffs } from './list-annotating-handoffs'
+import { listSupersedingHandoffs } from './list-superseding-handoffs'
 import { offeredActivities, runnableActivities } from './resolve-activities'
+
+for (const scenario of [
+  {
+    name: 'identify',
+    writers: ['identify'],
+    files: ['identify.md'],
+    expected: '- identify: .handoff/identify.md',
+  },
+  {
+    name: 'triage-feedback',
+    writers: ['triage-feedback'],
+    files: ['identify.md'],
+    expected: '- triage-feedback: .handoff/identify.md',
+  },
+  {
+    name: 'diagnose plan and code-review',
+    writers: ['diagnose', 'plan', 'code-review'],
+    files: ['diagnosis.md', 'plan.md', 'code_review.md'],
+    expected: '- diagnose: .handoff/diagnosis.md\n- plan: .handoff/plan.md',
+  },
+  {
+    name: 'identify plan and build without a document',
+    writers: ['identify', 'plan'],
+    files: ['identify.md', 'plan.md'],
+    expected: '- identify: .handoff/identify.md\n- plan: .handoff/plan.md',
+  },
+  {
+    name: 'operator plan',
+    writers: ['operator'],
+    files: ['plan.md'],
+    expected: '(none)',
+  },
+  { name: 'no prior work', writers: [], files: [], expected: '(none)' },
+]) {
+  test(
+    [
+      `given shipped ${scenario.name} handoffs`,
+      'when computing issue labels',
+      'it should list only superseding Activity writers',
+    ].join(', '),
+    () => {
+      // given
+      const cfg = shippedConfig()
+      const recorded = scenario.writers.map((owner, index) => ({
+        activityRunId: owner,
+        run: owner,
+        kind: 'agent',
+        owner,
+        written: [scenario.files[index] ?? ''],
+        undone: [],
+      }))
+      // when
+      const actual = listSupersedingHandoffs({
+        exists: (path) =>
+          scenario.files.some((file) => path === `/repo/.handoff/${file}`),
+      })({
+        activities: cfg.activities,
+        planners: cfg.planners,
+        recorded,
+        history: [],
+        except: 'gh-issue',
+        repoRoot: '/repo',
+        handoffDir: '/repo/.handoff',
+      })
+      // then
+      expect(actual).toBe(scenario.expected)
+    },
+  )
+}
+
+test(
+  [
+    'given the shipped issue prompt',
+    'when rendering superseding handoffs',
+    'it should substitute the harness supplied list',
+  ].join(', '),
+  () => {
+    // given
+    const cfg = shippedConfig()
+    const activity = cfg.activities.find((one) => one.name === 'gh-issue')
+    // when
+    const actual = render(promptFile(activity?.prompts ?? '', 'user'), {
+      superseding_handoffs: '- identify: .handoff/identify.md',
+    })
+    // then
+    expect(actual).toContain('- identify: .handoff/identify.md')
+    expect(actual).not.toContain('{{superseding_handoffs}}')
+  },
+)
 
 /**
  * github.com/losandes/pi-crust/issues/25 — a discovery chain can end by

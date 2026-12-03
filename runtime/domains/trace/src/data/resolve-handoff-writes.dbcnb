@@ -1,0 +1,19 @@
+{
+  "cells": [
+    {
+      "kind": 1,
+      "languageId": "markdown",
+      "value": "Standing-write provenance from artifacts and consult events, in insertion order. The run_id and type predicates use idx_events_run_id_type; activity_runs is joined on its primary key. Ordering by e.rowid can require a temporary sort. Run only against a database you are authorised to query."
+    },
+    {
+      "kind": 2,
+      "languageId": "sql",
+      "value": "SELECT\n  e.activity_run_id,\n  e.type,\n  a.name,\n  a.kind,\n  a.owner,\n  e.payload_json\nFROM events AS e\n  INNER JOIN activity_runs AS a\n    ON a.activity_run_id = e.activity_run_id\nWHERE e.run_id = 'sample-run'\n  AND e.type IN ('artifacts', 'consult')\nORDER BY e.rowid"
+    },
+    {
+      "kind": 2,
+      "languageId": "sql",
+      "value": "explain query plan\nSELECT\n  e.activity_run_id,\n  e.type,\n  a.name,\n  a.kind,\n  a.owner,\n  e.payload_json\nFROM events AS e\n  INNER JOIN activity_runs AS a\n    ON a.activity_run_id = e.activity_run_id\nWHERE e.run_id = 'sample-run'\n  AND e.type IN ('artifacts', 'consult')\nORDER BY e.rowid"
+    }
+  ]
+}

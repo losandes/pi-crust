@@ -11,6 +11,10 @@ export {
   type TConsultTarget,
 } from './src/data/resolve-consult-target'
 export {
+  resolveHandoffWrites,
+  type THandoffWrite,
+} from './src/data/resolve-handoff-writes'
+export {
   resolveTraceListing,
   type TTraceListing,
 } from './src/data/resolve-trace-listing'
