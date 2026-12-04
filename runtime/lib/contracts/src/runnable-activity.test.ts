@@ -11,7 +11,7 @@ for (const [name, expected] of [
   ['build_2', 'build'],
   ['revise', 'revise'],
   ['build_x', 'build_x'],
-])
+] as const)
   test(
     [
       'given an activity owned by build',
@@ -21,7 +21,7 @@ for (const [name, expected] of [
     () => {
       // given
       // when
-      const actual = activityNameFromRun({ name: name ?? '', owner: 'build' })
+      const actual = activityNameFromRun({ name, owner: 'build' })
       // then
       expect(actual).toBe(expected)
     },

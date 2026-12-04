@@ -90,10 +90,15 @@ test(
   },
 )
 
-for (const revises of [
-  undefined,
-  { activity: 'build', run: 'revise', reviews: ['review'] },
-  { activity: '' },
+const revisionTarget = {
+  activity: 'build',
+  run: 'revise',
+  reviews: ['review'],
+}
+for (const { revises, expected } of [
+  { revises: undefined, expected: undefined },
+  { revises: revisionTarget, expected: revisionTarget },
+  { revises: { activity: '' }, expected: undefined },
 ])
   test(
     [
@@ -118,7 +123,7 @@ for (const revises of [
         const actual = resolveWaits(dbPath, 'one').at(-1)
         // then
         expect(actual?.kind).toBe('acceptance')
-        expect(actual?.revises).toEqual(revises?.activity ? revises : undefined)
+        expect(actual?.revises).toEqual(expected)
       } finally {
         tracer.close()
       }
@@ -195,6 +200,7 @@ test(
         kind: 'escalated',
         activity: 'build',
         detail: 'questions',
+        revises: undefined,
         decisions: [
           { decision: 'approve', from: 'person', at: 'now', text: '' },
         ],
@@ -203,6 +209,7 @@ test(
         kind: 'acceptance',
         activity: 'review',
         detail: '',
+        revises: undefined,
         decisions: [
           { decision: 'answer', from: 'person', at: 'now', text: 'ship it' },
         ],
@@ -259,6 +266,7 @@ test(
       kind: '',
       activity: '',
       detail: '',
+      revises: undefined,
       decisions: [{ decision: 'approve', from: 'person', at: 'now', text: '' }],
     })
   },

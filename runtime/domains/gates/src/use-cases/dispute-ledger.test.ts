@@ -42,6 +42,7 @@ test(
     })
     // when
     const parsed = ledgerSchema.parse([agent, person])
+    const legacy: readonly TRoundRecord[] = ledgerSchema.parse([agent])
     // then
     expect(person).toEqual({
       round: 2,
@@ -57,7 +58,7 @@ test(
     expect(personFindingsOwed([])).toEqual([])
     expect(lastAgentRound(parsed)).toEqual(agent)
     expect(lastAgentRound([person])).toBeUndefined()
-    expect(ledgerSchema.parse([agent])).toEqual([agent])
+    expect(legacy).toEqual([agent])
   },
 )
 
