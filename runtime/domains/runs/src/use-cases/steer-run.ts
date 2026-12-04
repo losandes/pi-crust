@@ -13,14 +13,13 @@ import {
 } from '../../../../../lib/typedefs'
 import { appendText, ensureDir } from '../../../../lib/system'
 import { appendSteering } from '../../../agents'
-import { recordedInvocation, type resumeRecordedRun } from '../../../cli'
 import {
   activitiesToReplay,
   activityRunsToCarry,
   activityRunsToSupersede,
   handoffDirFor,
-  type seedingOf,
   steeringEntry,
+  type TSeeding,
 } from '../../../handoff'
 import {
   readRunState,
@@ -29,6 +28,8 @@ import {
   runHasLiveProcess,
 } from '../../../trace'
 import { seedBranch } from '../..'
+import { recordedInvocation } from '../data/recorded-invocation'
+import type { TResume } from '../data/resume-recorded-run'
 
 /**
  * `say`, mirrored into the branch's own spawn.log.
@@ -129,7 +130,7 @@ export const steerBranch =
       runId: string
       activity: string
       note: string
-      seeding: ReturnType<typeof seedingOf>
+      seeding: TSeeding
       branchId: string
     }>,
   ): Promise<number> => {
@@ -168,7 +169,12 @@ export const steerBranch =
       registeredRepositoryPath(store)(runId) ??
       ports.repositoryPathAt(
         settledOr(
-          safeParseSettlement(() => recordedInvocation(sourceSessionDir)?.cwd),
+          safeParseSettlement(() => {
+            const record = recordedInvocation(sourceSessionDir)
+            return record.kind === 'recorded'
+              ? record.invocation.cwd
+              : undefined
+          }),
           undefined,
         ) ?? process.cwd(),
       )
@@ -238,7 +244,7 @@ export const steerBranch =
 
 export type TSteerPorts = Readonly<{
   say: (line: string) => void
-  resume: typeof resumeRecordedRun
+  resume: TResume
   now: () => string
   repositoryPathAt: (cwd: string) => readonly string[]
 }>

@@ -13,17 +13,16 @@ import {
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { ENGINEER_ACTION_FILENAME } from '../../../lib/engineer-actions'
+import { earlierVersionReason } from '../../../runtime/domains/runs/src/use-cases/invocation'
 import {
   crustRuntime,
   isInboxKind,
   isSafeSegment,
-  NO_ENTRY,
   NO_RUNTIME,
   pendEngineerAction,
   postMessage,
   recordDecision,
   refuseUnlessAuthorised,
-  resumeEntry,
   resumeRun,
   runWorkingTree,
   sessionDir,
@@ -631,7 +630,8 @@ test(
     expect(spy.calls).toHaveLength(1)
     expect(spy.calls[0]?.command).toBe(process.execPath)
     expect(spy.calls[0]?.args).toEqual([
-      join(home, 'runtime', 'commands', 'steer.ts'),
+      join(home, 'runtime/cli.ts'),
+      'steer',
       'a1b2c3d4',
       'plan',
       '--overwrite',
@@ -681,7 +681,8 @@ test(
     expect(actual.started).toBe(true)
     expect(actual.branch_run_id).toBe('deadbeef')
     expect(spy.calls[0]?.args).toEqual([
-      join(home, 'runtime', 'commands', 'steer.ts'),
+      join(home, 'runtime/cli.ts'),
+      'steer',
       'a1b2c3d4',
       'plan',
       '--branch',
@@ -723,7 +724,8 @@ test(
     // then
     expect(actual.started).toBe(true)
     expect(spy.calls[0]?.args).toEqual([
-      join(home, 'runtime', 'commands', 'ask.ts'),
+      join(home, 'runtime/cli.ts'),
+      'ask',
       'a1b2c3d4',
       'plan',
       'why did this fail?',
@@ -755,7 +757,8 @@ test(
     writeFileSync(
       join(dir, 'invocation.json'),
       JSON.stringify({
-        argv: ['bun', 'runtime/cli.ts', '--lifecycle', 'sdlc'],
+        command: 'run',
+        argv: ['--lifecycle', 'sdlc'],
         cwd: root,
       }),
     )
@@ -779,6 +782,7 @@ test(
     expect(spy.calls[0]?.command).toBe(process.execPath)
     expect(spy.calls[0]?.args).toEqual([
       join(home, 'runtime/cli.ts'),
+      'run',
       '--lifecycle',
       'sdlc',
       '--run-id',
@@ -830,7 +834,8 @@ test(
     expect(actual.run_id).not.toBe('')
     expect(spy.calls[0]?.command).toBe(process.execPath)
     expect(spy.calls[0]?.args).toEqual([
-      join(home, 'runtime', 'commands', 'run.ts'),
+      join(home, 'runtime/cli.ts'),
+      'run',
       'add a /health endpoint',
       '--lifecycle',
       'sdlc',
@@ -1257,7 +1262,7 @@ test(
 
     // then
     expect(actual.resumed).toBe(false)
-    expect(actual.reason).toBe('recorded argv is unusable')
+    expect(actual.reason).toBe(earlierVersionReason('a1b2c3d4'))
   },
 )
 
@@ -1318,7 +1323,9 @@ for (const mode of [
       writeFileSync(
         join(session, 'invocation.json'),
         JSON.stringify({
-          argv: ['bun', script, 'request'],
+          ...(mode === 'no-entry' || mode === 'script'
+            ? { argv: ['bun', script, 'request'] }
+            : { command: 'run', argv: ['request'] }),
           ...(mode === 'no-cwd' ? {} : { cwd: root }),
         }),
       )
@@ -1337,13 +1344,11 @@ for (const mode of [
         spy.spawnChild,
       )
       // then
-      const starts = !['missing', 'no-entry', 'no-cwd'].includes(mode)
+      const starts = !['missing', 'no-entry', 'no-cwd', 'script'].includes(mode)
       expect(result.resumed).toBe(starts)
       expect(spy.calls.length).toBe(starts ? 1 : 0)
       if (starts) {
-        expect(spy.calls[0]?.args[0]).toBe(
-          mode === 'script' ? script : join(home, 'runtime/commands/run.ts'),
-        )
+        expect(spy.calls[0]?.args[0]).toBe(join(home, 'runtime/cli.ts'))
         expect(spy.calls[0]?.options.cwd).toBe(root)
         expect(envOf(spy.calls[0]).CRUST_DATA_DIR).toBe(
           join(root, '.pi-crust/data'),
@@ -1351,13 +1356,8 @@ for (const mode of [
         expect(envOf(spy.calls[0]).CRUST_DB).toBe(dbOf(root))
       }
       if (mode === 'missing') expect(result.reason).toBe(NO_RUNTIME)
-      if (mode === 'no-entry')
-        expect(result.reason).toBe(
-          NO_ENTRY('resume196', script, join(home, 'runtime')),
-        )
-      expect(resumeEntry('/external/script.ts', join(home, 'runtime'))).toBe(
-        '/external/script.ts',
-      )
+      if (['no-entry', 'no-cwd', 'script'].includes(mode))
+        expect(result.reason).toBe(earlierVersionReason('resume196'))
     },
   )
 }

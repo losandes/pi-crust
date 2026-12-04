@@ -18,7 +18,6 @@ import { createConnection, createServer } from 'node:net'
 import { networkInterfaces, tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { z } from 'zod'
-import { RECIPE_DOCS } from '../runtime/domains/cli'
 import { createTracer } from '../runtime/domains/trace'
 import { machineConfigDir, PACKAGE_ROOT } from '../runtime/lib/system'
 import { installFaults } from './install-faults'
@@ -307,13 +306,10 @@ const main = async (argv: readonly string[]): Promise<number> => {
         JSON.parse(readFileSync(join(PACKAGE_ROOT, 'package.json'), 'utf8')),
       )
     const programs = [
-      ...new Set([
-        'runtime/cli.ts',
-        ...RECIPE_DOCS.map((doc) => doc.run.script),
-        'apps/visualizer/server/index.ts',
-        'runtime/extensions/path-policy.ts',
-      ]),
-    ].map((path) => path.replace(/\.ts$/, '.js'))
+      'runtime/cli.js',
+      'apps/visualizer/server/index.js',
+      'runtime/extensions/path-policy.js',
+    ]
     add(
       archiveFaults({
         paths: listing.stdout

@@ -465,7 +465,8 @@ test(
     // for and finds out by the chain sailing past it
     const argv = [
       'bun',
-      '/Users/andy/src/pi-crust/runtime/commands/run.ts',
+      '/runtime/cli.ts',
+      'run',
       'specs/stats.md',
       '--approve-after',
       'plan',
@@ -492,7 +493,8 @@ test(
     // given — the second gate of a run that was already picked up once
     const argv = [
       'bun',
-      '/Users/andy/src/pi-crust/runtime/commands/run.ts',
+      '/runtime/cli.ts',
+      'run',
       'specs/stats.md',
       '--run-id',
       '9afffac5',
@@ -518,7 +520,8 @@ test(
     // and the command fails in a way that looks like crust's fault
     const argv = [
       'bun',
-      '/Users/andy/src/pi-crust/runtime/commands/triage.ts',
+      '/runtime/cli.ts',
+      'triage',
       'name the top-level directories. change nothing.',
     ]
 
@@ -541,11 +544,7 @@ test(
   ].join(', '),
   () => {
     // given
-    const argv = [
-      'bun',
-      '/pkg/runtime/commands/run.ts',
-      'add a "health" endpoint',
-    ]
+    const argv = ['bun', '/runtime/cli.ts', 'run', 'add a "health" endpoint']
 
     // when
     const actual = resumeInvocation(argv, 'a1')

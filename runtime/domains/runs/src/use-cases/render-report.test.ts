@@ -168,13 +168,11 @@ test(
     try {
       // given
       const state = aState()
-      const invocation = [
-        'bun',
-        'runtime/compose.ts',
-        'add a /health endpoint',
-        '--run-id',
-        'fbf49583',
-      ]
+      const invocation = {
+        command: 'run',
+        cwd: '/repo',
+        argv: ['add a /health endpoint', '--run-id', 'fbf49583'],
+      }
 
       // when
       const actual = resumeCommand(state, invocation)

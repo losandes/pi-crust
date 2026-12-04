@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { RECIPE_DOCS } from '../runtime/domains/cli'
+import { COMMANDS } from '../runtime/commands'
 import {
   archiveFaults,
   externalIPv4,
@@ -282,8 +282,8 @@ test(
     ).toEqual(['.gitignore', 'pi-crust.toml'])
     expect(rows).toHaveLength(
       27 +
-        RECIPE_DOCS.length +
-        RECIPE_DOCS.filter((doc) => doc.run.lifecycle !== undefined).length,
+        COMMANDS.length +
+        COMMANDS.filter((doc) => doc.lifecycle !== undefined).length,
     )
     for (const name of ['gh-issue', 'ship', 'ship-plan', 'ship-outcome']) {
       expect(
@@ -292,10 +292,13 @@ test(
         argv: [name],
         status: 2,
         env: {},
-        contains: ['a prompt is required', `usage: crust ${name} "`],
+        contains: [
+          'missing "<prompt or path/to/prompt.md>"',
+          `usage: crust ${name} "`,
+        ],
       })
     }
-    for (const doc of RECIPE_DOCS) {
+    for (const doc of COMMANDS) {
       expect(
         rows.some((row) => row.argv[0] === 'help' && row.argv[1] === doc.name),
       ).toBe(true)
@@ -488,3 +491,76 @@ for (const row of [
       expect(faults).toHaveLength(row.count)
     },
   )
+
+import { spawnSync } from 'node:child_process'
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+import { createTracer } from '../runtime/domains/trace'
+import { SKIP_INTEGRATION } from '../runtime/testing/integration'
+
+test.skipIf(SKIP_INTEGRATION)(
+  [
+    'given package smoke requests for consult steer and lifecycle commands',
+    'when executed through the source dispatcher',
+    'it should preserve all declared statuses and messages',
+  ].join(', '),
+  () => {
+    // given
+    const scratch = mkdtempSync(join(tmpdir(), 'source-smoke-'))
+    const repo = join(scratch, 'repo')
+    const home = join(scratch, 'home')
+    mkdirSync(repo)
+    mkdirSync(home)
+    const env = {
+      PATH: process.env.PATH,
+      HOME: home,
+      CRUST_MACHINE_CONFIG: join(scratch, 'machine'),
+      PI_PATH: join(scratch, 'no-pi'),
+      CRUST_HOME: '',
+    }
+    expect(spawnSync('git', ['init', '-q'], { cwd: repo, env }).status).toBe(0)
+    const tracer = createTracer(
+      join(home, '.pi-crust/data/crust.db'),
+      join(home, 'events.jsonl'),
+    )
+    tracer.sessionStart('finished', 'tester', 'test')
+    tracer.sessionFinish('finished', true)
+    tracer.close()
+    try {
+      const names = [
+        'ask',
+        'amend',
+        'steer',
+        ...COMMANDS.filter((command) => command.lifecycle !== undefined).map(
+          (command) => command.name,
+        ),
+      ]
+      for (const row of invocations({
+        runId: 'finished',
+        brokenConfig: join(scratch, 'broken.toml'),
+      }).filter((row) => names.includes(row.argv[0] ?? ''))) {
+        // when
+        const actual = spawnSync(
+          'bun',
+          [resolve('runtime/cli.ts'), ...row.argv],
+          { cwd: repo, env: { ...env, ...row.env }, encoding: 'utf8' },
+        )
+        // then
+        expect(
+          invocationFaults(
+            row,
+            {
+              status: actual.status,
+              timedOut: false,
+              output: actual.stdout + actual.stderr,
+            },
+            scratch,
+          ),
+        ).toEqual([])
+      }
+    } finally {
+      rmSync(scratch, { recursive: true, force: true })
+    }
+  },
+)

@@ -44,7 +44,6 @@ import {
   terminalActivityFor,
 } from '../../../activities'
 import { type TResolveModel, validateAgents } from '../../../agents'
-import { parseModelOverrides, type TWorkflowArgs } from '../../../cli'
 import { loadConfigWithNotes } from '../../../config'
 import {
   chainNote,
@@ -69,6 +68,7 @@ import {
 } from './human-gate'
 import { applyModelOverrides } from './model-overrides'
 import { chainMoments } from './moment-tasks'
+import { parseModelOverrides } from './parse-model-overrides'
 import { replayEnvelopeHistory } from './replay-envelope-history'
 import type { TReviseLoopResult } from './revise-loop'
 import { loopAgents } from './revise-loop'
@@ -79,6 +79,7 @@ import { runImport } from './run-import'
 import { runReviewSegments } from './run-review-segments'
 import { runTerminal } from './run-terminal'
 import { startSession } from './start-session'
+import type { TWorkflowArgs } from './workflow-args'
 export const NOT_ACCEPTED =
   'a activity did not meet its own criterion — a check failed, or a review was ' +
   'not approved. The activityRuns all ran; the work is what did not pass.'

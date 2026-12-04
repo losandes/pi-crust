@@ -14,15 +14,19 @@ Load [the pi-crust skill](../SKILL.md) to set up, configure, launch or observe w
 
 ```text
 runtime/
-├── cli.ts             crust command; dispatches from the CLI definitions
-├── commands/          Command programs and their tests
-│   ├── <command>.ts
-│   └── <name>.test.ts
+├── cli.ts             crust command; runs the selected definition in process
+├── commands/          Command definitions and their tests
+│   ├── index.ts       Static command registry
+│   ├── _args/         One parser, shared specs and usage rendering
+│   ├── _data/         Shared command-line I/O
+│   ├── _use-cases/    Shared command behavior
+│   └── <name>/
+│       ├── index.ts
+│       └── index.test.ts
 ├── config/            Package TOML defaults
 ├── domains/
 │   ├── activities/   Activity registration and execution
 │   ├── agents/       coding-agent hosts and their I/O
-│   ├── cli/          shared command-line behavior
 │   ├── config/       configuration and its layers
 │   ├── gates/        acceptance, disputes and regressions
 │   ├── handoff/      inter-Activity artifacts and session documents
@@ -43,14 +47,14 @@ runtime/
 └── tsconfig.json
 ```
 
-The [runtime layout record](../adr/runtime-layout/define-each-command-once-and-dispatch-from-cli.md) defines where new files belong and separates command composition from shared CLI behavior.
+The [runtime layout record](../adr/runtime-layout/define-each-command-as-one-definition-and-run-it-in-process.md) defines where new files belong and separates command composition from shared CLI behavior.
 
 ## Running something
 
 ```bash
 crust demo                                  # two cheap read-only runs, end to end
-crust run "add a /health endpoint" --activities plan      # one Activity
-crust run "add a /health endpoint" --lifecycle ship      # identify → … → gh-pull-request
+crust run "add a /health endpoint" --activities plan # one Activity
+crust run "add a /health endpoint" --lifecycle ship # through delivery
 crust report                                # where the last run got to
 crust sessions                              # what just happened
 ```

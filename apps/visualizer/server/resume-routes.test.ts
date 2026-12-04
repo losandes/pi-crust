@@ -41,10 +41,9 @@ for (const located of [true, false]) {
       const receipt = join(root, 'receipts.jsonl')
       const installations = ['A', 'B'].map((name) => join(root, name))
       for (const installation of installations) {
-        mkdirSync(join(installation, 'runtime/commands'), { recursive: true })
-        writeFileSync(join(installation, 'runtime/cli.ts'), '')
+        mkdirSync(join(installation, 'runtime'), { recursive: true })
         writeFileSync(
-          join(installation, 'runtime/commands/run.ts'),
+          join(installation, 'runtime/cli.ts'),
           `import { appendFileSync } from 'node:fs'; appendFileSync(${JSON.stringify(receipt)}, JSON.stringify({ script: process.argv[1], args: process.argv.slice(2), cwd: process.cwd(), data: process.env.CRUST_DATA_DIR }) + '\\n')`,
         )
       }
@@ -59,11 +58,8 @@ for (const located of [true, false]) {
         writeFileSync(
           join(directory, 'invocation.json'),
           JSON.stringify({
-            argv: [
-              'bun',
-              join(installations[0] ?? '', 'runtime/commands/run.ts'),
-              'request',
-            ],
+            command: 'run',
+            argv: ['request'],
             cwd: root,
           }),
         )
@@ -145,7 +141,7 @@ for (const located of [true, false]) {
           const lines = readFileSync(receipt, 'utf8').trim().split('\n')
           expect(lines.length).toBe(2)
           expect(
-            lines.every((line) => line.includes('/B/runtime/commands/run.ts')),
+            lines.every((line) => line.includes('/B/runtime/cli.ts')),
           ).toBe(true)
           expect(
             lines.every((line) => line.includes(JSON.stringify(data))),

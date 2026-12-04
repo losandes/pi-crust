@@ -13,7 +13,6 @@ import {
 } from 'node:fs'
 import { dirname, join, relative, resolve } from 'node:path'
 import { build } from 'esbuild'
-import { RECIPE_DOCS } from '../runtime/domains/cli'
 import { PACKAGE_ROOT } from '../runtime/lib/system'
 
 const filesUnder = (directory: string): readonly string[] =>
@@ -55,13 +54,7 @@ export const buildPackageWith =
       outbase: PACKAGE_ROOT,
       outdir: output,
     }
-    const entries = [
-      ...new Set([
-        'runtime/cli.ts',
-        ...RECIPE_DOCS.map((doc) => doc.run.script),
-        'apps/visualizer/server/index.ts',
-      ]),
-    ]
+    const entries = ['runtime/cli.ts', 'apps/visualizer/server/index.ts']
     await build({
       ...options,
       packages: 'external',

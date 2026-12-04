@@ -4,7 +4,7 @@ This tree records decisions about pi-crust. Portable engineering conventions liv
 
 ## Find a decision
 
-- [Runtime layout](runtime-layout/define-each-command-once-and-dispatch-from-cli.md): command dispatch, module placement and execution modes.
+- [Runtime layout](runtime-layout/define-each-command-as-one-definition-and-run-it-in-process.md): command dispatch, module placement and execution modes.
 - [Activity handoff](activity-handoff/envelope-succession.md): which context passes to the next Activity.
 - [Verification](deterministic-verification/run-repository-tasks-at-moments.md): when repository tasks run and where failures return.
 - [Going back](going-back/charge-every-execution-to-one-attempt-budget.md): the ways a run executes earlier work again, and what each spends and records.

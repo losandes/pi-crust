@@ -89,9 +89,6 @@ test.skipIf(!browserTestsEnabled)(
     const receipt = join(root, 'children.jsonl')
     const recorder = `import { appendFileSync } from 'node:fs'; appendFileSync(${JSON.stringify(receipt)}, JSON.stringify(process.argv.slice(1)) + '\\n')`
     writeFileSync(join(runtime, 'cli.ts'), recorder)
-    mkdirSync(join(runtime, 'commands'))
-    for (const name of ['resume', 'ask', 'amend', 'steer'])
-      writeFileSync(join(runtime, 'commands', `${name}.ts`), recorder)
     const tracer = createTracer(db, join(root, 'events.jsonl'))
     const runs = ['running', 'waiting', 'failed', 'finished'] as const
     for (const runId of runs) {
@@ -109,7 +106,8 @@ test.skipIf(!browserTestsEnabled)(
       writeFileSync(
         join(directory, 'invocation.json'),
         JSON.stringify({
-          argv: ['bun', join(runtime, 'commands', 'resume.ts')],
+          command: 'run',
+          argv: [],
           cwd: root,
         }),
       )
@@ -290,7 +288,8 @@ test.skipIf(!browserTestsEnabled)(
             'follow_up',
           ])
 
-          // when, then — each decision is persisted before its resume starts.
+          // when
+          // then — each decision is persisted before its resume starts.
           await openRun('waiting')
           for (const { label, action, text } of [
             {
@@ -327,7 +326,8 @@ test.skipIf(!browserTestsEnabled)(
             expect(decision.verb).toBe(action)
           }
 
-          // when, then — finished activities retain ask, amend and both steer targets.
+          // when
+          // then — finished activities retain ask, amend and both steer targets.
           await openRun('failed', true)
           await typeInstruction(page, 'Why did this fail?')
           await submit(page, 'ask', '/consult', {
@@ -377,6 +377,13 @@ test.skipIf(!browserTestsEnabled)(
           const children = (await waitForChildren(receipt)).map((line) =>
             JSON.parse(line),
           )
+          expect(
+            children.every(
+              (argv) =>
+                argv[0]?.endsWith('/runtime/cli.ts') &&
+                ['run', 'ask', 'amend', 'steer'].includes(argv[1] ?? ''),
+            ),
+          ).toBe(true)
           expect(children.some((argv) => argv.includes('--overwrite'))).toBe(
             true,
           )

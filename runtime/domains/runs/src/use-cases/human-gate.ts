@@ -1,4 +1,3 @@
-import { RUNTIME_NAME } from '../../../../lib/system'
 /**
  * Stopping for a person, without anything waiting on a prompt.
  *
@@ -34,8 +33,9 @@ import {
   TRUST_PROVISIONAL,
 } from '../../../../lib/contracts'
 import { fileExists, readText, writeText } from '../../../../lib/system'
-import { recipeArgv, resumeArgv, shellLine } from '../../../cli'
 import type { TDecisionAnswer } from '../typedefs/decision-answer'
+import { crustArgv, shellLine } from './command-line'
+import { invocationOf, resumeArgv } from './invocation'
 
 export { ANSWER_RECORD_FILENAME } from '../typedefs/decision-answer'
 
@@ -212,9 +212,10 @@ export const resumeInvocation = (
   argv: readonly string[],
   runId: string,
 ): string => {
-  const resumed = [RUNTIME_NAME, ...resumeArgv(argv, runId)]
-
-  return shellLine(recipeArgv(resumed) ?? resumed)
+  const invocation = invocationOf(argv)
+  return shellLine(
+    crustArgv(invocation.command, resumeArgv(invocation.argv, runId)),
+  )
 }
 
 /** Every way out of a gate, with what each one costs you. */

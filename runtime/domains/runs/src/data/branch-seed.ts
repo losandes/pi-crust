@@ -21,14 +21,15 @@ import {
   type TDatabase,
   type TSqlParam,
 } from '../../../../../lib/sqlite'
-import { fileExists, newId, readText, writeText } from '../../../../lib/system'
-import { INVOCATION_FILENAME } from '../../../cli'
+import { newId, writeText } from '../../../../lib/system'
 import type { TSeeding } from '../../../handoff'
 import {
   defaultHandoffDir,
   handoffDirFor,
   writeHandoffPointer,
 } from '../../../handoff'
+import { INVOCATION_FILENAME } from '../use-cases/invocation'
+import { recordedInvocation } from './recorded-invocation'
 export type TBranchSeed = Readonly<{
   dbPath: string
   sourceSessionDir: string
@@ -354,20 +355,16 @@ const copySessionDir = (
 /** Rewrite the branch's own invocation.json: strip `--handoff`, keep `cwd`. */
 const rewriteInvocation = (branchSessionDir: string): void => {
   const path = join(branchSessionDir, INVOCATION_FILENAME)
-  if (!fileExists(path)) return
-  const parsed: unknown = JSON.parse(readText(path))
-  if (parsed === null || typeof parsed !== 'object') return
-  const record = parsed as { argv?: unknown; cwd?: unknown }
-  const argv = Array.isArray(record.argv)
-    ? record.argv.filter((part): part is string => typeof part === 'string')
-    : []
-  const stripped = argv.filter(
-    (arg, index) => arg !== '--handoff' && argv[index - 1] !== '--handoff',
+  const recorded = recordedInvocation(branchSessionDir)
+  if (recorded.kind !== 'recorded') return
+  const { invocation } = recorded
+  const argv = invocation.argv.filter(
+    (arg, index) =>
+      arg !== '--handoff' &&
+      invocation.argv[index - 1] !== '--handoff' &&
+      !arg.startsWith('--handoff='),
   )
-  writeText(
-    path,
-    `${JSON.stringify({ argv: stripped, cwd: record.cwd ?? process.cwd() }, null, 2)}\n`,
-  )
+  writeText(path, `${JSON.stringify({ ...invocation, argv }, undefined, 2)}\n`)
 }
 
 export const seedBranch = (seed: TBranchSeed): TBranchSeeded => {

@@ -10,7 +10,7 @@ accepted
 
 ## Decision
 
-**D1 — Publish the built directory with its own manifest.** Publish pi-crust publicly as `@polyn/pi-crust`, with Node executing the built `crust` command. Preserve the root manifest's TypeScript entry and the contributor's linked source workflow. The build includes the prebuilt visualizer and only runtime assets, the README, licence and configuration reference that command output names.
+**D1 — Publish the built directory with its own manifest.** Publish pi-crust publicly as `@polyn/pi-crust`, with Node executing the built `crust` command. Preserve the root manifest's TypeScript entry and the contributor's linked source workflow. The build includes one command bundle at `runtime/cli.js`, the visualizer API server, the path-policy extension, the prebuilt visualizer and only runtime assets, the README, licence and configuration reference that command output names. Command definitions and setup launchers are imported into the command bundle, not shipped as separate programs.
 
 **D2 — Put `.npmignore` in the built directory.** Exclude the build marker; enforce the complete archive file set with the archive check. Do not add a `files` list that would override `.npmignore`.
 

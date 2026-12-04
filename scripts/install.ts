@@ -17,13 +17,12 @@
  */
 
 import { copyFileSync, existsSync, readFileSync, rmSync } from 'node:fs'
-import { homedir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
-import { askText } from '../runtime/domains/cli'
+import type { askText } from '../runtime/commands/_data/ask'
 import { skipMachineConfigFromEnv, type TEnv } from '../runtime/lib/system'
 import { carryOutMachineSetup, planMachineSetup } from './machine-setup'
 
-const TEMPLATES = resolve(
+export const TEMPLATES = resolve(
   dirname(new URL(import.meta.url).pathname),
   '..',
   'templates',
@@ -123,19 +122,6 @@ export type TInstallDeps = Readonly<{
   warn: (text: string) => unknown
 }>
 
-const LIVE_DEPS: TInstallDeps = {
-  root: process.cwd(),
-  templates: TEMPLATES,
-  env: process.env,
-  home: process.env.HOME ?? homedir(),
-  interactive:
-    process.stdin.isTTY === true &&
-    typeof process.stdin.setRawMode === 'function',
-  ask: askText,
-  write: process.stdout.write.bind(process.stdout),
-  warn: process.stderr.write.bind(process.stderr),
-}
-
 export const main =
   (deps: TInstallDeps) =>
   async (argv: readonly string[]): Promise<number> => {
@@ -230,5 +216,3 @@ export const main =
     )
     return 0
   }
-
-if (import.meta.main) process.exit(await main(LIVE_DEPS)(process.argv.slice(2)))

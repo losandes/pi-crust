@@ -9,9 +9,23 @@ import type { TInstallDeps } from './install'
 import { placeMachineExamples, placementReport } from './machine-examples'
 
 export type TMachinePlan =
-  | Readonly<{ kind: 'none' | 'skipped' | 'refused' }>
+  | Readonly<{ kind: 'none' }>
+  | Readonly<{ kind: 'skipped' }>
+  | Readonly<{ kind: 'refused' }>
   | Readonly<{
-      kind: 'place' | 'empty' | 'existing'
+      kind: 'place'
+      config: string
+      directory: string | undefined
+      named: boolean
+    }>
+  | Readonly<{
+      kind: 'empty'
+      config: string
+      directory: string | undefined
+      named: boolean
+    }>
+  | Readonly<{
+      kind: 'existing'
       config: string
       directory: string | undefined
       named: boolean

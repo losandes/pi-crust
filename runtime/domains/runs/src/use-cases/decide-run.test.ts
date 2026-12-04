@@ -1,102 +1,21 @@
 import { expect, test } from 'bun:test'
-import {
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  writeFileSync,
-} from 'node:fs'
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { ENGINEER_ACTION_FILENAME } from '../../../../../lib/engineer-actions'
 import { EXIT } from '../../../../lib/contracts'
 import { configText } from '../../../../testing/config-document'
-import { SKIP_INTEGRATION } from '../../../../testing/integration'
 import {
   restoreTerminal,
   silenceTerminal,
   terminalOutput,
 } from '../../../../testing/terminal-capture'
 import { tokenRepo } from '../../../../testing/token-repo'
-import {
-  INVOCATION_FILENAME,
-  parseDecideArgs,
-  type TDecideArgs,
-} from '../../../cli'
 import { createTracer } from '../../../trace'
-import { answerText, decideRun } from '../..'
-
-const main = (argv: readonly string[]) =>
-  Promise.resolve(argv).then(parseDecideArgs).then(decideRun)
-
-// decide.ts is the one in-scope CLI from issue #54 whose own argv parser
-// (`parseDecideArgs`) had no direct test: `resume.ts` and `steer.ts` are
-// covered through `cli-positionals.test.ts` and `resume-run.test.ts`, and
-// `decide.ts`'s own `positionalArgs(argv, DECIDE_CLI)` call is covered
-// there too, but nothing proved that decide's wrapper actually surfaces
-// that refusal rather than catching or reshaping it.
+import { answerText, decideRun, decideRunWith, resumeRecordedRun } from '../..'
+import type { TDecideArgs } from './decide-run'
+import { INVOCATION_FILENAME } from './invocation'
 
 const scratch = (): string => mkdtempSync(join(tmpdir(), 'crust-decide-'))
-
-for (const verb of ['approve', 'reject', 'answer', 'refused'] as const) {
-  test.skipIf(SKIP_INTEGRATION)(
-    [
-      `given a ${verb === 'refused' ? 'finished' : 'waiting'} run`,
-      `when deciding ${verb}`,
-      'it should pass only an accepted action to the resumed process',
-    ].join(', '),
-    () => {
-      // given
-      using fixture = tokenRepo()
-      const tracer = createTracer(
-        fixture.dbPath,
-        join(fixture.sessionDir, 'events.jsonl'),
-      )
-      if (verb !== 'refused') tracer.sessionWaiting(fixture.runId)
-      tracer.close()
-      const answer = join(fixture.root, 'answer.md')
-      writeFileSync(answer, '  answer text\nsecond line  ')
-      writeFileSync(
-        join(fixture.root, 'resumed.ts'),
-        `import { readFileSync, writeFileSync } from 'node:fs'; writeFileSync(${JSON.stringify(join(fixture.root, 'pending.json'))}, readFileSync(${JSON.stringify(join(fixture.sessionDir, ENGINEER_ACTION_FILENAME))}));`,
-      )
-      // when
-      const result = fixture.invoke(
-        `${verb === 'refused' ? 'answer' : verb}.ts`,
-        [
-          fixture.runId,
-          ...(verb === 'reject'
-            ? ['--note', ' correction ']
-            : verb === 'answer' || verb === 'refused'
-              ? ['--file', answer]
-              : []),
-        ],
-      )
-      // then
-      if (verb === 'refused') {
-        expect(result.exitCode).toBe(EXIT.USAGE)
-        expect(
-          existsSync(join(fixture.sessionDir, ENGINEER_ACTION_FILENAME)),
-        ).toBe(false)
-      } else {
-        expect(result.exitCode).toBe(0)
-        expect(
-          JSON.parse(readFileSync(join(fixture.root, 'pending.json'), 'utf8')),
-        ).toMatchObject({
-          action: verb,
-          text:
-            verb === 'approve'
-              ? ''
-              : verb === 'reject'
-                ? 'correction'
-                : 'answer text\nsecond line',
-          activity: '',
-          at: expect.any(String),
-        })
-      }
-    },
-  )
-}
 
 test(
   [
@@ -304,7 +223,15 @@ test(
       tracer.close()
 
       // when
-      const actual = await main(['approve', 'nosuchrun', '--db', dbPath])
+      const actual = await decideRun({
+        verb: 'approve',
+        runId: 'nosuchrun',
+        note: '',
+        file: '',
+        db: dbPath,
+        config: 'pi-crust.toml',
+        detach: false,
+      })
 
       // then
       expect(actual).toEqual(EXIT.USAGE)
@@ -334,7 +261,15 @@ test(
       tracer.close()
 
       // when
-      const actual = await main(['approve', 'bbbb2222', '--db', dbPath])
+      const actual = await decideRun({
+        verb: 'approve',
+        runId: 'bbbb2222',
+        note: '',
+        file: '',
+        db: dbPath,
+        config: 'pi-crust.toml',
+        detach: false,
+      })
 
       // then
       expect(actual).toEqual(EXIT.USAGE)
@@ -367,10 +302,12 @@ test(
       writeFileSync(
         join(sessionDir, INVOCATION_FILENAME),
         JSON.stringify({
-          argv: ['bun', '-e', 'process.exit(0)'],
+          command: 'run',
+          argv: [],
           cwd: process.cwd(),
         }),
       )
+      writeFileSync(join(dataDir, 'resumed.ts'), 'process.exitCode=0')
       const configPath = join(dataDir, 'pi-crust.toml')
       writeFileSync(
         configPath,
@@ -388,15 +325,18 @@ test(
 
       try {
         // when
-        const actual = await main([
-          'approve',
-          'cccc3333',
-          '--db',
-          dbPath,
-          '--config',
-          configPath,
-          '--detach',
-        ])
+        const actual = await decideRunWith({
+          resume: (dir, attachment) =>
+            resumeRecordedRun(dir, attachment, join(dataDir, 'resumed.ts')),
+        })({
+          verb: 'approve',
+          runId: 'cccc3333',
+          note: '',
+          file: '',
+          db: dbPath,
+          config: configPath,
+          detach: true,
+        })
 
         // then
         expect(actual).toEqual(EXIT.SUCCESS)
@@ -450,14 +390,15 @@ test(
 
       try {
         // when
-        const actual = await main([
-          'approve',
-          'dddd4444',
-          '--db',
-          dbPath,
-          '--config',
-          configPath,
-        ])
+        const actual = await decideRun({
+          verb: 'approve',
+          runId: 'dddd4444',
+          note: '',
+          file: '',
+          db: dbPath,
+          config: configPath,
+          detach: false,
+        })
 
         // then
         expect(actual).toEqual(EXIT.SUCCESS)
@@ -470,6 +411,62 @@ test(
           process.env.CRUST_MACHINE_CONFIG = originalMachineConfig
         }
       }
+    } finally {
+      restoreTerminal()
+    }
+  },
+)
+
+import { isVerb } from './decide-run'
+
+for (const verb of ['approve', 'reject', 'answer', 'deny', ''])
+  test(
+    [
+      `given decision verb ${verb}`,
+      'when classified',
+      'it should accept exactly the three decision verbs',
+    ].join(', '),
+    () => {
+      // given — the table or definition supplies the input
+      // when
+      const actual = isVerb(verb)
+      // then
+      expect(actual).toBe(['approve', 'reject', 'answer'].includes(verb))
+    },
+  )
+test(
+  [
+    'given a waiting run and attached resumer',
+    'when approved',
+    'it should carry the attached completion status',
+  ].join(', '),
+  async () => {
+    // given
+    using f = tokenRepo({ separateData: true })
+    const tracer = createTracer(f.dbPath, join(f.sessionDir, 'events.jsonl'))
+    tracer.sessionWaiting(f.runId)
+    tracer.close()
+    silenceTerminal()
+    try {
+      // when
+      const result = await decideRunWith({
+        resume: () => ({
+          started: true,
+          command: 'fixture',
+          reason: '',
+          finished: Promise.resolve(7),
+        }),
+      })({
+        verb: 'approve',
+        runId: f.runId,
+        note: '',
+        file: '',
+        db: f.dbPath,
+        config: f.configPath,
+        detach: false,
+      })
+      // then
+      expect(result).toBe(7)
     } finally {
       restoreTerminal()
     }

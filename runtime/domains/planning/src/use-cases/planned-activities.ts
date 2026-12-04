@@ -5,8 +5,8 @@ import { loadLifecycles, parseActivities } from '../..'
 /**
  * A bad chain is a USAGE error (exit 2), not a failed run (exit 1).
  *
- * It is settled in `main` rather than thrown, because `runCli` turns any throw
- * from a handler into exit 1 — and something will branch on the difference
+ * It is settled by the command rather than thrown, because the dispatcher
+ * turns a handler's exception into exit 1 — and something will branch on the difference
  * between "you asked for an Activity that does not exist" and "the run
  * failed".
  */

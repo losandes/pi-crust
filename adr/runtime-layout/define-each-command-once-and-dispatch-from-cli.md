@@ -6,7 +6,9 @@ Context: Runtime layout
 
 ## Status
 
-accepted
+superseded
+
+Superseded by [Run command definitions in one process](define-each-command-as-one-definition-and-run-it-in-process.md).
 
 Supersedes [Name runtime directories for what they hold](name-runtime-directories-for-what-they-hold.md).
 

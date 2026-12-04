@@ -6,17 +6,12 @@ import {
   resolveRunDirectory,
   sessionsDirIn,
 } from '../../../../../lib/run-directories'
-import { configText } from '../../../../testing/config-document'
-import { parseDecideArgs } from '../../../cli'
-import { decideRun } from '../../../runs'
-
-const decide = (argv: readonly string[]) =>
-  Promise.resolve(argv).then(parseDecideArgs).then(decideRun)
-
 import { EXIT, pullRequestOutput, type TStage } from '../../../../lib/contracts'
+import { configText } from '../../../../testing/config-document'
 import { SKIP_INTEGRATION } from '../../../../testing/integration'
 import { terminalOutput } from '../../../../testing/terminal-capture'
 import type { TDeliveryPorts } from '../../../activities'
+import { decideRun } from '../../../runs'
 import { readRunState } from '../../../trace'
 import { createRun } from './create-run'
 import { gateFixture, portsFor, review, work } from './human-gate-fixture.test'
@@ -284,18 +279,15 @@ for (const surface of ['cli', 'web'] as const) {
           // Resume is driven in-process below, with controlled external ports.
           rmSync(join(fixture.handoff, '..', 'invocation.json'))
           expect(
-            await decide([
-              verb,
-              fixture.runId,
-              '--config',
-              fixture.config,
-              '--db',
-              fixture.run.tracer.dbPath,
-              '--note',
-              'Do not deliver',
-              '--file',
-              answer,
-            ]),
+            await decideRun({
+              verb: verb,
+              runId: fixture.runId,
+              note: 'Do not deliver',
+              file: answer,
+              db: fixture.run.tracer.dbPath,
+              config: fixture.config,
+              detach: false,
+            }),
           ).toBe(EXIT.SUCCESS)
         } else {
           recordDecision(

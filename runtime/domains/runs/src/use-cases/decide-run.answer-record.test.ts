@@ -1,13 +1,8 @@
 import { expect, test } from 'bun:test'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { parseDecideArgs } from '../../../cli'
-import { decideRun } from '../..'
-
-const main = (argv: readonly string[]) =>
-  Promise.resolve(argv).then(parseDecideArgs).then(decideRun)
-
 import { EXIT } from '../../../../lib/contracts'
+import { decideRun } from '../..'
 import { gateFixture } from './human-gate-fixture.test'
 
 for (const verb of ['approve', 'answer', 'reject'] as const) {
@@ -28,18 +23,15 @@ for (const verb of ['approve', 'answer', 'reject'] as const) {
       const before = Date.now()
 
       // when
-      const actual = await main([
-        verb,
-        run.runId,
-        '--config',
-        config,
-        '--db',
-        run.tracer.dbPath,
-        '--note',
-        'Do not deliver',
-        '--file',
-        file,
-      ])
+      const actual = await decideRun({
+        verb: verb,
+        runId: run.runId,
+        note: 'Do not deliver',
+        file: file,
+        db: run.tracer.dbPath,
+        config: config,
+        detach: false,
+      })
       const record = JSON.parse(
         readFileSync(
           join(run.contextHandoffDir, 'decision-answer.json'),

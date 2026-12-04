@@ -1,0 +1,308 @@
+import { expect, test } from 'bun:test'
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { ENGINEER_ACTION_FILENAME } from '../../../lib/engineer-actions/index'
+import { resumeRecordedRun } from '../../domains/runs'
+import { invokeDefinition } from '../../testing/definition-fixture.test'
+import { SKIP_INTEGRATION } from '../../testing/integration'
+import { runDefinition } from '../../testing/run-command'
+import {
+  restoreTerminal,
+  silenceTerminal,
+} from '../../testing/terminal-capture'
+import { tokenRepo } from '../../testing/token-repo'
+import { resumeCommand } from './index'
+
+let captured: Readonly<{ said: readonly string[]; warned: readonly string[] }> =
+  { said: [], warned: [] }
+const main = (argv: readonly string[]) =>
+  invokeDefinition(
+    resumeCommand({
+      resume: (dir, attachment) =>
+        resumeRecordedRun(dir, attachment, join(process.cwd(), 'resumed.ts')),
+    }),
+    {},
+    (result) => {
+      captured = result
+    },
+  )(argv)
+
+test.skipIf(SKIP_INTEGRATION)(
+  [
+    'given a stopped registered run',
+    'when resuming with a note',
+    'it should use only the registered files',
+  ].join(', '),
+  async () => {
+    // given
+    const { Database } = await import('bun:sqlite')
+    const { cpSync } = await import('node:fs')
+    using fixture = tokenRepo()
+    const dir = join(
+      fixture.dataDir,
+      'sessions',
+      'group',
+      'subgroup',
+      'repo',
+      fixture.runId,
+    )
+    cpSync(fixture.sessionDir, dir, { recursive: true })
+    const db = new Database(fixture.dbPath)
+    db.run('INSERT INTO run_directories VALUES (?, ?)', [
+      fixture.runId,
+      'group/subgroup/repo',
+    ])
+    db.close()
+    // when
+    const result = fixture.invoke('resume', [
+      fixture.runId,
+      '--note',
+      'registered note',
+    ])
+    // then
+    expect(result.exitCode).toBe(0)
+    expect(result.stdout.toString()).toContain('resumed:')
+    expect(
+      readFileSync(join(dir, 'context_handoff', 'steering.md'), 'utf8'),
+    ).toContain('registered note')
+    expect(
+      existsSync(join(fixture.sessionDir, 'context_handoff', 'steering.md')),
+    ).toBe(false)
+  },
+)
+
+for (const one of [
+  { name: 'token configuration', options: {}, note: false },
+  { name: 'resume note', options: {}, note: true },
+  { name: 'linked worktree', options: { linked: true }, note: false },
+  {
+    name: 'data directory override',
+    options: { overrideData: true },
+    note: true,
+  },
+  { name: 'store override', options: { overrideDb: true }, note: true },
+  { name: 'relative configuration', options: { relative: true }, note: false },
+]) {
+  test.skipIf(SKIP_INTEGRATION)(
+    [
+      `given resume with ${one.name}`,
+      'when resuming a stopped run',
+      'it should use the resolved store and the independent session directory',
+    ].join(', '),
+    () => {
+      // given
+      using fixture = tokenRepo(one.options)
+      writeFileSync(
+        join(fixture.root, 'resumed.ts'),
+        `import { readFileSync, writeFileSync } from 'node:fs';\nwriteFileSync(${JSON.stringify(join(fixture.root, 'pending.json'))}, readFileSync(${JSON.stringify(join(fixture.sessionDir, ENGINEER_ACTION_FILENAME))}));\nwriteFileSync(${JSON.stringify(join(fixture.root, 'resumed.json'))}, JSON.stringify(process.argv.slice(2)));`,
+      )
+      const note = 'continue with the corrected configuration'
+      const args = [fixture.runId, ...(one.note ? ['--note', note] : [])]
+
+      // when
+      const child = fixture.invoke('resume', args)
+      const output = child.stdout.toString()
+
+      // then
+      expect(child.exitCode).toBe(0)
+      expect(
+        JSON.parse(readFileSync(join(fixture.root, 'pending.json'), 'utf8')),
+      ).toMatchObject({
+        action: 'resume',
+        text: one.note ? note : '',
+        activity: '',
+        at: expect.any(String),
+      })
+      expect(output).toContain('resumed:')
+      expect(output).not.toContain('no run')
+      expect(
+        JSON.parse(readFileSync(join(fixture.root, 'resumed.json'), 'utf8')),
+      ).toEqual(['run', '--run-id', fixture.runId, '--resume'])
+      expect(existsSync(join(fixture.root, '{primary_worktree}'))).toBe(false)
+      if (one.note) {
+        const steering = join(
+          fixture.sessionDir,
+          'context_handoff',
+          'steering.md',
+        )
+        expect(output).toContain(`note recorded in ${steering}`)
+        expect(readFileSync(steering, 'utf8')).toContain(note)
+      }
+    },
+  )
+}
+
+test.skipIf(SKIP_INTEGRATION)(
+  [
+    'given resume with token configuration',
+    'when the requested run is missing',
+    'it should name the resolved absolute store and exit one',
+  ].join(', '),
+  () => {
+    // given
+    using fixture = tokenRepo()
+
+    // when
+    const child = fixture.invoke('resume', ['bbbb2222'])
+    const output = child.stdout.toString()
+
+    // then
+    expect(child.exitCode).toBe(1)
+    expect(output).toContain(`no run bbbb2222 in ${fixture.dbPath}`)
+    expect(output).not.toContain('{primary_worktree}')
+  },
+)
+
+for (const argv of [[], ['--unknown'], ['run', '--note']]) {
+  test(
+    [
+      'given invalid resume arguments',
+      `when main receives ${JSON.stringify(argv)}`,
+      'it should refuse with usage before reading configuration',
+    ].join(', '),
+    async () => {
+      // given
+      silenceTerminal()
+      try {
+        // when
+        const actual = await main(argv)
+        // then
+        expect(actual).toBe(2)
+        expect(captured.warned.join('\n')).toContain('usage: crust resume')
+      } finally {
+        restoreTerminal()
+      }
+    },
+  )
+}
+
+for (const mode of [
+  'attached',
+  'detached',
+  'missing',
+  'unrecorded',
+  'legacy',
+] as const) {
+  test.skipIf(SKIP_INTEGRATION)(
+    [
+      'given an isolated recorded run',
+      `when main resumes ${mode}`,
+      'it should preserve its invocation or report the missing prerequisite',
+    ].join(', '),
+    async () => {
+      // given
+      using fixture = tokenRepo()
+      const patch = {
+        CRUST_CONFIG: fixture.configPath,
+        CRUST_DB: fixture.dbPath,
+        CRUST_DATA_DIR: fixture.dataDir,
+        CRUST_MACHINE_CONFIG: join(fixture.root, 'machine'),
+      }
+      const previous = Object.fromEntries(
+        Object.keys(patch).map((key) => [key, process.env[key]]),
+      )
+      const cwd = process.cwd()
+      // biome-ignore lint/plugin/no-object-mutation: the test owns these environment inputs until finally restores them
+      Object.assign(process.env, patch)
+      process.chdir(fixture.root)
+      silenceTerminal()
+      try {
+        if (mode === 'legacy')
+          writeFileSync(
+            join(fixture.sessionDir, 'invocation.json'),
+            JSON.stringify({
+              argv: ['bun', '/x/runtime/commands/run.ts', 'two word prompt'],
+              cwd: fixture.root,
+            }),
+          )
+        if (mode === 'unrecorded')
+          rmSync(join(fixture.sessionDir, 'invocation.json'))
+        // when
+        const actual = await main([
+          mode === 'missing' ? 'missing' : fixture.runId,
+          ...(mode === 'attached' ? ['--note', 'Proceed.'] : []),
+          ...(mode === 'detached' ? ['--detach'] : []),
+        ])
+        // then
+        expect(actual).toBe(
+          ['missing', 'unrecorded', 'legacy'].includes(mode) ? 1 : 0,
+        )
+        expect(captured.said.join('\n')).toContain(
+          mode === 'missing'
+            ? 'no run missing'
+            : mode === 'legacy'
+              ? 'earlier version'
+              : mode === 'unrecorded'
+                ? 'no invocation.json'
+                : 'resumed:',
+        )
+        if (mode === 'attached')
+          expect(
+            readFileSync(
+              join(fixture.sessionDir, 'context_handoff/steering.md'),
+              'utf8',
+            ),
+          ).toContain('Proceed.')
+        if (mode === 'detached') {
+          for (
+            let retry = 0;
+            retry < 100 && !existsSync(join(fixture.root, 'resumed.json'));
+            retry += 1
+          )
+            await Bun.sleep(10)
+          expect(existsSync(join(fixture.root, 'resumed.json'))).toBe(true)
+        }
+      } finally {
+        restoreTerminal()
+        process.chdir(cwd)
+        for (const [key, value] of Object.entries(previous)) {
+          if (value === undefined) delete process.env[key]
+          else {
+            // biome-ignore lint/plugin: restore the external environment owned by this fixture
+            process.env[key] = value
+          }
+        }
+      }
+    },
+  )
+}
+
+test(
+  [
+    'given a note whose value is a flag spelling',
+    'when resuming through typed arguments',
+    'it should retain that value and remain attached',
+  ].join(', '),
+  async () => {
+    // given
+    using f = tokenRepo({ separateData: true })
+    let attachment: unknown
+    const definition = resumeCommand({
+      resume: (_dir, mode) => {
+        attachment = mode
+        return {
+          started: true,
+          command: 'fixture',
+          reason: '',
+          finished: Promise.resolve(0),
+        }
+      },
+    })
+    // when
+    const result = await runDefinition(definition, {
+      env: {
+        CRUST_CONFIG: f.configPath,
+        CRUST_DB: f.dbPath,
+        CRUST_DATA_DIR: f.dataDir,
+      },
+      cwd: f.root,
+      repositoryRoot: f.root,
+    })([f.runId, '--note', '--detach'])
+    // then
+    expect(result.code).toBe(0)
+    expect(attachment).toBe('attached')
+    expect(
+      readFileSync(join(f.sessionDir, 'context_handoff/steering.md'), 'utf8'),
+    ).toContain('--detach')
+  },
+)

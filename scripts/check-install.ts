@@ -28,11 +28,15 @@ export const main =
     try {
       const installed = spawnSync(
         'bun',
-        [join(packageRoot, 'scripts/install.ts'), '--yes'],
+        [join(packageRoot, 'runtime/cli.ts'), 'init', '--yes'],
         {
           cwd: probe,
           env: {
-            ...process.env,
+            ...Object.fromEntries(
+              Object.entries(process.env).filter(
+                ([key]) => key !== 'CRUST_HOME',
+              ),
+            ),
             HOME: home,
             CRUST_MACHINE_CONFIG: '',
             CRUST_SKIP_MACHINE_CONFIG: '',
@@ -72,13 +76,19 @@ export const main =
         ),
       })
       const {
+        CRUST_HOME: _home,
         CRUST_CONFIG: _config,
         CRUST_PACKAGE_CONFIG: _package,
         ...environment
       } = process.env
       const listed = spawnSync(
         'bun',
-        [join(packageRoot, 'runtime/commands/list.ts')],
+        [
+          join(packageRoot, 'runtime/cli.ts'),
+          'list',
+          '--config',
+          'pi-crust.toml',
+        ],
         {
           cwd: probe,
           env: {

@@ -1,15 +1,14 @@
 #!/usr/bin/env bun
-import {
-  planDispatch,
-  RECIPE_DOCS,
-  resolveCrustHome,
-  resolveEnvFiles,
-  runProgram,
-} from './domains/cli'
+import { errorMessage, settleAsync } from '../lib/typedefs'
+import { COMMANDS } from './commands'
+import type { TRunnableCommand } from './commands/_args/command'
+import { flushExit } from './commands/_data/flush-exit'
+import { resolveCrustHome } from './commands/_data/resolve-crust-home'
+import { resolveEnvFiles } from './commands/_data/resolve-env-files'
+import { runProgram } from './commands/_data/run-program'
 import { resolveGitToplevel } from './domains/workspace'
 import { PACKAGE_ROOT, PROGRAM_EXTENSION, type TEnv } from './lib/system'
-
-type TCliDeps = Readonly<{
+export type TCliDeps = Readonly<{
   env: TEnv
   cwd: string
   packageRoot: string
@@ -17,10 +16,59 @@ type TCliDeps = Readonly<{
   crustHome: typeof resolveCrustHome
   toplevel: typeof resolveGitToplevel
   run: typeof runProgram
-  write: (text: string) => unknown
+  commands: readonly TRunnableCommand[]
+  applyEnv: (env: TEnv) => void
+  chdir: (cwd: string) => void
+  say: (line: string) => void
+  warn: (line: string) => void
 }>
-
-const LIVE_DEPS: TCliDeps = {
+export const main =
+  (deps: TCliDeps) =>
+  async (argv: readonly string[]): Promise<number> => {
+    const env = { ...deps.envFiles(deps.cwd), ...deps.env }
+    const home = deps.crustHome(env.CRUST_HOME, deps.cwd, deps.packageRoot)
+    if (home.kind === 'invalid') {
+      deps.warn(
+        `crust: CRUST_HOME names ${home.home}, which holds no pi-crust runtime: ${home.home}/runtime/cli${PROGRAM_EXTENSION} does not exist.`,
+      )
+      return 2
+    }
+    if (home.kind === 'other')
+      return deps.run({ script: home.cli, args: argv, cwd: deps.cwd, env })
+    const [name = 'default', ...rest] = argv
+    const command = deps.commands.find((command) => command.name === name)
+    if (command === undefined) {
+      deps.warn(
+        `crust: unknown command "${name}". Run \`crust help\` to list the commands.`,
+      )
+      return 2
+    }
+    const root = deps.toplevel(deps.cwd)
+    if (command.repository && root === undefined) {
+      deps.warn(
+        `crust ${name}: ${deps.cwd} is not inside a Git repository. Run \`git init\` to create one, then \`crust init\` to set pi-crust up in it.`,
+      )
+      return 2
+    }
+    deps.applyEnv(env)
+    if (root !== undefined) deps.chdir(root)
+    const result = await settleAsync(() =>
+      command.run({
+        env,
+        cwd: root ?? deps.cwd,
+        repositoryRoot: root,
+        say: deps.say,
+        warn: deps.warn,
+        commands: deps.commands,
+      })(rest),
+    )
+    if (result.status === 'error') {
+      deps.warn(errorMessage(result.error))
+      return 1
+    }
+    return result.data
+  }
+export const liveCliDeps: TCliDeps = {
   env: process.env,
   cwd: process.cwd(),
   packageRoot: PACKAGE_ROOT,
@@ -28,34 +76,25 @@ const LIVE_DEPS: TCliDeps = {
   crustHome: resolveCrustHome,
   toplevel: resolveGitToplevel,
   run: runProgram,
-  write: process.stderr.write.bind(process.stderr),
-}
-
-export const main =
-  (deps: TCliDeps) =>
-  (argv: readonly string[]): number => {
-    const env = { ...deps.envFiles(deps.cwd), ...deps.env }
-    const home = deps.crustHome(env.CRUST_HOME, deps.cwd, deps.packageRoot)
-    if (home.kind === 'invalid') {
-      deps.write(
-        `crust: CRUST_HOME names ${home.home}, which holds no pi-crust runtime: ${home.home}/runtime/cli${PROGRAM_EXTENSION} does not exist.\n`,
-      )
-      return 2
-    }
-    if (home.kind === 'other')
-      return deps.run({ script: home.cli, args: argv, cwd: deps.cwd, env })
-    const plan = planDispatch(RECIPE_DOCS)({
-      argv,
-      env,
-      cwd: deps.cwd,
-      packageRoot: deps.packageRoot,
-      repositoryRoot: deps.toplevel(deps.cwd),
+  commands: COMMANDS,
+  applyEnv: (env) => {
+    Object.entries(env).forEach(([key, value]) => {
+      if (process.env[key] === undefined && value !== undefined)
+        // biome-ignore lint/plugin: the process boundary owns applying environment-file values to Node's external environment API
+        process.env[key] = value
     })
-    if (plan.status === 'error') {
-      deps.write(`${plan.error.message}\n`)
-      return 2
-    }
-    return deps.run({ ...plan.data, env })
-  }
-
-if (import.meta.main) process.exit(main(LIVE_DEPS)(process.argv.slice(2)))
+  },
+  chdir: (cwd) => process.chdir(cwd),
+  say: (line) => {
+    process.stdout.write(`${line}\n`)
+  },
+  warn: (line) => {
+    process.stderr.write(`${line}\n`)
+  },
+}
+if (import.meta.main)
+  await flushExit({
+    stdout: process.stdout,
+    stderr: process.stderr,
+    exit: process.exit,
+  })(await main(liveCliDeps)(process.argv.slice(2)))
