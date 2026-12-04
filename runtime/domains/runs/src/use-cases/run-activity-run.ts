@@ -25,6 +25,7 @@ import {
   snapshotHandoff,
   unlockArtifacts,
 } from '../../../handoff'
+import { resolveWaits } from '../../../trace'
 import { decisionOptions } from './human-gate'
 import { supersedeReplacedAttempts } from './supersede-replaced-attempts'
 
@@ -322,11 +323,11 @@ export type TFinishParams = Readonly<{
 export const finishWaiting = (run: TRun, requestPath: string): number => {
   run.tracer.sessionWaiting(run.runId)
   // The terminal and the decision page offer the same commands for this wait.
-  const kind = run.tracer.eventsNamed(run.runId, 'human_gate_open').at(-1)?.kind
+  const wait = resolveWaits(run.tracer.dbPath, run.runId).at(-1)
   run.console.instructions([
     `run ${run.runId} is waiting for you — ${requestPath}`,
     '',
-    ...decisionOptions(run.runId, typeof kind === 'string' ? kind : ''),
+    ...decisionOptions(run.runId, wait),
   ])
   return EXIT.WAITING
 }

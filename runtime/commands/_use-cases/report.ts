@@ -125,7 +125,7 @@ export const reportCommand = (name: 'report' | 'report-json') => {
                       ? record.invocation
                       : undefined
                   })(),
-                  resolveWaits(dbPath, state.run_id).at(-1)?.kind ?? '',
+                  resolveWaits(dbPath, state.run_id).at(-1),
                 ),
           )
           if (state.status === 'stopped') return EXIT.STOPPED

@@ -2,7 +2,11 @@ import { existsSync } from 'node:fs'
 import { z } from 'zod'
 import { openDatabase } from '../../../../../lib/sqlite'
 import { safeParseSettlement } from '../../../../../lib/typedefs'
-import { DECISION_LABELS } from '../../../../lib/contracts'
+import {
+  DECISION_LABELS,
+  revisesSchema,
+  type TRevises,
+} from '../../../../lib/contracts'
 
 export type TWaitDecision = Readonly<{
   decision: (typeof DECISION_LABELS)[number]
@@ -14,10 +18,12 @@ export type TWait = Readonly<{
   kind: string
   activity: string
   detail: string
+  revises: TRevises | undefined
   decisions: readonly TWaitDecision[]
 }>
 const rowSchema = z.object({ name: z.string(), payload_json: z.string() })
 const payloadSchema = z.object({
+  revises: z.unknown().optional(),
   kind: z.string().optional(),
   activity: z.string().optional(),
   stage: z.string().optional(),
@@ -58,6 +64,7 @@ export const resolveWaits = (
           kind: payload.kind ?? '',
           activity: payload.activity ?? payload.stage ?? '',
           detail: payload.detail ?? '',
+          revises: revisesSchema.safeParse(payload.revises).data,
           decisions: [],
         })
       const decision = z.enum(DECISION_LABELS).safeParse(payload.label)

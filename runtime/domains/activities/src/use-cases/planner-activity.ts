@@ -24,10 +24,13 @@ import type {
 import { DEFAULT_ATTEMPTS, operatorPlanOutput } from '../../../../lib/contracts'
 import { ARTIFACT_CHECKS, stepsValid } from '../../../gates'
 import { agentActivity } from './agent-activity'
+import type { TAgentPorts } from './execute-agent'
 
 export const plannerActivity = (
   planner: TPlannerConfig,
   options: TActivityOptions,
+  /** Defaults to `agentActivity`'s own `liveAgent`; a test injects a canned boundary. */
+  ports?: TAgentPorts,
 ): TActivity =>
   agentActivity(
     {
@@ -43,4 +46,5 @@ export const plannerActivity = (
       gates: [...ARTIFACT_CHECKS, stepsValid],
     },
     options,
+    ports,
   )

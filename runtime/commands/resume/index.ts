@@ -6,10 +6,15 @@ import {
   sessionsDirIn,
 } from '../../../lib/run-directories'
 import { loadConfig } from '../../domains/config'
-import { resumeRecordedRun, type TResume } from '../../domains/runs'
+import {
+  rejectTarget,
+  resumeRecordedRun,
+  sendBackForReject,
+  type TResume,
+} from '../../domains/runs'
 import { readRunState, resolveWaits } from '../../domains/trace'
 import { engineerName, resolveLookupPaths } from '../../domains/workspace'
-import { DECISION_LABELS, decisionsFor } from '../../lib/contracts'
+import { DECISION_LABELS, decisionLabelsFor } from '../../lib/contracts'
 import { nowIso } from '../../lib/system'
 import { defineArgs } from '../_args/arg-specs'
 import {
@@ -29,10 +34,13 @@ export const resumeCommand = (
       name: 'resume',
       group: 'steering a run',
       summary:
-        'pick a stopped run back up — the text is a standing note every later activity reads, or the text of a decision on a waiting run',
+        'pick a stopped run back up — the text is a standing note every later activity reads, or the text of a decision on a waiting run; reject sends the activity the run stopped at back to revise',
       usage:
-        '<run-id> [<text> | --file <path>] [--decision approve|answer|end] [--detach]',
-      examples: ['crust resume 9d67c31f "I fixed the failing migration"'],
+        '<run-id> [<text> | --file <path>] [--decision approve|answer|reject|end] [--detach]',
+      examples: [
+        'crust resume 9d67c31f "I fixed the failing migration"',
+        'crust resume 9d67c31f --decision reject "the retry path still drops the error"',
+      ],
       env: [],
       repository: true,
     } as const),
@@ -43,11 +51,11 @@ export const resumeCommand = (
       decision: {
         kind: 'value',
         flag: '--decision',
-        usage: '--decision approve|answer|end',
+        usage: '--decision approve|answer|reject|end',
         description: 'continue or end a waiting run',
         schema: z
           .enum(DECISION_LABELS, {
-            message: '--decision must be approve, answer or end',
+            message: '--decision must be approve, answer, reject or end',
           })
           .optional(),
       },
@@ -77,17 +85,16 @@ export const resumeCommand = (
         return reportUsage(ports, command)(text.error.messages)
       const refuse = (message: string): number =>
         reportUsage(ports, command)([message])
-      if (args.decision === 'reject')
-        return refuse('--decision reject is not available yet')
       if (state.status !== 'waiting' && args.decision !== undefined)
         return refuse(
           `run ${args.runId} is ${state.status}, not waiting for a decision — resume it without --decision`,
         )
-      const kind =
+      const wait =
         state.status === 'waiting'
-          ? (resolveWaits(dbPath, args.runId).at(-1)?.kind ?? '')
-          : ''
-      const choices = decisionsFor(kind)
+          ? resolveWaits(dbPath, args.runId).at(-1)
+          : undefined
+      const kind = wait?.kind ?? ''
+      const choices = decisionLabelsFor({ kind, revises: wait?.revises })
       if (
         state.status === 'waiting' &&
         args.decision === undefined &&
@@ -100,6 +107,24 @@ export const resumeCommand = (
         return refuse(
           `run ${args.runId} is waiting at ${kind} — give --decision ${names}`,
         )
+      }
+      if (args.decision === 'reject') {
+        if (kind === 'delivery')
+          return refuse(
+            '--decision reject is not available at a delivery wait — nothing was judged; fix what the error names and resume without --decision, or give --decision end',
+          )
+        if (kind === 'acceptance' && wait?.revises === undefined)
+          return refuse(
+            "--decision reject is not available at this acceptance wait — no single activity whose work was not accepted can be established from this run's record; give --decision approve, answer or end",
+          )
+        if (!choices.includes('reject'))
+          return refuse(
+            `--decision reject is not available at a ${kind} wait — give --decision end`,
+          )
+        if (kind !== 'escalated' && text.data === '')
+          return refuse(
+            `--decision reject needs text at a ${kind} wait — give it as words or with --file <path>`,
+          )
       }
       if (args.decision !== undefined && !choices.includes(args.decision))
         return refuse(
@@ -119,10 +144,22 @@ export const resumeCommand = (
         note: text.data,
         label: args.decision ?? 'note',
       }).text
+      const target =
+        args.decision === 'reject' && wait !== undefined
+          ? rejectTarget(wait)
+          : undefined
+      if (target !== undefined)
+        sendBackForReject({ now: nowIso })({
+          dbPath,
+          runId: args.runId,
+          activityRuns: state.activityRuns,
+          target,
+          note,
+        })
       writePendingEngineerAction(runDir)({
         action: args.decision ?? 'resume',
         text: note,
-        activity: '',
+        activity: target?.activity ?? '',
         at: nowIso(),
       })
       const resumed = deps.resume(runDir, args.detach ? 'detached' : 'attached')

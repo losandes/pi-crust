@@ -7,6 +7,27 @@ import {
 } from '../../../../testing/terminal-capture'
 import { renderReport, resumeCommand } from '../..'
 
+test(
+  [
+    'given a waiting run and its plan wait',
+    'when rendering its report',
+    'it should print the same reject instructions as the decision page',
+  ].join(', '),
+  () => {
+    // given
+    const state = aState({ status: 'waiting' })
+    // when
+    const actual = renderReport(state, undefined, {
+      kind: 'plan',
+      activity: 'operator',
+      revises: undefined,
+    })
+    // then
+    expect(actual).toContain('--decision reject "<text>"')
+    expect(actual).toContain('`operator` chooses a chain again using your text')
+  },
+)
+
 const aState = (overrides: Readonly<Partial<TRunState>> = {}): TRunState =>
   ({
     run_id: 'fbf49583',

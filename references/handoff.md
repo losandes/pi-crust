@@ -96,6 +96,21 @@ For the writer, gate retries, revisions and regressions share its instance's `at
 - Each dispute quotes the finding and provides a `path:line` or a command with its exit status; `disputes_supported` rejects unsupported answers.
 - A finding repeated without new evidence on either side ends the loop and writes `context_handoff/disputes.md` for the developer. The harness counts repeats in a persisted ledger; neither agent decides when to end the argument.
 
+A person's reject at acceptance is recorded as a round in the same group's dispute ledger, with the person's text as its findings. The writer revises and every review checks the result again; approving reviews continue to delivery without another acceptance wait. A person is not asked again in that round.
+
+The reviewer rules that apply to a person are:
+
+- A rejection names a problem: reject requires text at acceptance.
+- The writer answers every finding, including the person's, with a fix or a dispute carrying a `path:line` or a command and its exit status; `disputes_supported` still checks it.
+- A finding decided by a declared repository task is fixed, not disputed, because the task's exit status decides it.
+- The round spends one attempt of the writer and one of each review; a round the existing budget cannot cover is not started.
+
+The rules that do not apply are:
+
+- Evidence on the finding itself: a person's text is free prose without requirement and evidence fields to validate, and the person is who the run answers to.
+- `verdict_consistent`: a person reports no `approved` field or findings list for a verdict to contradict; the reject is the verdict.
+- The repeat rule: the person is not asked again, so their finding appears in one round and cannot repeat. The harness keeps comparing the agent rounds on either side of it.
+
 ## Injecting the previous envelope
 
 `data/prompt-files.ts` renders the agent's `user.md`, substituting:

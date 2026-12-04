@@ -426,10 +426,15 @@ const options: Parameters<typeof serveRoutes>[0] = {
           from?: unknown
         }
         const action = body.action
-        if (action !== 'approve' && action !== 'end' && action !== 'answer') {
+        if (
+          action !== 'approve' &&
+          action !== 'end' &&
+          action !== 'answer' &&
+          action !== 'reject'
+        ) {
           return json(
             {
-              error: 'action must be approve, answer or end',
+              error: 'action must be approve, answer, reject or end',
             } satisfies ApiError,
             400,
           )

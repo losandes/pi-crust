@@ -5,6 +5,7 @@
 import type { TEnvelopeBase, TEnvelopeSpec } from './envelope'
 import type { TRun } from './run'
 import type { TUpstream } from './runnable-activity'
+import type { TRejection } from './steering'
 
 /**
  * One thing a gate looked at, and what it found.
@@ -89,6 +90,7 @@ export type TAgentCall<TEnvelope extends TEnvelopeBase = TEnvelopeBase> =
     feedback?: readonly string[]
     /** the review findings this call answers; [] outside a revise round */
     blockingFindings: readonly string[]
+    rejection?: TRejection
     /**
      * Whether this Activity is going to have its change committed.
      *

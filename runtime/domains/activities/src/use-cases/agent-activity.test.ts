@@ -348,16 +348,33 @@ test.skipIf(SKIP_INTEGRATION)(
       artifacts: ['context_handoff/build.md'],
       notes_for_next_agent: '',
     })
+    let prompt = ''
     const { ports, calls } = fakePorts({
-      run: async () => aPiResult(prepared),
+      run: (request) => {
+        prompt = request.prompt
+        return Promise.resolve(aPiResult(prepared))
+      },
     })
     const activity = agentActivity(anActivity(), OPTIONS, ports)
     const handle = aHandle(anActivityRun())
 
     // when
-    const result = await activity.execute(aCtx(run), handle)
+    const result = await activity.execute(
+      aCtx(run, {
+        rejection: {
+          kind: 'escalated',
+          activity: 'build',
+          text: 'Repair retry',
+          from: 'alice',
+          at: 'now',
+        },
+      }),
+      handle,
+    )
 
     // then
+    expect(prompt).toContain('## The developer rejected your earlier work')
+    expect(prompt).toContain('Repair retry')
     expect(calls).toContain('run')
     expect(result.accepted).toBe(true)
     expect((result.previous as Readonly<{ summary: string }>).summary).toBe(

@@ -204,7 +204,23 @@ test.skipIf(SKIP_INTEGRATION)(
         outcome: 'not_effective',
         reason: 'the run is not running — its status is fail',
       })
-      await request('/api/sessions/run/decision', 400, 'POST', {})
+      expect(
+        JSON.parse(
+          await request('/api/sessions/run/decision', 400, 'POST', {}),
+        ),
+      ).toEqual({ error: 'action must be approve, answer, reject or end' })
+      await request('/api/sessions/run/decision', 200, 'POST', {
+        action: 'reject',
+        text: 'Repair retry',
+      })
+      expect(
+        JSON.parse(
+          await request('/api/sessions/run/decision', 409, 'POST', {
+            action: 'reject',
+            text: 'refuse',
+          }),
+        ),
+      ).toEqual({ error: 'command refused' })
       await request('/api/sessions/run/decision', 200, 'POST', {
         action: 'answer',
       })
@@ -325,6 +341,15 @@ test.skipIf(SKIP_INTEGRATION)(
         '--decision',
         'approve',
         '--detach',
+      ])
+      expect(argv).toContainEqual([
+        'resume',
+        'run',
+        '--decision',
+        'reject',
+        '--detach',
+        '--',
+        'Repair retry',
       ])
       expect(argv).toContainEqual([
         'resume',

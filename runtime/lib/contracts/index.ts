@@ -170,11 +170,20 @@ export {
   allAccepted,
   DEFAULT_ACTIVITY_OPTIONS,
 } from './src/runnable-activity'
-export type { TDecision, TSteeringLabel } from './src/steering'
+export type {
+  TDecision,
+  TDecisionLabel,
+  TRejection,
+  TRevises,
+  TSteeringLabel,
+} from './src/steering'
 export {
   DECISION_LABELS,
   DECISIONS,
+  decisionLabelsFor,
   decisionsFor,
+  rejectAvailable,
+  revisesSchema,
   STEERING_EVENT,
   STEERING_LABELS,
 } from './src/steering'

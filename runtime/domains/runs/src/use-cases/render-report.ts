@@ -6,6 +6,7 @@ import {
 } from '../../../../lib/contracts'
 import { box, paint } from '../../../../lib/terminal'
 import { renderImportReport } from '../../../imports'
+import type { TWait } from '../../../trace'
 import { crustArgv, RUN_RECIPE, shellLine } from './command-line'
 import { decisionOptions } from './human-gate'
 import { resumeArgv, type TInvocation } from './invocation'
@@ -48,7 +49,9 @@ export const resumeCommand = (
 export const renderReport = (
   state: TRunState,
   invocation: TInvocation | undefined = undefined,
-  kind = '',
+  wait:
+    | Readonly<Pick<TWait, 'kind' | 'activity' | 'revises'>>
+    | undefined = undefined,
 ): string => {
   const header = [
     `${paint('run_id:', 'bold')} ${state.run_id}`,
@@ -86,7 +89,7 @@ export const renderReport = (
    */
   const tail =
     state.status === 'waiting'
-      ? decisionOptions(state.run_id, kind)
+      ? decisionOptions(state.run_id, wait)
       : state.resumable
         ? state.resume_from === undefined
           ? [

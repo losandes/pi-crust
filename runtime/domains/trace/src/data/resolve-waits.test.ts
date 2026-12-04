@@ -90,6 +90,46 @@ test(
   },
 )
 
+const revisionTarget = {
+  activity: 'build',
+  run: 'revise',
+  reviews: ['review'],
+}
+for (const { revises, expected } of [
+  { revises: undefined, expected: undefined },
+  { revises: revisionTarget, expected: revisionTarget },
+  { revises: { activity: '' }, expected: undefined },
+])
+  test(
+    [
+      'given an acceptance payload',
+      `when resolving target ${JSON.stringify(revises)}`,
+      'it should parse a valid revision target independently of the wait',
+    ].join(', '),
+    () => {
+      // given
+      using f = configurationFixture()
+      const dbPath = join(f.root, 'wait.db')
+      const tracer = createTracer(dbPath, join(f.root, 'wait.jsonl'))
+      try {
+        tracer.sessionStart('one', 'tester', 'test')
+        tracer.event({
+          run_id: 'one',
+          type: 'log',
+          name: 'human_gate_open',
+          payload: { kind: 'acceptance', activity: 'terminal', revises },
+        })
+        // when
+        const actual = resolveWaits(dbPath, 'one').at(-1)
+        // then
+        expect(actual?.kind).toBe('acceptance')
+        expect(actual?.revises).toEqual(expected)
+      } finally {
+        tracer.close()
+      }
+    },
+  )
+
 const decision = { label: 'approve', from: 'person', at: 'now', note: '' }
 test(
   [
@@ -160,6 +200,7 @@ test(
         kind: 'escalated',
         activity: 'build',
         detail: 'questions',
+        revises: undefined,
         decisions: [
           { decision: 'approve', from: 'person', at: 'now', text: '' },
         ],
@@ -168,6 +209,7 @@ test(
         kind: 'acceptance',
         activity: 'review',
         detail: '',
+        revises: undefined,
         decisions: [
           { decision: 'answer', from: 'person', at: 'now', text: 'ship it' },
         ],
@@ -224,6 +266,7 @@ test(
       kind: '',
       activity: '',
       detail: '',
+      revises: undefined,
       decisions: [{ decision: 'approve', from: 'person', at: 'now', text: '' }],
     })
   },

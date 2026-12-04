@@ -99,6 +99,7 @@ export const agentActivity = (
           cohort: ctx.cohort,
           feedback: ctx.feedback,
           blockingFindings: options.blockingFindings,
+          ...(ctx.rejection === undefined ? {} : { rejection: ctx.rejection }),
           committing: config.commit && options.committing,
           ...(changedPaths === undefined ? {} : { changedPaths }),
           ...(change === undefined

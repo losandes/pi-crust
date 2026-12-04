@@ -215,7 +215,7 @@ Opening an Activity Run shows what the agent was thinking, turn by turn, and eve
 
 *Issue #218 already carried a plan, so `ship-plan` skipped planning and got right to implementation.*
 
-**Decide when a run waits for you.** `crust resume <run-id> --decision approve` keeps going; `crust resume <run-id> --decision answer "<text>"` keeps going using your context; `crust resume <run-id> --decision end` ends the run as not accepted. A delivery wait instead accepts plain `crust resume <run-id>` to retry delivery, or `end` to stop.
+**Decide when a run waits for you.** `crust resume <run-id> --decision approve` keeps going; `crust resume <run-id> --decision answer "<text>"` keeps going using your context; `crust resume <run-id> --decision reject "<text>"` revises before continuing at escalated, plan and acceptance waits; `crust resume <run-id> --decision end` ends the run as not accepted. Reject text is optional at escalated waits and required at plan and acceptance waits. The acceptance wait names the activity that revises; reject is unavailable when none can be named. A delivery wait refuses reject and instead accepts plain `crust resume <run-id>` to retry delivery, or `end` to stop.
 
 `resume`, `message`, `ask` and `amend` accept trailing words or `--file <path>`, never both. Resume text and amendments are appended to the attributed steering record every later Activity reads. `crust message <run-id> "<text>"` reaches only the agent working now and is refused when none is live.
 

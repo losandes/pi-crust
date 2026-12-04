@@ -10,6 +10,7 @@ import { join } from 'node:path'
 import { ENGINEER_ACTION_FILENAME } from '../../../lib/engineer-actions/index'
 import { resumeRecordedRun } from '../../domains/runs'
 import { createTracer } from '../../domains/trace'
+import type { TRevises } from '../../lib/contracts'
 import {
   configurationFixture,
   invokeDefinition,
@@ -23,7 +24,7 @@ import {
 import { tokenRepo } from '../../testing/token-repo'
 import { resumeCommand } from './index'
 
-const stoppedFixture = (kind: string, waiting = true) => {
+const stoppedFixture = (kind: string, waiting = true, revises?: TRevises) => {
   const f = configurationFixture()
   const dbPath = join(f.root, 'crust.db')
   const runDir = join(f.root, 'sessions', 'one')
@@ -38,7 +39,11 @@ const stoppedFixture = (kind: string, waiting = true) => {
       run_id: 'one',
       type: 'log',
       name: 'human_gate_open',
-      payload: { kind, activity: 'build' },
+      payload: {
+        kind,
+        activity: 'build',
+        ...(revises === undefined ? {} : { revises }),
+      },
     })
   if (waiting) tracer.sessionWaiting('one')
   else tracer.sessionFinish('one', false)
@@ -67,7 +72,7 @@ for (const scenario of [
     argv: ['--file', './missing.md'],
   },
   {
-    name: 'reserved reject',
+    name: 'acceptance without revision target',
     kind: 'acceptance',
     argv: ['--decision', 'reject'],
   },
@@ -76,6 +81,32 @@ for (const scenario of [
     kind: 'plan',
     waiting: false,
     argv: ['--decision', 'approve'],
+  },
+  {
+    name: 'delivery reject',
+    kind: 'delivery',
+    argv: ['--decision', 'reject', 'try again'],
+    message: 'nothing was judged',
+  },
+  {
+    name: 'plan reject needs text',
+    kind: 'plan',
+    argv: ['--decision', 'reject'],
+    message: 'needs text at a plan wait',
+  },
+  {
+    name: 'acceptance reject needs text',
+    kind: 'acceptance',
+    revises: { activity: 'build', run: 'revise', reviews: ['review'] },
+    argv: ['--decision', 'reject'],
+    message: 'needs text at a acceptance wait',
+  },
+  {
+    name: 'reject while not waiting',
+    kind: 'plan',
+    waiting: false,
+    argv: ['--decision', 'reject', 'repair'],
+    message: 'not waiting for a decision',
   },
   { name: 'missing decision', kind: 'escalated', argv: [] },
   { name: 'no recorded wait', kind: '', argv: [] },
@@ -113,7 +144,11 @@ for (const scenario of [
     ].join(', '),
     async () => {
       // given
-      using f = stoppedFixture(scenario.kind, scenario.waiting ?? true)
+      using f = stoppedFixture(
+        scenario.kind,
+        scenario.waiting ?? true,
+        scenario.revises,
+      )
       let resumed = false
       const command = resumeCommand({
         engineer: () => 'Andrew Wright',
@@ -129,6 +164,8 @@ for (const scenario of [
       )(['one', ...scenario.argv])
       // then
       expect(result.code).toBe(2)
+      if (scenario.message !== undefined)
+        expect(result.warned.join('\n')).toContain(scenario.message)
       expect(resumed).toBe(false)
       expect(readFileSync(f.steering, 'utf8')).toBe('existing\n')
       expect(f.tracer.eventsNamed('one', 'developer_note')).toEqual([])
@@ -255,6 +292,56 @@ for (const scenario of [
       expect(f.tracer.eventsNamed('one', 'developer_note')).toHaveLength(
         scenario.decision === undefined ? 0 : 1,
       )
+    },
+  )
+
+for (const text of ['', '  repair retry  '])
+  test(
+    [
+      'given an escalated wait with earlier steering',
+      `when rejecting with "${text}"`,
+      'it should record one attributed note and target the asker before resuming',
+    ].join(', '),
+    async () => {
+      // given
+      using f = stoppedFixture('escalated')
+      let pending: unknown
+      const command = resumeCommand({
+        engineer: () => 'alice',
+        resume: () => {
+          pending = JSON.parse(
+            readFileSync(join(f.runDir, ENGINEER_ACTION_FILENAME), 'utf8'),
+          )
+          expect(f.tracer.eventsNamed('one', 'developer_note')).toHaveLength(1)
+          return { started: true, command: 'fixture', reason: '' }
+        },
+      })
+      // when
+      const actual = await runDefinition(
+        command,
+        f.ports,
+      )(['one', '--decision', 'reject', text])
+      // then
+      expect(actual.code).toBe(0)
+      expect(pending).toMatchObject({
+        action: 'reject',
+        activity: 'build',
+        text: text.trim(),
+      })
+      expect(f.tracer.eventsNamed('one', 'developer_note')).toEqual([
+        expect.objectContaining({
+          label: 'reject',
+          note: text.trim(),
+          from: 'alice',
+        }),
+      ])
+      const steering = readFileSync(f.steering, 'utf8')
+      if (text === '') expect(steering).toBe('existing\n')
+      else {
+        expect(steering).toMatch(/^existing\n[\s\S]*## reject — alice, /)
+        expect(steering.split('## reject —')).toHaveLength(2)
+        expect(steering).toContain('repair retry')
+      }
     },
   )
 

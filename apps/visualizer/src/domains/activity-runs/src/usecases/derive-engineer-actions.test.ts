@@ -4,6 +4,7 @@ import type { ActivityRun } from '../typedefs/activity-run'
 import {
   deriveEngineerActions,
   engineerMessageOf,
+  isEngineerReject,
 } from './derive-engineer-actions'
 
 const event = (overrides: Partial<EventRow> = {}): EventRow => ({
@@ -38,9 +39,39 @@ const request: ActivityRun = {
   started_at: '2026-01-01T00:00:00.000Z',
   ended_at: '',
 }
+test(
+  [
+    'given named and unnamed engineer rejects',
+    'when deriving the action and its marker',
+    'it should name the reviser when recorded and distinguish an agent named reject',
+  ].join(', '),
+  () => {
+    // given
+    const rows = ['', 'build'].map((activity) =>
+      event({
+        payload_json: JSON.stringify({
+          action: 'reject',
+          text: 'repair',
+          activity,
+        }),
+      }),
+    )
+    // when
+    const blocks = rows.flatMap((row) => deriveEngineerActions([row]))
+    // then
+    expect(blocks.map((block) => block.description)).toEqual([
+      'rejected the work and sent it back',
+      'rejected the work and sent build back',
+    ])
+    expect(blocks.every(isEngineerReject)).toBe(true)
+    expect(isEngineerReject({ kind: 'engineer', name: 'approve' })).toBe(false)
+    expect(isEngineerReject({ kind: 'agent', name: 'reject' })).toBe(false)
+  },
+)
+
 const descriptions = {
   approve: 'approved the run to continue',
-  reject: 'rejected the work and sent it back',
+  reject: 'rejected the work and sent plan back',
   answer: 'answered the question',
   resume: 'resumed the run',
   abort: 'aborted the run',

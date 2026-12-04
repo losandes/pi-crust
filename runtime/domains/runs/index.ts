@@ -33,6 +33,11 @@ export {
   type TModelOverride,
 } from './src/use-cases/parse-model-overrides'
 export {
+  rejectionFrom,
+  rejectTarget,
+  sendBackForReject,
+} from './src/use-cases/reject-run'
+export {
   gateLines,
   MARKS,
   renderReport,

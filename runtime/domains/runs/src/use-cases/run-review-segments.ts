@@ -71,6 +71,9 @@ export const runReviewSegments = async (
         options,
         ctx,
         fallbackReason,
+        ...(driver.rejection === undefined
+          ? {}
+          : { rejection: driver.rejection }),
         ledger,
         approvedAskers: driver.approvedAskers ?? [],
         ...(driver.onWaiting === undefined
@@ -114,5 +117,6 @@ export const runReviewSegments = async (
           groupApproved(result.ctx.outcomes, group.members),
       ),
     reason: stopped?.reason ?? fallbackReason,
+    ...(stopped?.revises === undefined ? {} : { revises: stopped.revises }),
   }
 }

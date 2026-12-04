@@ -57,7 +57,65 @@ import {
   findingsBlock,
   JSON_FIX_ATTEMPTS,
   liveAgent,
+  rejectionBlock,
+  userMessage,
 } from './execute-agent'
+
+for (const text of ['', 'Fix the retry'])
+  test(
+    [
+      'given a developer rejection',
+      `when rendering correction "${text}"`,
+      'it should put the rejection between standing instructions and review findings or feedback',
+    ].join(', '),
+    () => {
+      // given
+      const rejection = {
+        kind: 'escalated' as const,
+        activity: 'build',
+        text,
+        from: 'alice',
+        at: '2026-12-03T12:00:00.123Z',
+      }
+      const render = userMessage({
+        render: () => 'base',
+        reviseReference: () => 'revise',
+      })
+      // when
+      const result = render({
+        prompts: '.',
+        variables: {},
+        steering: 'standing',
+        rejection,
+        blockingFindings: ['review finding'],
+        feedback: [],
+      })
+      const retry = render({
+        prompts: '.',
+        variables: {},
+        steering: 'standing',
+        rejection,
+        blockingFindings: [],
+        feedback: ['gate feedback'],
+      })
+      // then
+      expect(rejectionBlock(undefined)).toBe('')
+      expect(result).toContain('## The developer rejected your earlier work')
+      expect(result).toContain(
+        'alice rejected what this activity produced before, at 2026-12-03T12:00:00Z',
+      )
+      expect(result).toContain(text || 'Adopt the `provisional_answer`')
+      expect(result.indexOf('standing')).toBeLessThan(
+        result.indexOf('## The developer rejected'),
+      )
+      expect(result.indexOf('## The developer rejected')).toBeLessThan(
+        result.indexOf('## Blocking findings'),
+      )
+      expect(retry.indexOf('## The developer rejected')).toBeLessThan(
+        retry.indexOf('## What failed last time'),
+      )
+    },
+  )
 
 /** A plain temporary workspace; all VCS observations come from the ports. */
 const aRepo = (): string =>
