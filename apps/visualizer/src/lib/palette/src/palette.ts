@@ -40,6 +40,10 @@ export const AGENT_ROLES = [
   'indigo',
   'rose',
   'lime',
+  'emerald',
+  'sky',
+  'fuchsia',
+  'yellow',
 ] as const
 
 export type TAgentRole = (typeof AGENT_ROLES)[number]

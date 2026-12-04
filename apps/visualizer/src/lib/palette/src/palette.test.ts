@@ -82,6 +82,46 @@ test(
 
 test(
   [
+    'given lib/palette::AGENT_ROLES',
+    'when the example activities template lists the available colours',
+    'it should list exactly the roles paletteColor resolves',
+  ].join(' '),
+  () => {
+    // given — a colour the template offers but AGENT_ROLES omits renders
+    // as transparent, which is how emerald, sky, fuchsia and yellow shipped
+    const template = readFileSync(
+      join(
+        import.meta.dir,
+        '..',
+        '..',
+        '..',
+        '..',
+        '..',
+        '..',
+        'templates',
+        'machine',
+        'config',
+        'crust.activities.example.custom-activities.toml',
+      ),
+      'utf8',
+    )
+
+    // when
+    const listed = (
+      /# Available colors:([\s\S]*?)\n\n/.exec(template)?.[1] ?? ''
+    )
+      .replaceAll('#', '')
+      .split(',')
+      .map((color) => color.trim())
+      .filter((color) => color !== '')
+
+    // then
+    expect(listed.toSorted()).toEqual([...AGENT_ROLES].toSorted())
+  },
+)
+
+test(
+  [
     'given lib/palette::paletteColor',
     'when a roster still carries a hex, as older ones do',
     'it should honour it verbatim rather than drop the lane colour',
