@@ -7,6 +7,9 @@
 # A table here merges field by field with the shipped entry of the same name:
 # name an Activity and set only what you want different. A list replaces the
 # shipped list whole, which is the only way to take a tool away.
+#
+# Available colors: red, orange, amber, yellow, lime, green, emerald, teal, cyan,
+# sky, blue, indigo, violet, purple, fuchsia, pink, rose
 
 # Override the build Activity model and thinking, and give it an alias.
 [activities.build]

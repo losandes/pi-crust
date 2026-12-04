@@ -50,30 +50,43 @@
   --dim-rgb: 170 189 213;
   --faint-rgb: 139 156 182;
 
-  --green-rgb: 74 222 128;
-  --red-rgb: 255 111 103;
-  --blue-rgb: 108 182 255;
-  --amber-rgb: 232 182 74;
-  --purple-rgb: 200 155 255;
+  --red: oklch(70.4% 0.191 22.216);
+  --orange: oklch(75% 0.183 55.934);
+  --amber: oklch(82.8% 0.189 84.429);
+  --yellow: oklch(85.2% 0.199 91.936);
+  --lime: oklch(84.1% 0.238 128.85);
+  --green: oklch(79.2% 0.209 151.711);
+  --emerald: oklch(76.5% 0.177 163.223);
+  --teal: oklch(77.7% 0.152 181.912);
+  --cyan: oklch(0.8002 0.1075 203.56);
+  --sky: oklch(74.6% 0.16 232.661);
+  --blue: oklch(70.7% 0.165 254.624);
+  --indigo: oklch(67.3% 0.182 276.935);
+  --violet: oklch(70.2% 0.183 293.541);
+  --purple: oklch(71.4% 0.203 305.504);
+  --fuchsia: oklch(74% 0.238 322.16);
+  --pink: oklch(71.8% 0.202 349.761);
+  --rose: oklch(71.2% 0.194 13.428);
+
+  --red-rgb: 255 100 103;
+  --orange-rgb: 255 137 4;
+  --amber-rgb: 255 186 0;
+  --yellow-rgb: 252 200 0;
+  --lime-rgb: 154 230 0;
+  --green-rgb: 5 223 114;
+  --emerald-rgb: 0 212 146;
+  --teal-rgb: 0 213 190;
   --cyan-rgb: 90 210 221;
-  --violet-rgb: 148 163 255;
-  --pink-rgb: 242 162 196;
-  /*
-   * Five more hues, added because the roster outgrew the palette: eighteen
-   * agents sharing eight colours means two lanes in one waterfall look the
-   * same, which is the one thing a lane colour exists to prevent.
-   */
-  --lime-rgb: 173 221 94;
-  --teal-rgb: 45 212 191;
-  --indigo-rgb: 129 140 248;
-  --orange-rgb: 251 146 60;
-  --rose-rgb: 251 113 133;
-  /*
-   * Waiting. Its own hue, not the `pink` role — an agent lane may be pink,
-   * and the one state that must never be mistaken for anything else cannot
-   * share a colour with a lane label.
-   */
-  --hotpink-rgb: 255 107 199;
+  --sky-rgb: 0 188 255;
+  --blue-rgb: 81 162 255;
+  --indigo-rgb: 124 134 255;
+  --violet-rgb: 166 132 255;
+  --purple-rgb: 194 122 255;
+  --fuchsia-rgb: 237 106 255;
+  --pink-rgb: 251 100 182;
+  --rose-rgb: 255 99 126;
+
+  --hotpink-rgb: 255 107 199; /* waiting hue */
 
   /* Depth: panels lift off the page, and the page itself glows faintly. */
   --surface: linear-gradient(
@@ -118,23 +131,25 @@
   --dim-rgb: 71 85 105;
   --faint-rgb: 105 119 140;
 
-  --green-rgb: 21 128 61;
   --red-rgb: 190 42 38;
-  --blue-rgb: 29 92 173;
-  --amber-rgb: 150 100 10;
-  --purple-rgb: 118 62 186;
-  --cyan-rgb: 14 116 128;
-  --violet-rgb: 76 87 168;
-  --pink-rgb: 173 63 112;
-  /* Darkened for white, like every hue above them. */
-  --lime-rgb: 85 110 15;
-  --teal-rgb: 13 118 110;
-  --indigo-rgb: 67 76 190;
   --orange-rgb: 173 80 10;
+  --amber-rgb: 150 100 10;
+  --yellow-rgb: 130 104 23;
+  --lime-rgb: 85 110 15;
+  --green-rgb: 21 128 61;
+  --emerald-rgb: 26 122 85;
+  --teal-rgb: 13 118 110;
+  --cyan-rgb: 14 116 128;
+  --sky-rgb: 26 114 153;
+  --blue-rgb: 29 92 173;
+  --indigo-rgb: 67 76 190;
+  --violet-rgb: 76 87 168;
+  --purple-rgb: 118 62 186;
+  --fuchsia-rgb: 164 64 177;
+  --pink-rgb: 173 63 112;
   --rose-rgb: 186 48 86;
-  /* Same hue, dropped to oklch L .592 — the asked-for value reads 3.58:1 on
-     white, which is below the floor for text. This reads 4.64:1. */
-  --hotpink-rgb: 223 8 135;
+
+  --hotpink-rgb: 223 8 135; /* waiting hue */
 
   --surface: linear-gradient(
     180deg,
@@ -202,30 +217,27 @@
   --faint-rgb: 154 163 199; /* Comment, lightened — 5.72:1 */
 
   /*
-   * Hues. Eight are Dracula's; six are interpolations, placed where the
-   * roster needs a lane that no other lane can be mistaken for.
+   * Hues. Eight are Dracula's; the rest are interpolations.
    */
-  --green-rgb: 80 250 123; /* Green #50FA7B — 10.38:1 */
   --red-rgb: 255 85 85; /* Red #FF5555 — 4.53:1 */
-  --blue-rgb: 139 185 253; /* Cyan toward Purple — 7.09:1 */
-  --amber-rgb: 255 184 108; /* Orange #FFB86C — 8.36:1 */
-  --purple-rgb: 189 147 249; /* Purple #BD93F9 — 5.90:1 */
-  --cyan-rgb: 139 233 253; /* Cyan #8BE9FD — 10.29:1 */
-  --violet-rgb: 164 155 250; /* between Purple and the blue above — 5.86:1 */
-  /* The lane pink, held apart from Dracula's Pink so that `waiting` below can
-     have that hue to itself. 8.10:1. */
-  --pink-rgb: 255 169 218;
-  --lime-rgb: 241 250 140; /* Yellow #F1FA8C — 12.74:1 */
-  --teal-rgb: 79 224 192; /* between Green and Cyan — 8.65:1 */
-  --indigo-rgb: 148 156 240; /* 5.61:1 */
   --orange-rgb: 255 150 80; /* Orange, pushed redder so a lane is not the warn colour — 6.60:1 */
+  --amber-rgb:  255 184 108; /* Orange #FFB86C — 8.36:1 */
+  --yellow-rgb:241 250 140; /* Yellow #F1FA8C — 12.74:1 */
+  --lime-rgb: 178 252 81; /* between Yellow and Green — 11.48:1 */
+  --green-rgb: 80 250 123; /* Green #50FA7B — 10.38:1 */
+  --emerald-rgb: 64 239 171; /* between Green and the teal below — 9.60:1 */
+  --teal-rgb: 79 224 192; /* between Green and Cyan — 8.65:1 */
+  --cyan-rgb:139 233 253; /* Cyan #8BE9FD — 10.29:1 */
+  --sky-rgb: 136 210 252; /* between Cyan and the blue below — 8.59:1 */
+  --blue-rgb: 139 185 253; /* Cyan toward Purple — 7.09:1 */
+  --indigo-rgb: 148 156 240; /* 5.61:1 */
+  --violet-rgb: 164 155 250; /* between Purple and the blue above — 5.86:1 */
+  --purple-rgb: 189 147 249; /* Purple #BD93F9 — 5.90:1 */
+  --fuchsia-rgb: 227 130 239; /* between Purple and Pink — 5.90:1 */
+  --pink-rgb:  255 169 218;
   --rose-rgb: 255 110 138; /* between Red and Pink — 5.32:1 */
-  /*
-   * Waiting. Dracula's Pink itself, reserved: a run stopped for a person is
-   * the one state on the screen that will not resolve itself, and it cannot
-   * share a colour with an agent lane.
-   */
-  --hotpink-rgb: 255 121 198; /* Pink #FF79C6 — 5.97:1 */
+
+  --hotpink-rgb: 255 121 198; /* Waiting; Pink #FF79C6 — 5.97:1 */
 
   /* Depth, in Dracula's own purple and cyan rather than the dark theme's. */
   --surface: linear-gradient(180deg, rgb(45 47 60) 0%, rgb(40 42 54) 100%);
@@ -259,21 +271,25 @@
   --dim-rgb: 235 235 235;
   --faint-rgb: 205 205 205;
 
-  --green-rgb: 0 255 127;
   --red-rgb: 255 85 85;
-  --blue-rgb: 102 204 255;
-  --amber-rgb: 255 200 0;
-  --purple-rgb: 219 160 255;
-  --cyan-rgb: 0 255 255;
-  --violet-rgb: 170 180 255;
-  --pink-rgb: 255 150 200;
-  --lime-rgb: 190 255 80;
-  --teal-rgb: 0 230 200;
-  --indigo-rgb: 150 160 255;
   --orange-rgb: 255 165 60;
-  --rose-rgb: 255 130 150;
-  /* Same hue at oklch L .80 — 8.18:1 on black, past this theme's 7:1 floor. */
-  --hotpink-rgb: 255 107 199;
+  --amber-rgb: 255 200 0;
+  --yellow-rgb: 246 235 35;
+  --lime-rgb: 190 255 80;
+  --green-rgb: 0 255 127;
+  --emerald-rgb: 36 240 177;
+  --teal-rgb: 0 230 200;
+  --cyan-rgb: 0 255 255;
+  --sky-rgb: 106 229 254;
+  --blue-rgb: 102 204 255;
+  --indigo-rgb: 150 160 255;
+  --violet-rgb: 170 180 255;
+  --purple-rgb: 219 160 255;
+  --fuchsia-rgb: 251 112 249;
+  --pink-rgb: 255 150 200;
+  --rose-rgb:  255 130 150;
+
+  --hotpink-rgb: 255 107 199; /* waiting hue */
 
   /* No depth illusions: gradients and shadows hide edges from someone who
      needs edges. */

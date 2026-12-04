@@ -6,14 +6,14 @@ output = "buildOutput"
 succession = "supersedes"
 attempts = 2
 commit = true
-color = "green"
+color = "emerald"
 purpose = "Implement the plan exactly; report every changed file in the envelope."
 writes = ["*"]
 
 [activities.code-review]
 output = "reviewOutput"
 succession = "annotates"
-color = "indigo"
+color = "teal"
 purpose = "Judge the change against this repository's ratified conventions, through its own review skill."
 writes = ["{handoff}/code_review.md"]
 
@@ -63,7 +63,7 @@ tools = ["bash","edit","read","write","web_enable","web_search","fetch_content",
 [activities.gh-issue]
 output = "ghIssueOutput"
 succession = "annotates"
-color = "indigo"
+color = "green"
 purpose = "Open one GitHub issue carrying the chain's findings; change nothing in the repository."
 writes = ["{handoff}/gh_issue.md"]
 tools = ["bash","read","write"]
@@ -79,7 +79,7 @@ writes = ["{handoff}/identify.md"]
 [activities.outcome-review]
 output = "reviewOutput"
 succession = "annotates"
-color = "lime"
+color = "teal"
 purpose = "Confirm that what was built is what was asked for; change nothing."
 writes = ["{handoff}/outcome_review.md"]
 
@@ -97,7 +97,7 @@ tools = ["bash","edit","read","write"]
 [activities.plan-comprehension]
 attempts = 3
 output = "reviewOutput"
-color = "cyan"
+color = "indigo"
 purpose = "Report whether the plan explains itself to a reader who has not seen this project; change nothing."
 writes = ["{handoff}/plan_comprehension.md"]
 tools = ["read","write"]
@@ -106,7 +106,7 @@ tools = ["read","write"]
 [activities.plan-readiness]
 attempts = 3
 output = "reviewOutput"
-color = "cyan"
+color = "indigo"
 purpose = "Rule on whether the plan can be executed without deciding anything; change nothing."
 writes = ["{handoff}/plan_readiness.md"]
 tools = ["bash","read","write"]
@@ -191,7 +191,7 @@ tools = ["read","write"]
 
 # Harness handles GitHub operations; agent only drafts content.
 [terminal.gh-pull-request]
-color = "teal"
+color = "green"
 purpose = "Push the run's branch and open or update one GitHub pull request describing it."
 writes = []
 tools = ["read"]
