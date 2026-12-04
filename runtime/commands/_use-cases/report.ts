@@ -16,7 +16,11 @@ import { DEFAULT_DB, EXIT } from '../../lib/contracts'
 import { dbPathFromEnv } from '../../lib/system'
 import { writeLine } from '../../lib/terminal'
 import { defineArgs } from '../_args/arg-specs'
-import { defineCommand, reportUsage } from '../_args/command'
+import {
+  defineCommand,
+  reportUsage,
+  type TRunnableCommand,
+} from '../_args/command'
 import { configArg, dbArg, runIdArg } from '../_args/shared-args'
 import { resolveConfigPath } from './resolve-config-path'
 /** `--db` or `CRUST_DB` wins; else the crust.db inside defaults.data_dir; else the default. */
@@ -84,7 +88,7 @@ const jsonArgs = {
   config: configArg,
 } as const
 export const reportCommand = (name: 'report' | 'report-json') => {
-  const command = defineCommand({
+  const command: TRunnableCommand = defineCommand({
     ...META[name],
     args: defineArgs(name === 'report' ? jsonArgs : commonArgs),
     handler: (ports) => (parsed) =>

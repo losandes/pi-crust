@@ -138,7 +138,10 @@ for (const { argv, expected } of cases)
       // when
       const actual = parse(argv)
       // then
-      expect(actual).toEqual({ status: 'ok', data: expected })
+      expect(actual).toEqual({
+        status: 'ok',
+        data: { models: undefined, ...expected },
+      })
     },
   )
 const equivalents = [

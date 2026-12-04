@@ -2,7 +2,11 @@ import { errorMessage } from '../../../lib/typedefs'
 import { decideRunWith, type TResume, type TVerb } from '../../domains/runs'
 import { dbPathFromEnv } from '../../lib/system'
 import { defineArgs } from '../_args/arg-specs'
-import { defineCommand, reportUsage } from '../_args/command'
+import {
+  defineCommand,
+  reportUsage,
+  type TRunnableCommand,
+} from '../_args/command'
 import {
   configArg,
   dbArg,
@@ -41,7 +45,7 @@ const META = {
 }
 export const decisionCommand =
   (verb: TVerb) => (deps: Readonly<{ resume: TResume }>) => {
-    const command = defineCommand({
+    const command: TRunnableCommand = defineCommand({
       ...META[verb],
       args: defineArgs({
         runId: runIdArg,

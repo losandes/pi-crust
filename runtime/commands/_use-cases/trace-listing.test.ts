@@ -74,14 +74,6 @@ const fixture = (mode: TMode) => {
     db.close()
   }
   const before = existsSync(target) ? readFileSync(target) : undefined
-  const _args =
-    mode === 'usage'
-      ? ['unknown']
-      : mode === 'no-id'
-        ? ['tail']
-        : mode === 'empty'
-          ? ['tail', 'unknown']
-          : ['sessions']
   return {
     root,
     config,

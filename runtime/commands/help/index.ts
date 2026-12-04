@@ -2,14 +2,18 @@ import { z } from 'zod'
 import { errorMessage, safeParseSettlement } from '../../../lib/typedefs'
 import { writeLine } from '../../lib/terminal'
 import { defineArgs } from '../_args/arg-specs'
-import { defineCommand, reportUsage } from '../_args/command'
+import {
+  defineCommand,
+  reportUsage,
+  type TRunnableCommand,
+} from '../_args/command'
 import { configArg } from '../_args/shared-args'
 import { catalogueOf } from '../_use-cases/catalogue'
 import { renderCommandList } from '../_use-cases/render-command-list'
 import { resolveConfigPath } from '../_use-cases/resolve-config-path'
 import { renderHelp } from './render-help'
 
-const command = defineCommand({
+const command: TRunnableCommand = defineCommand({
   ...({
     name: 'help',
     group: 'getting started',

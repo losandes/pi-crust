@@ -131,7 +131,7 @@ test(
     const entry = renderEntry(run).join('\n')
     // then
     for (const arg of flags)
-      if (arg.kind !== 'positional' && arg.short !== undefined && !arg.hidden)
+      if (arg.short !== undefined && !arg.hidden)
         expect(entry).toContain(`${arg.usage} (${arg.short})`)
   },
 )

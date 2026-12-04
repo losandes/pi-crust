@@ -19,10 +19,14 @@ import {
   nowIso,
 } from '../../lib/system'
 import { defineArgs } from '../_args/arg-specs'
-import { defineCommand, reportUsage } from '../_args/command'
+import {
+  defineCommand,
+  reportUsage,
+  type TRunnableCommand,
+} from '../_args/command'
 import { activityArg, runIdArg } from '../_args/shared-args'
 export const steerCommand = (deps: Readonly<{ resume: TResume }>) => {
-  const command = defineCommand({
+  const command: TRunnableCommand = defineCommand({
     ...({
       name: 'steer',
       group: 'steering a run',

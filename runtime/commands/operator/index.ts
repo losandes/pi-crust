@@ -1,13 +1,17 @@
 import { asSingleStage } from '../../domains/planning'
 import { runWorkflow } from '../../domains/runs'
 import { defineArgs } from '../_args/arg-specs'
-import { defineCommand, reportUsage } from '../_args/command'
+import {
+  defineCommand,
+  reportUsage,
+  type TRunnableCommand,
+} from '../_args/command'
 import { runArgSpec } from '../_args/run-args'
 import { runRequest } from '../_use-cases/run-request'
 export const operatorCommand = (
   deps: Readonly<{ runWorkflow: typeof runWorkflow }>,
 ) => {
-  const command = defineCommand({
+  const command: TRunnableCommand = defineCommand({
     ...({
       name: 'operator',
       group: 'running work',
