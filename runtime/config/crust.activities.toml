@@ -6,14 +6,14 @@ output = "buildOutput"
 succession = "supersedes"
 attempts = 2
 commit = true
-color = "emerald"
+color = "pink"
 purpose = "Implement the plan exactly; report every changed file in the envelope."
 writes = ["*"]
 
 [activities.code-review]
 output = "reviewOutput"
 succession = "annotates"
-color = "teal"
+color = "yellow"
 purpose = "Judge the change against this repository's ratified conventions, through its own review skill."
 writes = ["{handoff}/code_review.md"]
 
@@ -79,7 +79,7 @@ writes = ["{handoff}/identify.md"]
 [activities.outcome-review]
 output = "reviewOutput"
 succession = "annotates"
-color = "teal"
+color = "yellow"
 purpose = "Confirm that what was built is what was asked for; change nothing."
 writes = ["{handoff}/outcome_review.md"]
 
@@ -87,7 +87,7 @@ writes = ["{handoff}/outcome_review.md"]
 attempts = 3
 output = "planOutput"
 succession = "supersedes"
-color = "violet"
+color = "purple"
 purpose = "Turn a request into a plan the builder can implement without asking questions."
 writes = ["{handoff}/plan.md"]
 tools = ["bash","edit","read","write"]
@@ -97,7 +97,7 @@ tools = ["bash","edit","read","write"]
 [activities.plan-comprehension]
 attempts = 3
 output = "reviewOutput"
-color = "indigo"
+color = "cyan"
 purpose = "Report whether the plan explains itself to a reader who has not seen this project; change nothing."
 writes = ["{handoff}/plan_comprehension.md"]
 tools = ["read","write"]
@@ -106,7 +106,7 @@ tools = ["read","write"]
 [activities.plan-readiness]
 attempts = 3
 output = "reviewOutput"
-color = "indigo"
+color = "cyan"
 purpose = "Rule on whether the plan can be executed without deciding anything; change nothing."
 writes = ["{handoff}/plan_readiness.md"]
 tools = ["bash","read","write"]

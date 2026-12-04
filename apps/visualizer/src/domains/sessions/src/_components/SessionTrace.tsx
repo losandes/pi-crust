@@ -59,7 +59,7 @@ import { RunNotices } from './RunNotices'
 // that run without an agent. Roles like every other lane, so they re-theme
 // with the rest rather than staying dark-theme amber on a white page.
 const ENGINEER_COLOR = 'amber'
-const CODE_COLOR = 'green'
+const CODE_COLOR = 'teal'
 
 type TIconProps = Readonly<{
   size?: number
