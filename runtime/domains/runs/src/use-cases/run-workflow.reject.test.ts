@@ -56,9 +56,8 @@ const record = (
   })
 }
 
-// The planner adapter drops the agent port; do not launch a live agent in this test.
 for (const kind of ['escalated', 'plan'] as const)
-  test.skipIf(kind === 'plan')(
+  test(
     [
       'given a waiting workflow',
       `when rejecting ${kind} and then approving any new plan`,

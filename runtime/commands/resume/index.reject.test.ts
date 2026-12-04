@@ -18,9 +18,8 @@ import { SKIP_INTEGRATION } from '../../testing/integration'
 import { runDefinition } from '../../testing/run-command'
 import { resumeCommand } from './index'
 
-// The planner adapter drops the agent port; do not launch a live agent in this test.
 for (const kind of ['escalated', 'plan'] as const)
-  test.skipIf(kind === 'plan')(
+  test(
     [
       'given a real workflow stopped for a person',
       `when the command rejects ${kind} with text`,

@@ -156,6 +156,6 @@ export const runnableActivities = (
       )
     }
 
-    return plannerActivity(planner, at)
+    return plannerActivity(planner, at, ports)
   })
 }
