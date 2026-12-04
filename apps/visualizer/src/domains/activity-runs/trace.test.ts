@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
 import { isEngineerReject } from './trace'
 
-for (const kind of ['engineer', 'agent'])
+for (const kind of ['engineer', 'agent'] as const)
   test(
     [
       'given a block named reject',
