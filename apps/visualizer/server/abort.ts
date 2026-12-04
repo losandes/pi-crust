@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto'
 import { pidAlive, runLiveness, type TRunLiveness } from '@run-liveness'
 import { openDatabase } from '@sqlite'
 import type { PiCrustDb } from './db'
-import { postMessage } from './writes'
+import { NO_WORKING_TREE, runCrust, runWorkingTree, sessionDir } from './writes'
 
 export const STOP_BOUND_MS = 5000
 export const ABORT_VERDICT_POLL_MS = 100
@@ -17,7 +17,10 @@ export type TAbortVerdict =
     }>
 export type TAbortPorts = Readonly<{
   state: (runId: string) => Readonly<{ status: string; liveness: TRunLiveness }>
-  post: (runId: string, from: string) => void
+  post: (
+    runId: string,
+    from: string,
+  ) => Promise<Readonly<{ ok: boolean; output: string }>>
   record: (
     runId: string,
     entry: Readonly<{ from: string; at: string; reason: string }>,
@@ -49,7 +52,8 @@ export const abortRun =
       )
     if (initial.liveness === 'unknown')
       return ineffective('no live process is recorded for this run')
-    ports.post(runId, from)
+    const posted = await ports.post(runId, from)
+    if (!posted.ok) return ineffective(posted.output)
     const deadline = ports.now() + STOP_BOUND_MS
     while (ports.now() < deadline) {
       await ports.sleep(ABORT_VERDICT_POLL_MS)
@@ -99,13 +103,20 @@ export const recordAbortNotEffective =
 export const liveAbortPorts = (
   db: Readonly<Pick<PiCrustDb, 'path' | 'session' | 'runProcesses'>>,
   alive: (pid: number) => boolean = pidAlive((pid) => process.kill(pid, 0)),
+  env: Readonly<Record<string, string | undefined>> = process.env,
 ): TAbortPorts => ({
   state: (runId) => ({
     status: db.session(runId)?.status ?? '',
     liveness: runLiveness(alive)(db.runProcesses([runId]).get(runId) ?? []),
   }),
-  post: (runId, from) => {
-    postMessage(db.path, runId, 'abort', '', from)
+  post: async (runId, _from) => {
+    const cwd = runWorkingTree(
+      db.session(runId)?.workspace_root ?? undefined,
+      sessionDir(db.path, runId),
+    )
+    return cwd === undefined
+      ? { ok: false, output: NO_WORKING_TREE(runId) }
+      : await runCrust(db.path, cwd, ['message', runId, '--kind', 'abort'], env)
   },
   record: recordAbortNotEffective(db.path),
   sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),

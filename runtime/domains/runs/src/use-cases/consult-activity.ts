@@ -56,6 +56,7 @@ export const consultActivity =
       dbPath,
       sessionsDir: sessionsDirIn(dataDir),
     })(runId)
+    ports.accepted?.({ runId, runDir, dbPath })
     const handoffDir = handoffDirFor(runDir)
     const request: TConsultRequest = {
       runId,
@@ -149,6 +150,9 @@ export const consultActivity =
   }
 
 export type TConsultPorts = Readonly<{
+  accepted?: (
+    accepted: Readonly<{ runId: string; runDir: string; dbPath: string }>,
+  ) => void
   env: TEnv
   cwd: string
   invoke: (

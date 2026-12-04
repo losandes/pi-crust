@@ -33,19 +33,15 @@ import { machineThemes } from './themes.ts'
 import { uiAddresses, uiListenerFromEnv } from './ui-listener.ts'
 import { resolveWorkspaces } from './workspaces.ts'
 import {
-  freshRunId,
   isInboxKind,
+  NO_RUNTIME,
   NO_WORKING_TREE,
-  pendEngineerAction,
-  postMessage,
-  recordDecision,
   refuseUnlessAuthorised,
-  resumeRun,
+  runCrust,
   runWorkingTree,
   sessionDir,
   startConsult,
   startRun,
-  startSteer,
   startupFailure,
 } from './writes.ts'
 
@@ -381,33 +377,41 @@ const options: Parameters<typeof serveRoutes>[0] = {
             400,
           )
         }
+        if (body.message !== undefined && typeof body.message !== 'string')
+          return json({ error: 'message must be a string' }, 400)
         const message = typeof body.message === 'string' ? body.message : ''
-        if (body.kind !== 'abort' && message.trim() === '') {
-          return json(
-            {
-              error: 'a steer or follow_up needs a message',
-            } satisfies ApiError,
-            400,
-          )
-        }
-        const from =
-          typeof body.from === 'string' && body.from !== ''
-            ? body.from
-            : 'the web app'
+        const from = 'the web app'
         // The run's OWN database, not this server's first one: an inbox is a
         // file beside the run, and writing it beside the wrong tree would
         // steer a different agent, or none.
         const owner = forRun(req, runId)
         if (!owner) return notFound(`no session ${runId}`)
+        const cwd = runWorkingTree(
+          owner.session(runId)?.workspace_root ?? undefined,
+          sessionDir(owner.path, runId),
+        )
+        if (cwd === undefined)
+          return json({ error: NO_WORKING_TREE(runId) }, 503)
         if (body.kind === 'abort')
           return json(await abortRun(liveAbortPorts(owner))(runId, from))
-        return json(postMessage(owner.path, runId, body.kind, message, from))
+        const result = await runCrust(owner.path, cwd, [
+          'message',
+          runId,
+          '--kind',
+          body.kind === 'follow_up' ? 'follow-up' : 'steer',
+          '--',
+          message,
+        ])
+        return result.ok
+          ? json({ run_id: runId, output: result.output })
+          : json(
+              { error: result.output },
+              result.output === NO_RUNTIME ? 503 : 409,
+            )
       }),
     },
 
-    // Answer a gate, and carry on. Approve, reject and answer all MEAN
-    // "continue" — handing back a command to type would be two actions for
-    // one intention.
+    // Commands own the decision rules and record only accepted decisions.
     '/api/sessions/:run_id/decision': {
       POST: safely(async (req) => {
         const refusal = refuseUnlessAuthorised(req)
@@ -422,48 +426,38 @@ const options: Parameters<typeof serveRoutes>[0] = {
           from?: unknown
         }
         const action = body.action
-        if (
-          action !== 'approve' &&
-          action !== 'reject' &&
-          action !== 'answer'
-        ) {
+        if (action !== 'approve' && action !== 'end' && action !== 'answer') {
           return json(
             {
-              error: 'action must be approve, reject or answer',
+              error: 'action must be approve, answer or end',
             } satisfies ApiError,
             400,
           )
         }
+        if (body.text !== undefined && typeof body.text !== 'string')
+          return json({ error: 'text must be a string' }, 400)
         const text = typeof body.text === 'string' ? body.text : ''
-        if (action !== 'approve' && text.trim() === '') {
-          return json(
-            { error: `a ${action} needs text` } satisfies ApiError,
-            400,
-          )
-        }
-        const from =
-          typeof body.from === 'string' && body.from !== ''
-            ? body.from
-            : 'the web app'
         const owner = forRun(req, runId)
         if (!owner) return notFound(`no session ${runId}`)
-        const path = recordDecision(owner.path, runId, action, text, from)
-        // Resume re-launches the run in ITS tree, read from the invocation
-        // record that tree holds.
-        pendEngineerAction(owner.path, runId, {
+        const cwd = runWorkingTree(
+          owner.session(runId)?.workspace_root ?? undefined,
+          sessionDir(owner.path, runId),
+        )
+        if (cwd === undefined)
+          return json({ error: NO_WORKING_TREE(runId) }, 503)
+        const result = await runCrust(owner.path, cwd, [
+          'resume',
+          runId,
+          '--decision',
           action,
-          text: text.trim(),
-          activity: '',
-          at: new Date().toISOString(),
-        })
-        const resumed = resumeRun(owner.path, runId)
-        return resumed.resumed
-          ? json({ run_id: runId, action, recorded: path, ...resumed })
+          '--detach',
+          ...(text === '' ? [] : ['--', text]),
+        ])
+        return result.ok
+          ? json({ run_id: runId, output: result.output })
           : json(
-              {
-                error: `decision recorded in ${path}, but the run was not resumed: ${resumed.reason}`,
-              },
-              503,
+              { error: result.output },
+              result.output === NO_RUNTIME ? 503 : 409,
             )
       }),
     },
@@ -471,7 +465,7 @@ const options: Parameters<typeof serveRoutes>[0] = {
     /*
      * Pick a FINISHED run back up, where nothing is being answered.
      *
-     * Separate from `/decision`, which records an approve, reject or answer
+     * Separate from `/decision`, which records approve, answer or end
      * against a gate and resumes as a consequence. A run that failed has no
      * gate waiting and no decision to record — the developer fixed what
      * broke it and wants it continued — and posting a decision to say so
@@ -499,16 +493,24 @@ const options: Parameters<typeof serveRoutes>[0] = {
         const note = typeof body.note === 'string' ? body.note : ''
         const owner = forRun(req, runId)
         if (!owner) return notFound(`no session ${runId}`)
-        pendEngineerAction(owner.path, runId, {
-          action: 'resume',
-          text: note.trim(),
-          activity: '',
-          at: new Date().toISOString(),
-        })
-        const resumed = resumeRun(owner.path, runId, note, 'the web app')
-        return resumed.resumed
-          ? json({ run_id: runId, ...resumed })
-          : json({ error: resumed.reason } satisfies ApiError, 503)
+        const cwd = runWorkingTree(
+          owner.session(runId)?.workspace_root ?? undefined,
+          sessionDir(owner.path, runId),
+        )
+        if (cwd === undefined)
+          return json({ error: NO_WORKING_TREE(runId) }, 503)
+        const result = await runCrust(owner.path, cwd, [
+          'resume',
+          runId,
+          '--detach',
+          ...(note === '' ? [] : ['--', note]),
+        ])
+        return result.ok
+          ? json({ run_id: runId, output: result.output })
+          : json(
+              { error: result.output },
+              result.output === NO_RUNTIME ? 503 : 409,
+            )
       }),
     },
 
@@ -634,71 +636,6 @@ const options: Parameters<typeof serveRoutes>[0] = {
         )
         return started.started
           ? json({ run_id: runId, activity, mode, ...started })
-          : json({ error: started.reason ?? '' } satisfies ApiError, 503)
-      }),
-    },
-
-    /*
-     * Send a run back to an Activity Run. The target is REQUIRED in the body and
-     * not defaulted here: overwrite discards the path being steered away
-     * from, and a default on that choice is a choice made by habit.
-     */
-    '/api/sessions/:run_id/activities/:activity/steer': {
-      POST: safely(async (req) => {
-        const refusal = refuseUnlessAuthorised(req)
-        if (refusal) return refusal
-        const runId = param(req, 'run_id')
-        const activity = param(req, 'activity')
-        if (!(isSafeSegment(runId) && isSafeSegment(activity))) {
-          return json(
-            { error: 'invalid run_id or activity' } satisfies ApiError,
-            400,
-          )
-        }
-        const body = (await req.json().catch(() => ({}))) as {
-          target?: unknown
-          note?: unknown
-        }
-        if (body.target !== 'overwrite' && body.target !== 'branch') {
-          return json(
-            { error: 'target must be overwrite or branch' } satisfies ApiError,
-            400,
-          )
-        }
-        const note = typeof body.note === 'string' ? body.note : ''
-        if (note.trim() === '') {
-          return json(
-            { error: 'steering needs an instruction' } satisfies ApiError,
-            400,
-          )
-        }
-        const owner = forRun(req, runId)
-        if (!owner) return notFound(`no session ${runId}`)
-        /*
-         * Minted here, the same way `startRun` mints a run id, because a
-         * branch detaches: the response cannot wait to learn what the child
-         * decided, and the id has to exist before anybody can be told to
-         * watch it.
-         */
-        const branchRunId =
-          body.target === 'branch' ? freshRunId(owner.path) : undefined
-        const cwd = runWorkingTree(
-          owner.session(runId)?.workspace_root ?? undefined,
-          sessionDir(owner.path, runId),
-        )
-        if (cwd === undefined)
-          return json({ error: NO_WORKING_TREE(runId) }, 503)
-        const started = startSteer(
-          owner.path,
-          cwd,
-          runId,
-          activity,
-          body.target,
-          note,
-          branchRunId,
-        )
-        return started.started
-          ? json({ run_id: runId, activity, target: body.target, ...started })
           : json({ error: started.reason ?? '' } satisfies ApiError, 503)
       }),
     },

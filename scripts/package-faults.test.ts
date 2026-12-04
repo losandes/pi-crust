@@ -281,7 +281,7 @@ test(
       ]),
     ).toEqual(['.gitignore', 'pi-crust.toml'])
     expect(rows).toHaveLength(
-      27 +
+      25 +
         COMMANDS.length +
         COMMANDS.filter((doc) => doc.lifecycle !== undefined).length,
     )
@@ -531,7 +531,6 @@ test.skipIf(SKIP_INTEGRATION)(
       const names = [
         'ask',
         'amend',
-        'steer',
         ...COMMANDS.filter((command) => command.lifecycle !== undefined).map(
           (command) => command.name,
         ),

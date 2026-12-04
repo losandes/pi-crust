@@ -1,7 +1,7 @@
 import { safeParseSettlement } from '../../../lib/typedefs/index'
 import { loadConfig } from '../../domains/config/index'
 import { shellLine } from '../../domains/runs/index'
-import { resolveWaitingRuns } from '../../domains/trace/index'
+import { resolveWaitingRuns, resolveWaits } from '../../domains/trace/index'
 import { packageProgram } from '../../lib/system/index'
 import { defineArgs } from '../_args/arg-specs'
 import { defineCommand } from '../_args/command'
@@ -15,7 +15,7 @@ import { askWhichRun, NEW_RUN, planNewRun, planResume } from './please-wizard'
  *
  * Every flag this assembles can be typed by hand, and once you know them you
  * will. The problem is the cost of a half-remembered one: a lifecycle, a trust
- * level, a delivery mode and an approval point is four decisions, and getting
+ * level and a delivery mode are separate decisions, and getting
  * one wrong is a run you kill five minutes in. A menu makes each decision
  * visible with its options and their consequences beside it.
  *
@@ -89,7 +89,10 @@ export const pleaseCommand = (
         const argv =
           which === NEW_RUN
             ? await planNewRun(asks)(resolveConfigPath(ports)(undefined))
-            : await planResume(asks)(which)
+            : await planResume(asks)(
+                which,
+                resolveWaits(dbPath, which).at(-1)?.kind ?? '',
+              )
         if (argv === undefined) {
           writeLine(paint('nothing started.', 'dim'))
           return EXIT.CANCELLED

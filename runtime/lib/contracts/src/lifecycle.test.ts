@@ -2,17 +2,69 @@ import { expect, test } from 'bun:test'
 import { crustConfigSchema } from './config'
 import {
   activityOrder,
+  importIn,
   lifecycleConfigSchema,
   lifecycleFaults,
   lifecycleNamed,
+  misplacedImport,
   stageFromWritten,
   stageOf,
   stagePlan,
   terminalIn,
+  withoutImport,
   withoutTerminal,
   writtenStageFaults,
   writtenStageSchema,
 } from './lifecycle'
+
+for (const scenario of [
+  { strategy: 'serial' as const, activities: ['import', 'build'], valid: true },
+  {
+    strategy: 'serial' as const,
+    activities: ['build', 'import'],
+    valid: false,
+  },
+  {
+    strategy: 'concurrent' as const,
+    activities: ['import', 'build'],
+    valid: false,
+  },
+])
+  test(
+    [
+      'given an import in a lifecycle',
+      `when checking ${scenario.strategy} ${scenario.activities.join(',')}`,
+      'it should validate placement and strip the engine step from folded work',
+    ].join(', '),
+    () => {
+      // given
+      const stage = {
+        name: 'work',
+        strategy: scenario.strategy,
+        activities: scenario.activities,
+      }
+      const plan = [
+        stage,
+        {
+          name: 'only-import',
+          strategy: 'serial' as const,
+          activities: ['import'],
+        },
+      ]
+      // when
+      const faults = misplacedImport({
+        name: 'test',
+        description: '',
+        stages: [stage],
+      })
+      const folded = withoutImport(plan)
+      // then
+      expect(faults).toHaveLength(scenario.valid ? 0 : 1)
+      expect(importIn(plan)).toBe(true)
+      expect(importIn(folded)).toBe(false)
+      expect(folded).toEqual([{ ...stage, activities: ['build'] }])
+    },
+  )
 
 const lifecycle = (document: unknown) => lifecycleConfigSchema.parse(document)
 

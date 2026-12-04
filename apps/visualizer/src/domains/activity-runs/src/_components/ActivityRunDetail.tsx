@@ -67,7 +67,6 @@ import {
   deriveGatesVerdict,
   type TGatesVerdict,
 } from '../usecases/derive-gates-verdict'
-import { byStart, startedAfter } from '../usecases/order'
 import { usePrompts } from '../usecases/use-prompts'
 import { warningsFor } from '../usecases/warnings'
 import { EngineerMessage } from './EngineerMessage'
@@ -260,7 +259,6 @@ export const ActivityRunDetail = ({
   events,
   envelopes,
   gates,
-  activityRuns,
   workspace,
   onClose,
 }: Readonly<{
@@ -271,7 +269,7 @@ export const ActivityRunDetail = ({
   events: readonly EventRow[]
   envelopes: readonly Envelope[]
   gates: readonly GateResult[]
-  /** Every activityRun of the run, so a steer can name what it would replay. */
+  /** Every Activity Run belonging to this run. */
   activityRuns: readonly ActivityRun[]
   /** the tree this run is in — prompts and steering are files beside it */
   workspace?: string
@@ -350,33 +348,6 @@ export const ActivityRunDetail = ({
     [runId, envelopes, events, handoff, activityRun.activity_run_id],
   )
   const [viewing, setViewing] = useState<TArtifact | undefined>(undefined)
-
-  /*
-   * What a steer from this Activity Run would re-run: this one and everything
-   * that did not already finish before it started — by the run's own clock
-   * rather than by the order the config declares, because a run that
-   * regressed once is described by its trace, not by its configuration.
-   *
-   * By time, not by `seq`. `seq` is insert order, so for a concurrent Stage
-   * it would include one member and exclude the other at random; an Activity
-   * that was still running when this one started is re-run with it, which is
-   * also what the engine does — a concurrent Stage is one Unit and replays
-   * whole.
-   */
-  const replaying = useMemo(() => {
-    const target = activityRuns
-      .filter((entry) => entry.name === activityRun.name)
-      .at(-1)
-    if (target === undefined) return []
-    return [
-      ...new Set(
-        activityRuns
-          .filter((entry) => !startedAfter(target, entry))
-          .toSorted(byStart)
-          .map((entry) => entry.name ?? ''),
-      ),
-    ].filter((name) => name !== '')
-  }, [activityRuns, activityRun.name])
 
   /*
    * Questions put to this activity after it finished. They hang off the activityRun
@@ -579,7 +550,6 @@ export const ActivityRunDetail = ({
             }
             onConsultSent={(mode, question) => setPending({ mode, question })}
             onMessageSent={(kind, text) => setPendingMessage({ kind, text })}
-            replaying={replaying}
           />
         </div>
       )}

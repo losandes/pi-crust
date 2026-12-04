@@ -38,15 +38,15 @@ test(
       '/pkg/runtime/cli.js',
       'gh-issue',
       'add a /health endpoint',
-      '--approve-after',
-      'plan',
+      '--trust-level',
+      '30',
     ]
     // when
     const actual = invocationOf(argv)
     // then
     expect(actual).toEqual({
       command: 'gh-issue',
-      argv: ['add a /health endpoint', '--approve-after', 'plan'],
+      argv: ['add a /health endpoint', '--trust-level', '30'],
     })
     expect(INVOCATION_FILENAME).toBe('invocation.json')
   },

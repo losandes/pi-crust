@@ -199,17 +199,17 @@ test(
   () => {
     // given the note and timestamp below
     // when
-    const actual = developerNote(
-      'I fixed the migration',
-      '2026-01-01T00:00:00.000Z',
-    )
+    const actual = developerNote({
+      label: 'answer',
+      from: 'Andrew Wright',
+      note: ' The retention window is 90 days. ',
+      at: '2026-12-03T15:41:07.123Z',
+    })
 
     // then
-    expect(actual).toContain(
-      '## Instruction from the developer at 2026-01-01T00:00:00.000Z',
+    expect(actual).toBe(
+      '## answer — Andrew Wright, 2026-12-03T15:41:07Z\n\nThe retention window is 90 days.\n\n',
     )
-    expect(actual).toContain('I fixed the migration')
-    expect(actual).not.toContain('sent back')
   },
 )
 

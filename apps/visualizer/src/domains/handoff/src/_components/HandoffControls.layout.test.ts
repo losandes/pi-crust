@@ -58,7 +58,7 @@ function Fixture() {
     h(DocumentViewer, { artifact: viewing, runId: 'fixture', onClose: () => setViewing(undefined) }),
     ...['running', 'waiting', 'fail', 'success'].map((status) => h('div', { id: status, key: status },
       h(RunControls, {
-        runId: 'fixture', status, consultStep: 'build', replaying: ['build', 'review'],
+        runId: 'fixture', status, consultStep: 'build',
         sendDecision: async () => ({ ok: true, data: {} }),
       }))),
     h(SessionContext, {
@@ -181,19 +181,6 @@ for (const tier of ['base', 'xl'] as const) {
             }))
           expect(panel.content).toBeLessThanOrEqual(panel.available)
           await page.keyboard.press('Escape')
-          await page.locator('#fail textarea').focus()
-          await page.keyboard.press('ControlOrMeta+A')
-          await page.keyboard.insertText('Keep every document readable.')
-          await page
-            .locator('#fail')
-            .getByRole('button', { name: 'steer from here…' })
-            .click()
-          const steering = page
-            .getByRole('dialog')
-            .filter({ hasText: 'Send this run back to build' })
-          expect(await steering.getByRole('button').count()).toBe(3)
-          await expectNoOverflow(page)
-          await page.keyboard.press('Escape')
         }
       })
     },
@@ -280,26 +267,6 @@ test.skipIf(!browserTestsEnabled)(
       ).toBe(true)
       await expectNoOverflow(page)
 
-      // when
-      await page.locator('#fail textarea').focus()
-      await page.keyboard.insertText('Keep every document readable.')
-      await page
-        .locator('#fail')
-        .getByRole('button', { name: 'steer from here…' })
-        .focus()
-      await page.keyboard.press('Enter')
-      const steering = page
-        .getByRole('dialog')
-        .filter({ hasText: 'Send this run back to build' })
-
-      // then
-      expect(
-        await steering
-          .getByRole('button', { name: 'cancel', exact: true })
-          .evaluate((element) => element === document.activeElement),
-      ).toBe(true)
-      await page.keyboard.press('Enter')
-      expect(await steering.isVisible()).toBe(false)
       await page
         .locator('#running')
         .getByRole('button', { name: 'abort', exact: true })

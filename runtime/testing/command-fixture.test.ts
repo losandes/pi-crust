@@ -1,20 +1,12 @@
 import { COMMANDS } from '../commands'
-import { decisionCommand } from '../commands/_use-cases/decision-command'
 import { resumeCommand } from '../commands/resume'
-import { steerCommand } from '../commands/steer'
 import { resumeRecordedRun, type TResume } from '../domains/runs'
 
 if (import.meta.main && process.argv[2] === '--command-fixture') {
   const [entry = '', name = '', ...argv] = process.argv.slice(3)
   const resume: TResume = (dir, attachment) =>
     resumeRecordedRun(dir, attachment, entry)
-  const replacements = [
-    resumeCommand({ resume }),
-    steerCommand({ resume }),
-    ...(['approve', 'reject', 'answer'] as const).map((verb) =>
-      decisionCommand(verb)({ resume }),
-    ),
-  ]
+  const replacements = [resumeCommand({ resume, engineer: () => 'engineer' })]
   const commands = COMMANDS.map(
     (command) =>
       replacements.find((replacement) => replacement.name === command.name) ??

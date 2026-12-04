@@ -287,11 +287,9 @@ export const startSession = (
    * How this run was launched, written where anything that wants to resume it
    * can read it.
    *
-   * The flags are NOT otherwise recoverable. `--approve-after plan` lives only
-   * in argv, and the processes table stores the command space-joined, which
-   * loses the boundaries of a prompt that contains spaces. A resumer
-   * reconstructing from that would drop the gate the developer asked for, or
-   * split their prompt into six arguments.
+   * The processes table stores a space-joined command, losing prompt
+   * boundaries. Record the command and argv separately so resuming preserves
+   * every setting and argument.
    */
   writeText(
     join(run.sessionDir, 'invocation.json'),

@@ -1,9 +1,55 @@
 import { expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { createTracer } from '../../domains/trace'
+import { createTracer, resolveWaits } from '../../domains/trace'
 import { configurationFixture } from '../../testing/definition-fixture.test'
 import { processNote } from './process-note'
+
+test(
+  [
+    'given a waiting run',
+    'when recording a decision without text through another connection',
+    'it should trace it in order without appending steering',
+  ].join(', '),
+  () => {
+    // given
+    using f = configurationFixture()
+    const dbPath = join(f.root, 'crust.db')
+    const tracer = createTracer(dbPath, join(f.root, 'events.jsonl'))
+    tracer.sessionStart('abc', 'tester', 'test')
+    tracer.event({
+      run_id: 'abc',
+      type: 'log',
+      name: 'human_gate_open',
+      payload: { kind: 'escalated', activity: 'build' },
+    })
+    // when
+    const actual = processNote({
+      dbPath,
+      from: 'developer',
+      say: () => undefined,
+    })({ runId: 'abc', runDir: f.root, note: ' ', label: 'approve' })
+    tracer.event({
+      run_id: 'abc',
+      type: 'log',
+      name: 'human_gate_open',
+      payload: { kind: 'acceptance' },
+    })
+    const waits = resolveWaits(dbPath, 'abc')
+    tracer.close()
+    // then
+    expect(actual).toEqual({ text: '', path: undefined })
+    expect(waits[0]?.decisions).toEqual([
+      {
+        decision: 'approve',
+        from: 'developer',
+        at: expect.any(String),
+        text: '',
+      },
+    ])
+    expect(waits[1]?.decisions).toEqual([])
+  },
+)
 
 for (const note of ['  ', '  proceed with the fix  '])
   test(
@@ -23,10 +69,11 @@ for (const note of ['  ', '  proceed with the fix  '])
       // when
       const actual = processNote({
         dbPath,
+        from: 'developer',
         say: (line) => {
           said = [...said, line]
         },
-      })({ runId: 'abc', runDir: f.root, note, from: 'developer' })
+      })({ runId: 'abc', runDir: f.root, note, label: 'note' })
       // then
       expect(actual.text).toBe(note.trim())
       if (actual.path) {

@@ -10,7 +10,12 @@ import {
 import { configText } from '../../../../testing/config-document'
 import { SKIP_INTEGRATION } from '../../../../testing/integration'
 import { readRunState } from '../../../trace'
-import { gateFixture, portsFor, work } from './human-gate-fixture.test'
+import {
+  gateFixture,
+  portsFor,
+  QUESTION,
+  work,
+} from './human-gate-fixture.test'
 import { deliveryFixture, refuseBuildCommit } from './run-terminal-fixture.test'
 import { runWorkflow } from './run-workflow'
 
@@ -57,7 +62,7 @@ const argsFor = (
   activities: undefined,
   lifecycle: undefined,
   models: undefined,
-  approveAfter: undefined,
+
   commit: undefined,
   stream: false,
   trustLevel: undefined,
@@ -114,7 +119,7 @@ for (const resume of [false, true]) {
 test(
   [
     'given the same Lifecycle without --commit false',
-    'when runWorkflow starts and reaches requested approval before delivery',
+    'when runWorkflow starts and reaches an escalation before delivery',
     'it should pass startup and execute build without calling a live terminal port',
   ].join(', '),
   async () => {
@@ -123,7 +128,9 @@ test(
     const { run, dir } = fixture
     const config = configWithDelivery(dir, run.cfg)
     const runId = 'ccdd0125'
-    const { ports, requests } = portsFor(() => work())
+    const { ports, requests } = portsFor(() =>
+      work({ status: 'fail', unresolved: [QUESTION] }),
+    )
     const signals = {
       SIGINT: process.listeners('SIGINT'),
       SIGTERM: process.listeners('SIGTERM'),
@@ -131,7 +138,7 @@ test(
     try {
       // when
       const actual = await runWorkflow(
-        { ...argsFor(config, runId), approveAfter: 'build' },
+        argsFor(config, runId),
         plan,
         ports,
         () => ({ provider: 'fixture', modelId: 'model' }),

@@ -30,7 +30,7 @@ stages = [
 ]
 ```
 
-Splitting a serial chain preserves its Activity order but creates another addressable boundary for `--approve-after stage:<name>`.
+Splitting a serial chain preserves its Activity order and creates another Stage boundary for before and after tasks.
 
 ## Machine preferences
 

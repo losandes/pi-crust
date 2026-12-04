@@ -25,6 +25,7 @@ export const parseArgs =
     type TRead = Readonly<{
       raw: Readonly<Record<string, unknown>>
       positional: number
+      terminated: boolean
     }>
     const read = (
       index: number,
@@ -32,7 +33,9 @@ export const parseArgs =
     ): TSettlement<Readonly<Record<string, unknown>>, TUsageError> => {
       const token = argv[index]
       if (token === undefined) return { status: 'ok', data: state.raw }
-      if (token.startsWith('-')) {
+      if (token === '--' && !state.terminated)
+        return read(index + 1, { ...state, terminated: true })
+      if (token.startsWith('-') && !state.terminated) {
         const equal = token.indexOf('=')
         const name = equal < 0 ? token : token.slice(0, equal)
         const matched = flags.find(
@@ -77,6 +80,7 @@ export const parseArgs =
       const [key, arg] = positional
       const previous = state.raw[key]
       return read(index + 1, {
+        ...state,
         raw: {
           ...state.raw,
           [key]: typeof previous === 'string' ? `${previous} ${token}` : token,
@@ -86,7 +90,7 @@ export const parseArgs =
           (arg.kind === 'positional' && arg.variadic ? 0 : 1),
       })
     }
-    const scanned = read(0, { raw: {}, positional: 0 })
+    const scanned = read(0, { raw: {}, positional: 0, terminated: false })
     if (scanned.status === 'error') return scanned
     const missing = positionals.filter(
       ([key, arg]) =>

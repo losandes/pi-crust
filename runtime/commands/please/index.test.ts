@@ -128,7 +128,7 @@ test(
     const previous = process.env.CRUST_PACKAGE_CONFIG
     // biome-ignore lint/plugin/no-object-mutation: scope the configuration boundary for the asynchronous wizard
     process.env.CRUST_PACKAGE_CONFIG = SHIPPED_CONFIG_DIR
-    let answers = ['50', 'yes', '', 'no', 'run']
+    let answers = ['50', 'yes', 'no', 'run']
     let calls: unknown[] = []
     const deps: Parameters<typeof main>[0] = {
       env: { CRUST_CONFIG: path },
@@ -203,7 +203,7 @@ for (const mode of [
             ? ['waiting', undefined]
             : [
                 'waiting',
-                'approve',
+                'end',
                 ['print', 'no-copy'].includes(mode) ? 'print' : 'run',
               ]
       let copied: string[] = []
@@ -241,13 +241,15 @@ for (const mode of [
         if (mode === 'run')
           expect(calls[0]).toEqual({
             script: packageProgram('runtime/cli.ts'),
-            args: ['approve', 'waiting'],
+            args: ['resume', 'waiting', '--decision', 'end'],
             cwd: root,
             env: deps.env,
           })
         if (mode === 'print') {
-          expect(copied).toEqual(['crust approve waiting'])
-          expect(terminalOutput()).toContain('crust approve waiting')
+          expect(copied).toEqual(['crust resume waiting --decision end'])
+          expect(terminalOutput()).toContain(
+            'crust resume waiting --decision end',
+          )
         }
       } finally {
         restoreTerminal()

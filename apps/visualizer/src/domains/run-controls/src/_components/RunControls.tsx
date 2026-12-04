@@ -4,13 +4,10 @@ import { ConfirmDialog } from '@/lib/_components'
 import type { TWriteResult } from '@/lib/api-client'
 import { readToken, writeToken } from '@/lib/api-client'
 import { cx } from '@/lib/cx'
-import { hrefFor } from '@/lib/router'
 import { sendConsult } from '../io/send-consult'
 import { sendMessage } from '../io/send-message'
 import { sendResume } from '../io/send-resume'
-import { sendSteer } from '../io/send-steer'
 import { ABORT_STOPPED_TEXT, abortOutcome } from '../usecases/abort-verdict'
-import { SteerDialog } from './SteerDialog'
 
 const BUTTON =
   'inline-flex max-w-full cursor-pointer items-center gap-2 rounded-full border-(length:--border-width) px-3.5 py-1.5 font-sans text-base enabled:hover:text-text focus-visible:shadow-(--ring) focus-visible:outline-none disabled:cursor-wait disabled:opacity-50'
@@ -37,8 +34,7 @@ const LAYOUT = {
  *   running   the agent is working, so you can steer it, queue a follow-up,
  *             or stop it
  *   waiting   the agent has stopped for you, so you answer, carry on without
- *             answering, or send it back — all three resume the run, because
- *             all three mean "carry on"
+ *             answering, or end the run
  *   finished  the field is DISABLED rather than absent
  *
  * The third is new, and it is about where the eye goes. The controls used to
@@ -54,7 +50,6 @@ export const RunControls = ({
   sendDecision,
   onConsultSent,
   onMessageSent,
-  replaying = [],
   standalone = false,
 }: Readonly<{
   runId: string
@@ -77,7 +72,7 @@ export const RunControls = ({
    */
   sendDecision: (
     runId: string,
-    action: 'approve' | 'reject' | 'answer',
+    action: 'approve' | 'answer' | 'end',
     text: string,
     workspace?: string,
   ) => Promise<TWriteResult>
@@ -98,14 +93,6 @@ export const RunControls = ({
    * result.ok" rule `onConsultSent` already follows.
    */
   onMessageSent?: (kind: 'steer' | 'follow_up', text: string) => void
-  /**
-   * The activities a steer from here would replay, in the order the run took.
-   *
-   * Passed in rather than derived here, because only the caller has the
-   * activityRuns — and the dialog names them, since "steer from here" otherwise
-   * hides the cost that all of them run again.
-   */
-  replaying?: readonly string[]
   /** true on the page with no activity selected, where it owns its own gutter */
   standalone?: boolean
 }>) => {
@@ -115,8 +102,6 @@ export const RunControls = ({
   const [done, setDone] = useState('')
   const [busy, setBusy] = useState(false)
   const [confirmAbort, setConfirmAbort] = useState(false)
-  const [steering, setSteering] = useState(false)
-  const [branchRunId, setBranchRunId] = useState('')
 
   const running = status === 'running'
   const waiting = status === 'waiting'
@@ -202,7 +187,7 @@ export const RunControls = ({
           running
             ? 'Tell the agent something — it arrives between tool calls, in context.'
             : waiting
-              ? 'Your answer. It enters the next stage as a fact attributed to you.'
+              ? 'Your answer or decision context. Later activities read it in the steering record.'
               : canConsult
                 ? failed
                   ? 'Ask this activity a question, tell it what to change, or ' +
@@ -275,7 +260,7 @@ export const RunControls = ({
                 )
               }
             >
-              <Check size={15} /> continue without answering
+              <Check size={15} /> approve
             </button>
             <button
               type="button"
@@ -289,21 +274,20 @@ export const RunControls = ({
                 )
               }
             >
-              answer and continue
+              answer
             </button>
             <button
               type="button"
               disabled={busy}
               className={cx(BUTTON, ACTION.danger)}
               onClick={() =>
-                needsText('reject') ||
                 act(
-                  () => sendDecision(runId, 'reject', text, workspace),
-                  'sent back — the stage will redo its work',
+                  () => sendDecision(runId, 'end', text, workspace),
+                  'ended — the run is not accepted',
                 )
               }
             >
-              reject and send back
+              end
             </button>
           </>
         ) : canConsult ? (
@@ -382,37 +366,28 @@ export const RunControls = ({
                 <Play size={15} /> pick it up where it stopped
               </button>
             )}
-            {/*
-              Steering is the heavy one: it re-runs this activity and everything
-              after it. It opens a dialog rather than acting, because the
-              choice it needs — overwrite or branch — has no safe default.
-            */}
-            <button
-              type="button"
-              disabled={busy || replaying.length === 0}
-              className={cx(BUTTON, ACTION.danger)}
-              title="Re-runs this activity and every activity after it with your instruction."
-              onClick={() => needsText('steer') || setSteering(true)}
-            >
-              steer from here…
-            </button>
           </>
         ) : undefined}
+
+        {waiting && (
+          <button
+            type="button"
+            disabled={busy}
+            className={cx(BUTTON, ACTION.primary)}
+            title="Only a run waiting at delivery accepts this — it retries delivery."
+            onClick={() =>
+              act(
+                () => sendResume(runId, workspace, text),
+                'resuming — delivery will be retried',
+              )
+            }
+          >
+            <Play size={15} /> resume without a decision
+          </button>
+        )}
       </div>
 
       {done !== '' && <p className="mt-2.5 mb-0 text-base text-ok">{done}</p>}
-      {/*
-        Only rendered after a successful branch: the id comes back in the
-        response because the server mints it before the detached child has
-        written a row, and this is the one place that id is worth a click.
-      */}
-      {branchRunId !== '' && (
-        <p className="mt-2.5 mb-0 text-base text-ok">
-          <a href={hrefFor(branchRunId, undefined, workspace)}>
-            open the new run ({branchRunId})
-          </a>
-        </p>
-      )}
       {problem !== '' && (
         <p className="mt-2.5 mb-0 text-base text-fail">{problem}</p>
       )}
@@ -444,35 +419,6 @@ export const RunControls = ({
           </button>
         </div>
       )}
-
-      <SteerDialog
-        open={steering}
-        activity={consultStep ?? ''}
-        replaying={replaying}
-        note={text}
-        branchReady={true}
-        onCancel={() => setSteering(false)}
-        onChoose={(target) => {
-          setSteering(false)
-          setBranchRunId('')
-          act(
-            () => sendSteer(runId, consultStep ?? '', target, text, workspace),
-            target === 'overwrite'
-              ? 'steering sent — these activities are running again'
-              : 'branching — a new run is starting; its link appears below',
-            (result) => {
-              if (target !== 'branch') return
-              const data = result.data as Readonly<{ branch_run_id?: unknown }>
-              if (
-                typeof data.branch_run_id === 'string' &&
-                data.branch_run_id !== ''
-              ) {
-                setBranchRunId(data.branch_run_id)
-              }
-            },
-          )
-        }}
-      />
 
       <ConfirmDialog
         open={confirmAbort}

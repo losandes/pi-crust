@@ -75,8 +75,7 @@ test(
     const dir = scratch()
     for (const name of [
       'decision-request.md',
-      'decision-answer.md',
-      'decision-answer.json',
+
       'answers-identify.md',
       'disputes.json',
       'changes.diff',
@@ -87,8 +86,7 @@ test(
     // when
     const locked = lockArtifacts(dir, [
       'decision-request.md',
-      'decision-answer.md',
-      'decision-answer.json',
+
       'answers-identify.md',
       'disputes.json',
       'changes.diff',

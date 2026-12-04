@@ -28,6 +28,9 @@ import { resumeInvocation, writeDecisionRequest } from './human-gate'
 import { counts, runActivityRun } from './run-activity-run'
 import { supersedeReplacedAttempts } from './supersede-replaced-attempts'
 
+export const endedReason = (from: string): string =>
+  `the person ended the run — ${from}`
+
 export const CANCELLED_BY_FAILURE = 'a counted activity run in this run failed'
 
 export type TRunTerminalParams = Readonly<{
@@ -36,7 +39,6 @@ export type TRunTerminalParams = Readonly<{
   ctx: TActivityContext
   accepted: boolean
   reason?: string
-  rejectedBy?: string
 }>
 
 export type TTerminalOutcome =
@@ -63,12 +65,7 @@ const waitForDelivery = (
   reason: Extract<TGateReason, { kind: 'delivery' }>,
   activityRunId: string,
 ): TTerminalOutcome => {
-  const request = writeDecisionRequest(
-    contextHandoffDir,
-    reason,
-    runId,
-    resumeInvocation(process.argv, runId),
-  )
+  const request = writeDecisionRequest(contextHandoffDir, reason, runId)
   const detail =
     reason.cause === 'uncommitted'
       ? `${reason.outstanding.length} commit(s) git refused are still outstanding`
@@ -91,7 +88,7 @@ const waitForDelivery = (
   return { kind: 'waiting', request }
 }
 
-const recordCancelled = (
+export const cancelTerminal = (
   run: TRun,
   activity: TTerminalActivity,
   reason: string,
@@ -160,15 +157,7 @@ export const runTerminal = async (
           !retryableTerminal(activity, row, cancellationRecoverable),
       )
   ) {
-    recordCancelled(run, activity, CANCELLED_BY_FAILURE)
-    return { kind: 'settled' }
-  }
-  if (params.rejectedBy !== undefined) {
-    recordCancelled(
-      run,
-      activity,
-      `the person rejected the run — ${params.rejectedBy}`,
-    )
+    cancelTerminal(run, activity, CANCELLED_BY_FAILURE)
     return { kind: 'settled' }
   }
   if (!accepted) {
@@ -181,7 +170,6 @@ export const runTerminal = async (
       run.contextHandoffDir,
       reason,
       run.runId,
-      resumeInvocation(process.argv, run.runId),
     )
     run.tracer.event({
       run_id: run.runId,

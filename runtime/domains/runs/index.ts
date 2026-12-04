@@ -18,19 +18,6 @@ export {
 } from './src/use-cases/consult-activity'
 export { createRun } from './src/use-cases/create-run'
 export {
-  answerText,
-  decideRun,
-  decideRunWith,
-  isVerb,
-  type TDecideArgs,
-  type TVerb,
-  VERBS,
-} from './src/use-cases/decide-run'
-export {
-  ANSWER_FILENAME,
-  ANSWER_RECORD_FILENAME,
-} from './src/use-cases/human-gate'
-export {
   earlierVersionReason,
   INVOCATION_FILENAME,
   invocationOf,

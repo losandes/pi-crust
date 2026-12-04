@@ -29,11 +29,8 @@ const expected = [
   'operator',
   'triage',
   'verify',
-  'approve',
-  'reject',
-  'answer',
   'resume',
-  'steer',
+  'message',
   'ask',
   'amend',
   'join',
@@ -72,17 +69,21 @@ test(
   },
 )
 const value = (name: string, command: string) =>
-  name === 'commit'
-    ? 'false'
-    : name === 'lifecycle'
-      ? command === 'run'
-        ? 'ship'
-        : command
-      : name === 'models'
-        ? 'work=test/model'
-        : name === 'age'
-          ? '14d'
-          : 'value'
+  name === 'decision'
+    ? 'approve'
+    : name === 'kind'
+      ? 'steer'
+      : name === 'commit'
+        ? 'false'
+        : name === 'lifecycle'
+          ? command === 'run'
+            ? 'ship'
+            : command
+          : name === 'models'
+            ? 'work=test/model'
+            : name === 'age'
+              ? '14d'
+              : 'value'
 for (const command of COMMANDS) {
   const required = Object.entries(command.args.spec).flatMap(([name, arg]) =>
     arg.kind === 'positional' && !arg.schema.safeParse(undefined).success

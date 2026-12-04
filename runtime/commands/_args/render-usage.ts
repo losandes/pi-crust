@@ -5,6 +5,8 @@ import type { TCommandMeta, TDocLine } from './command'
 type TDocumentation = TCommandMeta &
   Readonly<{ args: Readonly<{ spec: TArgSpecs }> }>
 export const renderUsage = (command: TDocumentation): string => {
+  if (command.usage !== undefined)
+    return `usage: crust ${command.name} ${command.usage}`
   const entries = Object.values(command.args.spec)
   const ordered = [
     ...entries.filter((arg) => arg.kind === 'positional'),

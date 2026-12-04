@@ -28,7 +28,7 @@ A command per configured Lifecycle was rejected because the command table is sta
 
 ## Consequences
 
-A run started through these commands records its own command name. Reports therefore print `crust <name> ...` as its continuation, and resume and approve start that command through the dispatcher without a program-path mapping. The short form and long form use the same downstream execution and resumption logic.
+A run started through these commands records its own command name. Reports therefore print `crust <name> ...` as its continuation, and resume starts that command through the dispatcher without a program-path mapping. The short form and long form use the same downstream execution and resumption logic.
 
 A repository that redefines a named Lifecycle gets its own Stages. A configuration that removes it gets `unknown lifecycle` from the command. Renaming or removing a selected shipped Lifecycle fails the guard test until the command definition and the expected pinned set are updated together.
 

@@ -4,6 +4,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  realpathSync,
   rmSync,
   writeFileSync,
 } from 'node:fs'
@@ -74,7 +75,7 @@ test.skipIf(!browserTestsEnabled)(
   [
     'given the running visualizer and an isolated trace database',
     'when every run-control action is submitted through the browser',
-    'it should reach the real HTTP handlers and record the same inbox, decisions and child arguments',
+    'it should reach the real HTTP handlers and dispatch the typed commands with the same child arguments',
   ].join(', '),
   async () => {
     // given — real HTTP, SQLite, handoff files and child processes; no request
@@ -207,20 +208,6 @@ test.skipIf(!browserTestsEnabled)(
               const panel = await viewer.locator(':scope > div').boundingBox()
               expect(panel?.height).toBeLessThanOrEqual(phoneViewport.height)
               await page.keyboard.press('Escape')
-              await openRun('failed', true)
-              await typeInstruction(
-                page,
-                'Replay this activity with the same request payload.',
-              )
-              await page
-                .getByRole('button', { name: 'steer from here…', exact: true })
-                .click()
-              await page
-                .getByRole('dialog')
-                .filter({ hasText: 'Send this run back to build' })
-                .waitFor()
-              await page.keyboard.press('Escape')
-              expect(await page.locator('dialog[open]').count()).toBe(0)
             }
           }
           await page.setViewportSize({
@@ -228,7 +215,7 @@ test.skipIf(!browserTestsEnabled)(
             height: phoneViewport.height,
           })
 
-          // when — message actions reach the actual inbox on disk.
+          // when — message actions start the same command as the terminal.
           await openRun('running')
           await typeInstruction(page, 'Steer the running activity.')
           const refused = page.waitForResponse(
@@ -276,35 +263,24 @@ test.skipIf(!browserTestsEnabled)(
               { exact: true },
             )
             .waitFor()
-          const inbox = readFileSync(
-            join(data, 'sessions/running/inbox.jsonl'),
-            'utf8',
-          )
-            .trim()
-            .split('\n')
-            .map((line) => JSON.parse(line))
-          expect(inbox.map((entry) => entry.kind)).toEqual([
-            'steer',
-            'follow_up',
-          ])
 
           // when
-          // then — each decision is persisted before its resume starts.
+          // then — each decision starts the corresponding resume command.
           await openRun('waiting')
           for (const { label, action, text } of [
             {
-              label: 'continue without answering',
+              label: 'approve',
               action: 'approve',
               text: '',
             },
             {
-              label: 'answer and continue',
+              label: 'answer',
               action: 'answer',
               text: 'Use the existing behavior.',
             },
             {
-              label: 'reject and send back',
-              action: 'reject',
+              label: 'end',
+              action: 'end',
               text: 'Keep the original payload.',
             },
           ]) {
@@ -314,20 +290,10 @@ test.skipIf(!browserTestsEnabled)(
               text,
               from: 'the web app',
             })
-            const decision = JSON.parse(
-              readFileSync(
-                join(
-                  data,
-                  'sessions/waiting/context_handoff/decision-answer.json',
-                ),
-                'utf8',
-              ),
-            )
-            expect(decision.verb).toBe(action)
           }
 
           // when
-          // then — finished activities retain ask, amend and both steer targets.
+          // then — finished activities retain ask, amend and resume.
           await openRun('failed', true)
           await typeInstruction(page, 'Why did this fail?')
           await submit(page, 'ask', '/consult', {
@@ -343,35 +309,6 @@ test.skipIf(!browserTestsEnabled)(
           await submit(page, 'pick it up where it stopped', '/resume', {
             note: 'Continue with this note.',
           })
-          expect(
-            readFileSync(
-              join(data, 'sessions/failed/context_handoff/steering.md'),
-              'utf8',
-            ),
-          ).toContain('Continue with this note.')
-          for (const target of ['overwrite', 'branch'] as const) {
-            await typeInstruction(page, `Replay using ${target}.`)
-            await page
-              .getByRole('button', { name: 'steer from here…', exact: true })
-              .click()
-            await page
-              .getByRole('button', { name: 'cancel', exact: true })
-              .focus()
-            await page.keyboard.press('Enter')
-            expect(await page.locator('dialog[open]').count()).toBe(0)
-            await page
-              .getByRole('button', { name: 'steer from here…', exact: true })
-              .click()
-            const result = await submit(
-              page,
-              target === 'overwrite'
-                ? 'overwrite these activities rewrite their own documents; what they produced before is not kept'
-                : 'branch a new run, seeded from this one up to this activity; both outcomes stay readable',
-              '/steer',
-              { target, note: `Replay using ${target}.` },
-            )
-            expect(result.started).toBe(true)
-          }
           // Detached workers acknowledge arguments, rather than making a paid
           // model call. Wait for all eight launches before deleting the tree.
           const children = (await waitForChildren(receipt)).map((line) =>
@@ -381,13 +318,45 @@ test.skipIf(!browserTestsEnabled)(
             children.every(
               (argv) =>
                 argv[0]?.endsWith('/runtime/cli.ts') &&
-                ['run', 'ask', 'amend', 'steer'].includes(argv[1] ?? ''),
+                ['message', 'resume', 'ask', 'amend'].includes(argv[1] ?? ''),
             ),
           ).toBe(true)
-          expect(children.some((argv) => argv.includes('--overwrite'))).toBe(
-            true,
-          )
-          expect(children.some((argv) => argv.includes('--branch'))).toBe(true)
+          expect(children).toContainEqual([
+            realpathSync(join(runtime, 'cli.ts')),
+            'message',
+            'running',
+            '--kind',
+            'steer',
+            '--',
+            'Steer the running activity.',
+          ])
+          expect(children).toContainEqual([
+            realpathSync(join(runtime, 'cli.ts')),
+            'message',
+            'running',
+            '--kind',
+            'follow-up',
+            '--',
+            'Queue the follow-up.',
+          ])
+          expect(children).toContainEqual([
+            realpathSync(join(runtime, 'cli.ts')),
+            'resume',
+            'waiting',
+            '--decision',
+            'end',
+            '--detach',
+            '--',
+            'Keep the original payload.',
+          ])
+          expect(children).toContainEqual([
+            realpathSync(join(runtime, 'cli.ts')),
+            'resume',
+            'failed',
+            '--detach',
+            '--',
+            'Continue with this note.',
+          ])
         } finally {
           await browser.close()
         }

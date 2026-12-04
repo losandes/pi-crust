@@ -1,6 +1,5 @@
 import { expect, test } from 'bun:test'
-import { mkdtempSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type {
   TEnvelopeBase,
@@ -18,27 +17,51 @@ import { finishWaiting } from './run-activity-run'
  */
 const CAUTIOUS = 20
 
+import { EXIT, TRUST_DEFAULT } from '../../../../lib/contracts'
 import {
-  contextEnvelopeSchema,
-  EXIT,
-  TRUST_DEFAULT,
-} from '../../../../lib/contracts'
-import {
-  answerAsFact,
-  answerPath,
   blockingQuestions,
   decisionOptions,
-  decisionPath,
   gateReason,
-  parseApproveAfter,
   renderDecisionRequest,
   resumeInvocation,
   selfAnswered,
   selfAnsweredIn,
-  withDecisionAnswer,
   writeDecisionRequest,
 } from './human-gate'
-import { contextFor, gateFixture, work } from './human-gate-fixture.test'
+import { gateFixture } from './human-gate-fixture.test'
+
+test(
+  [
+    'given an escalating Activity',
+    'when writing its decision request',
+    'it should persist the rendered request in the handoff directory',
+  ].join(', '),
+  () => {
+    // given
+    using fixture = gateFixture()
+    const reason = {
+      kind: 'escalated' as const,
+      activity: 'plan',
+      questions: ['Which retention window is authorised?'],
+    }
+    // when
+    const path = writeDecisionRequest(
+      fixture.run.contextHandoffDir,
+      reason,
+      fixture.run.runId,
+    )
+    // then
+    expect(path).toBe(
+      join(fixture.run.contextHandoffDir, 'decision-request.md'),
+    )
+    expect(readFileSync(path, 'utf8')).toBe(
+      renderDecisionRequest(reason, fixture.run.runId),
+    )
+    expect(readFileSync(path, 'utf8')).toContain(
+      'Which retention window is authorised?',
+    )
+  },
+)
 
 /** A context envelope carrying questions, with sane defaults per question. */
 const envelope = (
@@ -81,37 +104,13 @@ test(
     const actual = gateReason({
       activity,
       envelope: envelope([{ question: 'what colour?', consequential: false }]),
-      approveAfter: [],
+      approvedAskers: [],
       hasSuccessor: true,
       trust: CAUTIOUS,
     })
 
     // then
     expect(actual).toBeUndefined()
-  },
-)
-
-test(
-  [
-    'given use-cases/human-gate::gateReason',
-    'when the developer asked to approve this stage',
-    'it should stop after it, not before it',
-  ].join(', '),
-  () => {
-    // given
-    const activity = 'design'
-
-    // when
-    const actual = gateReason({
-      activity,
-      envelope: envelope([]),
-      approveAfter: ['identify', 'design'],
-      hasSuccessor: true,
-      trust: CAUTIOUS,
-    })
-
-    // then — the named stage RAN; the chain stops before the next one
-    expect(actual).toEqual({ kind: 'requested', activity: 'design' })
   },
 )
 
@@ -132,7 +131,7 @@ test(
     const actual = gateReason({
       activity: 'identify',
       envelope: envelope(unresolved),
-      approveAfter: [],
+      approvedAskers: [],
       hasSuccessor: true,
       trust: CAUTIOUS,
     })
@@ -189,7 +188,7 @@ for (const hasSuccessor of [true, false]) {
       const actual = gateReason({
         activity: 'build',
         envelope: failed,
-        approveAfter: [],
+        approvedAskers: [],
         hasSuccessor,
         trust: TRUST_DEFAULT,
       })
@@ -223,86 +222,13 @@ test(
     const actual = gateReason({
       activity: 'build',
       envelope: failed,
-      approveAfter: [],
+      approvedAskers: [],
       hasSuccessor: true,
       trust: 100,
     })
 
     // then
     expect(actual).toBeUndefined()
-  },
-)
-
-for (const hasInput of [true, false]) {
-  test(
-    [
-      `given a person's answer ${hasInput ? 'alongside existing context' : 'before any input envelope'}`,
-      'when withDecisionAnswer prepares context twice',
-      'it should preserve existing facts and add the attributed answer exactly once without mutating input',
-    ].join(', '),
-    () => {
-      // given
-      using fixture = gateFixture()
-      const known = {
-        fact: 'The policy is configurable',
-        evidence: 'src/retention.ts:12',
-      }
-      const previous = hasInput ? work({ facts: [known] }) : undefined
-      const original = structuredClone(previous)
-      const ctx = {
-        ...contextFor(fixture.run),
-        previous,
-        upstream:
-          previous === undefined
-            ? []
-            : [{ activity: 'build', envelope: previous }],
-      }
-      const answer = 'Retain data for 90 days.'
-      writeFileSync(answerPath(fixture.run.contextHandoffDir), answer)
-
-      const withAnswer = withDecisionAnswer(
-        answerAsFact(fixture.run.contextHandoffDir, 'tester'),
-      )
-
-      // when
-      const actual = withAnswer(withAnswer(ctx))
-
-      // then
-      const expected = [
-        ...(hasInput ? [known] : []),
-        {
-          fact: answer,
-          evidence: `answered by tester in ${answerPath(fixture.run.contextHandoffDir)}`,
-        },
-      ]
-      expect(contextEnvelopeSchema.parse(actual.previous).facts).toEqual(
-        expected,
-      )
-      if (hasInput) {
-        expect(
-          contextEnvelopeSchema.parse(actual.upstream[0]?.envelope).facts,
-        ).toEqual(expected)
-      }
-      expect(previous).toEqual(original)
-    },
-  )
-}
-
-test(
-  [
-    'given use-cases/human-gate::parseApproveAfter',
-    'when the flag lists stages with stray whitespace',
-    'it should read the names and drop the gaps',
-  ].join(', '),
-  () => {
-    // given
-    const flag = ' identify , design ,, '
-
-    // when
-    const actual = parseApproveAfter(flag)
-
-    // then
-    expect(actual).toEqual(['identify', 'design'])
   },
 )
 
@@ -321,18 +247,13 @@ test(
     } as const
 
     // when
-    const actual = renderDecisionRequest(
-      reason,
-      'a1b2c3d4',
-      'crust run spec.md --approve-after plan --run-id a1b2c3d4 --resume',
-    )
+    const actual = renderDecisionRequest(reason, 'a1b2c3d4')
 
     // then
     expect(actual).toContain('how long is data retained?')
-    expect(actual).toContain('crust approve a1b2c3d4')
+    expect(actual).toContain('crust resume a1b2c3d4 --decision approve')
     expect(actual).toContain('Nothing is running')
-    // and the way back in, with the flags this run was launched with
-    expect(actual).toContain('--approve-after plan --run-id a1b2c3d4 --resume')
+    expect(actual).toContain('crust resume a1b2c3d4 --decision answer')
   },
 )
 
@@ -351,52 +272,12 @@ test(
     } as const
 
     // when
-    const actual = renderDecisionRequest(reason, 'a1b2c3d4', 'resume-line')
+    const actual = renderDecisionRequest(reason, 'a1b2c3d4')
 
     // then
     expect(actual).toContain('1. `design`')
     expect(actual).toContain('2. `build`')
     expect(actual).toContain('--trust-level')
-  },
-)
-
-test(
-  [
-    'given use-cases/human-gate::renderDecisionRequest',
-    'when the chain deadlocked',
-    'it should carry the detail explaining why',
-  ].join(', '),
-  () => {
-    // given
-    const reason = {
-      kind: 'deadlocked',
-      activity: 'revise',
-      detail: 'the dispute never resolved after three rounds',
-    } as const
-
-    // when
-    const actual = renderDecisionRequest(reason, 'a1b2c3d4', 'resume-line')
-
-    // then
-    expect(actual).toContain('the dispute never resolved after three rounds')
-  },
-)
-
-test(
-  [
-    'given use-cases/human-gate::renderDecisionRequest',
-    'when a stop was simply requested with --approve-after',
-    'it should still explain what happens next, with no special-cased reason',
-  ].join(', '),
-  () => {
-    // given
-    const reason = { kind: 'requested', activity: 'plan' } as const
-
-    // when
-    const actual = renderDecisionRequest(reason, 'a1b2c3d4', 'resume-line')
-
-    // then
-    expect(actual).toContain('You asked to approve this stage')
   },
 )
 
@@ -417,7 +298,7 @@ test(
       envelope: envelope([
         { question: 'should retention be 30 or 90 days?', consequential: true },
       ]),
-      approveAfter: [],
+      approvedAskers: [],
       hasSuccessor: false,
       trust: CAUTIOUS,
     })
@@ -430,37 +311,12 @@ test(
 
 test(
   [
-    'given use-cases/human-gate::gateReason',
-    'when the last stage is one you asked to approve',
-    'it should still stop',
-  ].join(', '),
-  () => {
-    // given — you asked to see that output before anything continued, and
-    // "nothing continued" is your answer to give, not the chain's
-    const activity = 'code-review'
-
-    // when
-    const actual = gateReason({
-      activity,
-      envelope: envelope([]),
-      approveAfter: ['code-review'],
-      hasSuccessor: false,
-      trust: CAUTIOUS,
-    })
-
-    // then
-    expect(actual?.kind).toBe('requested')
-  },
-)
-
-test(
-  [
     'given use-cases/human-gate::resumeInvocation',
     'when a run that was launched with flags stops at a gate',
     'it should repeat those flags in the command that picks it up',
   ].join(', '),
   () => {
-    // given — `--approve-after` is a property of the INVOCATION and is stored
+    // given — `--trust-level` is a property of the INVOCATION and is stored
     // nowhere, so a developer who resumes without it loses the gate they asked
     // for and finds out by the chain sailing past it
     const argv = [
@@ -468,8 +324,8 @@ test(
       '/runtime/cli.ts',
       'run',
       'specs/stats.md',
-      '--approve-after',
-      'plan',
+      '--trust-level',
+      '30',
     ]
 
     // when
@@ -477,7 +333,7 @@ test(
 
     // then
     expect(actual).toBe(
-      'crust run specs/stats.md --approve-after plan ' +
+      'crust run specs/stats.md --trust-level 30 ' +
         '--run-id 9afffac5 --resume',
     )
   },
@@ -575,7 +431,7 @@ test(
     const actual = gateReason({
       activity: 'design',
       envelope: reversible,
-      approveAfter: [],
+      approvedAskers: [],
       hasSuccessor: true,
       trust: 50,
     })
@@ -608,7 +464,7 @@ test(
     const actual = gateReason({
       activity: 'design',
       envelope: beyond,
-      approveAfter: [],
+      approvedAskers: [],
       hasSuccessor: true,
       trust: 90,
     })
@@ -636,37 +492,13 @@ test(
     const actual = gateReason({
       activity: 'design',
       envelope: unanswerable,
-      approveAfter: [],
+      approvedAskers: [],
       hasSuccessor: true,
       trust: 100,
     })
 
     // then
     expect(actual).toBeUndefined()
-  },
-)
-
-test(
-  [
-    'given use-cases/human-gate::gateReason',
-    'when trust is total but a gate was explicitly requested',
-    'it should still stop, because that gate is the person speaking',
-  ].join(', '),
-  () => {
-    // given — the dial governs what AGENTS decide; --approve-after is you
-    const clean = envelope([])
-
-    // when
-    const actual = gateReason({
-      activity: 'plan',
-      envelope: clean,
-      approveAfter: ['plan'],
-      hasSuccessor: true,
-      trust: 100,
-    })
-
-    // then
-    expect(actual?.kind).toBe('requested')
   },
 )
 
@@ -749,91 +581,13 @@ test(
     const actual = gateReason({
       activity: 'design',
       envelope: decided,
-      approveAfter: [],
+      approvedAskers: [],
       hasSuccessor: true,
       trust: TRUST_DEFAULT,
     })
 
     // then
     expect(actual).toBeUndefined()
-  },
-)
-
-test(
-  [
-    'given use-cases/human-gate::writeDecisionRequest',
-    'when a run stops',
-    'it should write the rendered request to the decision path and return it',
-  ].join(', '),
-  () => {
-    // given
-    const dir = mkdtempSync(join(tmpdir(), 'crust-human-gate-'))
-    const reason = { kind: 'requested', activity: 'plan' } as const
-
-    // when
-    const path = writeDecisionRequest(dir, reason, 'a1b2c3d4', 'resume-line')
-
-    // then
-    expect(path).toEqual(decisionPath(dir))
-    expect(Bun.file(path).size).toBeGreaterThan(0)
-  },
-)
-
-test(
-  [
-    'given use-cases/human-gate::answerAsFact',
-    'when no answer file exists yet',
-    'it should be undefined',
-  ].join(', '),
-  () => {
-    // given
-    const dir = mkdtempSync(join(tmpdir(), 'crust-human-gate-'))
-
-    // when
-    const actual = answerAsFact(dir, 'tester')
-
-    // then
-    expect(actual).toBeUndefined()
-  },
-)
-
-test(
-  [
-    'given use-cases/human-gate::answerAsFact',
-    'when the answer file is empty',
-    'it should be undefined, not a fact with nothing in it',
-  ].join(', '),
-  () => {
-    // given
-    const dir = mkdtempSync(join(tmpdir(), 'crust-human-gate-'))
-    writeFileSync(answerPath(dir), '   ')
-
-    // when
-    const actual = answerAsFact(dir, 'tester')
-
-    // then
-    expect(actual).toBeUndefined()
-  },
-)
-
-test(
-  [
-    'given use-cases/human-gate::answerAsFact',
-    'when a person answered',
-    'it should carry the text, attributed to who answered and where',
-  ].join(', '),
-  () => {
-    // given
-    const dir = mkdtempSync(join(tmpdir(), 'crust-human-gate-'))
-    writeFileSync(answerPath(dir), 'the retention window is 90 days')
-
-    // when
-    const actual = answerAsFact(dir, 'tester')
-
-    // then
-    expect(actual?.fact).toEqual('the retention window is 90 days')
-    expect(actual?.evidence).toContain('tester')
-    expect(actual?.evidence).toContain(answerPath(dir))
   },
 )
 
@@ -916,16 +670,19 @@ test(
   () => {
     // given
     const runId = 'a1b2c3d4'
-    const resume = 'crust run spec.md --run-id a1b2c3d4 --resume'
 
     // when
-    const actual = decisionOptions(runId, resume)
+    const actual = decisionOptions(runId, 'escalated')
 
     // then
-    expect(actual.join('\n')).toContain(`crust answer  ${runId}`)
-    expect(actual.join('\n')).toContain(`crust reject  ${runId}`)
-    expect(actual.join('\n')).toContain(`crust approve ${runId}`)
-    expect(actual.join('\n')).toContain(resume)
+    expect(actual.join('\n')).toContain(
+      `crust resume ${runId} --decision answer`,
+    )
+    expect(actual.join('\n')).toContain(`crust resume ${runId} --decision end`)
+    expect(actual.join('\n')).toContain(
+      `crust resume ${runId} --decision approve`,
+    )
+    expect(actual).toHaveLength(6)
   },
 )
 
@@ -958,12 +715,11 @@ for (const cause of ['uncommitted', 'forge'] as const) {
         refusal:
           cause === 'forge' ? 'git push failed: SSH agent unavailable' : '',
       }
-      const resume = resumeInvocation(process.argv, run.runId)
+
       const request = writeDecisionRequest(
         run.contextHandoffDir,
         reason,
         run.runId,
-        resume,
       )
       run.tracer.event({
         run_id: run.runId,
@@ -973,7 +729,7 @@ for (const cause of ['uncommitted', 'forge'] as const) {
       })
 
       // when
-      const actual = renderDecisionRequest(reason, run.runId, resume)
+      const actual = renderDecisionRequest(reason, run.runId)
       const exit = finishWaiting(run, request)
       const output = terminalOutput()
 
@@ -984,8 +740,8 @@ for (const cause of ['uncommitted', 'forge'] as const) {
       expect(actual).toContain('No answer is needed')
       expect(actual).toContain('1Password')
       expect(actual).toContain('your own signing configuration')
-      expect(actual).toContain(`\`\`\`bash\n${resume}\n\`\`\``)
-      expect(actual).toContain('repeats the flags')
+      expect(actual).toContain(`crust resume ${run.runId}`)
+      expect(actual).toContain('--decision end')
       if (cause === 'uncommitted') {
         expect(actual).toContain(
           'Nothing has been pushed and no pull request is open',
@@ -1000,14 +756,8 @@ for (const cause of ['uncommitted', 'forge'] as const) {
         expect(actual).toContain(reason.refusal)
         expect(actual).toContain('Nothing reached the forge')
       }
-      expect(actual).not.toContain('crust answer')
-      expect(actual).not.toContain('crust approve')
-      expect(actual).not.toContain('crust reject')
       expect(output).toContain(request)
-      expect(output).toContain(resume)
-      expect(output).not.toContain('crust answer')
-      expect(output).not.toContain('crust approve')
-      expect(output).not.toContain('crust reject')
+      expect(output).toContain(`crust resume ${run.runId}`)
     },
   )
 }

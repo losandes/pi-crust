@@ -404,7 +404,7 @@ const argsFor = (
   activities: undefined,
   lifecycle: undefined,
   models: undefined,
-  approveAfter: undefined,
+
   commit: undefined,
   stream: false,
   trustLevel: undefined,
@@ -789,7 +789,6 @@ for (const name of ['build', 'gh-pull-request']) {
           {
             ...freshArgs(configPath),
             models: `${name}=missing/model`,
-            approveAfter: 'prep',
           },
           [
             {
@@ -831,7 +830,7 @@ test(
     const configPath = configFor(
       dir,
       [
-        { name: 'prep', output: 'genericOutput', attempts: 1 },
+        { name: 'prep', output: 'buildOutput', attempts: 1 },
         { name: 'review', output: 'reviewOutput' },
         { name: 'build', output: 'buildOutput', model: 'missing/reviser' },
       ],
@@ -857,7 +856,6 @@ test(
         ...freshArgs(configPath),
         runId,
         models: 'build=openai/gpt-5@max,gh-pull-request=openai/gpt-5@low',
-        approveAfter: 'prep',
       },
       [
         {
@@ -876,6 +874,21 @@ test(
         summary: 'prepared it',
         artifacts: [],
         notes_for_next_agent: '',
+        facts: [],
+        decisions: [],
+        assumptions: [],
+        risks: [],
+        changed_files: [],
+        objective_met: { met: true, evidence: 'fixture' },
+        regress_to: { activity: '', because: '' },
+        unresolved: [
+          {
+            question: 'May I proceed?',
+            consequential: true,
+            beyond_this_run: true,
+            provisional_answer: '',
+          },
+        ],
       }),
       resolve,
       async () => false,

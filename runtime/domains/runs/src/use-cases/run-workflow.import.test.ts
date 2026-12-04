@@ -112,7 +112,7 @@ const fixture = () => {
     activities: undefined,
     lifecycle: undefined,
     models: undefined,
-    approveAfter: undefined,
+
     commit: 'false',
     stream: false,
     trustLevel: '100',

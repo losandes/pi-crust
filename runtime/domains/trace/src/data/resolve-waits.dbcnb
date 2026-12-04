@@ -1,0 +1,19 @@
+{
+  "cells": [
+    {
+      "kind": 1,
+      "languageId": "markdown",
+      "value": "The statement returns the human_gate_open and developer_note events of one run in insertion order, which resolveWaits folds into waits and the decisions recorded after each. The run_id predicate can use the prefix of idx_events_run_id_type, the index on events(run_id, type). No index covers name, so name is filtered on the rows read. Ordering by e.rowid can require a temporary sort. Run only against a database you are authorised to query."
+    },
+    {
+      "kind": 2,
+      "languageId": "sql",
+      "value": "SELECT e.name,\n  e.payload_json\nFROM events AS e\nWHERE e.run_id = 'sample-run'\n  AND e.name IN ('human_gate_open', 'developer_note')\nORDER BY e.rowid"
+    },
+    {
+      "kind": 2,
+      "languageId": "sql",
+      "value": "explain query plan\nSELECT e.name,\n  e.payload_json\nFROM events AS e\nWHERE e.run_id = 'sample-run'\n  AND e.name IN ('human_gate_open', 'developer_note')\nORDER BY e.rowid"
+    }
+  ]
+}

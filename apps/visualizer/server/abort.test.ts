@@ -20,6 +20,7 @@ for (const mode of [
   'raced',
   'timeout',
   'stopped-alive',
+  'post-refused',
 ] as const) {
   test(
     [
@@ -57,6 +58,10 @@ for (const mode of [
         },
         post: () => {
           calls.add('post')
+          return Promise.resolve({
+            ok: mode !== 'post-refused',
+            output: 'command refused',
+          })
         },
         record: (_id, entry) => {
           expect(entry.at).toBe(new Date(0).toISOString())
@@ -88,9 +93,11 @@ for (const mode of [
               ? 'process is gone'
               : mode === 'unknown'
                 ? 'no live process'
-                : mode === 'raced'
-                  ? 'ended on its own'
-                  : '5 seconds',
+                : mode === 'post-refused'
+                  ? 'command refused'
+                  : mode === 'raced'
+                    ? 'ended on its own'
+                    : '5 seconds',
         )
       }
       expect(clock.time).toBeLessThanOrEqual(STOP_BOUND_MS)

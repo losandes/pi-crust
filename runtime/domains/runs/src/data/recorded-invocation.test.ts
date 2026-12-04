@@ -49,7 +49,7 @@ test(
     using f = fixture()
     const invocation = {
       command: 'gh-issue',
-      argv: ['two word prompt', '--approve-after', 'plan'],
+      argv: ['two word prompt', '--trust-level', '30'],
       cwd: '/repo',
     }
     writeFileSync(join(f.root, 'invocation.json'), JSON.stringify(invocation))

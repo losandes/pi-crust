@@ -26,15 +26,6 @@ export type TCliArgs = Readonly<{
   /** Per-activity model and thinking overrides, for this run only. */
   models: string | undefined
   /**
-   * Stages after which the run stops and waits for you, comma-separated.
-   *
-   * Opt-in, never opt-out: a run with no flag behaves exactly as it did
-   * before. `--approve-after` rather than `--gate`, because a gate does not
-   * say which side of the stage it falls on — the named stage RUNS, and the
-   * chain stops before the next one begins.
-   */
-  approveAfter: string | undefined
-  /**
    * `--commit false`, and nothing else.
    *
    * Delivery is a property of each Activity: one that declares

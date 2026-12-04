@@ -12,6 +12,8 @@ const payloadSchema = z.object({
     'approve',
     'reject',
     'answer',
+    'end',
+    'message',
     'resume',
     'steer',
     'amend',
@@ -36,6 +38,8 @@ const statedAction = (
     approve: 'approved the run to continue',
     reject: 'rejected the work and sent it back',
     answer: 'answered the question',
+    end: 'ended the run',
+    message: 'sent a message to the working agent',
     resume: 'resumed the run',
     abort: 'aborted the run',
     steer:

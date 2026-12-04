@@ -11,7 +11,7 @@ import { RunControls } from './RunControls'
  * RunControls.decision-prop.test.ts proves the gh-72 fix itself — the
  * `sendDecision` prop is called instead of an import. This file covers the
  * rest of what RunControls does: the running/consult/finished states, the
- * abort confirm dialog, the steer dialog's overwrite/branch outcomes, and
+ * abort confirm dialog and
  * the token-refusal field — none of which the domain-graph edge concerned.
  */
 
@@ -64,7 +64,6 @@ const mount = async (
     consultStep?: string
     onConsultSent?: (mode: 'ask' | 'amend', question: string) => void
     onMessageSent?: (kind: 'steer' | 'follow_up', text: string) => void
-    replaying?: readonly string[]
     standalone?: boolean
   }>,
   api?: Readonly<{ url: string }>,
@@ -355,12 +354,60 @@ test(
   },
 )
 
+test(
+  [
+    'given a waiting run at delivery',
+    'when resuming without a decision',
+    'it should post the note through resume and explain the delivery-only limit',
+  ].join(', '),
+  async () => {
+    // given
+    await using api = await serveApi(200, {})
+    await using mounted = await mount(
+      { runId: 'delivery', status: 'waiting', workspace: 'alpha' },
+      api,
+    )
+    const button = findButton(mounted.container, 'resume without a decision')
+    // when
+    await click(button)
+    // then
+    expect(button?.title).toBe(
+      'Only a run waiting at delivery accepts this — it retries delivery.',
+    )
+    await shows(mounted.container, 'resuming — delivery will be retried')
+    expect(api.requests).toEqual([
+      {
+        url: '/api/sessions/delivery/resume?workspace=alpha',
+        body: { note: '' },
+      },
+    ])
+  },
+)
+
+test(
+  [
+    'given a waiting run with no text',
+    'when answering',
+    'it should require the answer before sending',
+  ].join(', '),
+  async () => {
+    // given
+    await using mounted = await mount({ runId: 'waiting', status: 'waiting' })
+    // when
+    await click(findButton(mounted.container, 'answer'))
+    // then
+    expect(mounted.container.textContent).toContain(
+      'Write what you want to say before you answer.',
+    )
+  },
+)
+
 // --- waiting -----------------------------------------------------------
 
 test(
   [
     'given RunControls for a run waiting on a gate, with text typed in',
-    'when "answer and continue" is pressed',
+    'when "answer" is pressed',
     'it should call the injected sendDecision with the answer action and the typed text',
   ].join(', '),
   async () => {
@@ -383,7 +430,7 @@ test(
     await type(container.querySelector('textarea'), 'option B')
 
     // when
-    await click(findButton(container, 'answer and continue'))
+    await click(findButton(container, 'answer'))
 
     // then
     await shows(container, 'answered — the run is continuing')
@@ -394,8 +441,8 @@ test(
 test(
   [
     'given RunControls for a run waiting on a gate, with text typed in',
-    'when "reject and send back" is pressed',
-    'it should call the injected sendDecision with the reject action',
+    'when "end" is pressed',
+    'it should call the injected sendDecision with the end action',
   ].join(', '),
   async () => {
     // given
@@ -417,21 +464,19 @@ test(
     await type(container.querySelector('textarea'), 'do it differently')
 
     // when
-    await click(findButton(container, 'reject and send back'))
+    await click(findButton(container, 'end'))
 
     // then
-    await shows(container, 'sent back — the stage will redo its work')
-    expect(calls).toEqual([
-      ['run-w2', 'reject', 'do it differently', undefined],
-    ])
+    await shows(container, 'ended — the run is not accepted')
+    expect(calls).toEqual([['run-w2', 'end', 'do it differently', undefined]])
   },
 )
 
 test(
   [
     'given RunControls for a run waiting on a gate, with no text typed',
-    'when "reject and send back" is pressed',
-    'it should show the write-something problem rather than calling sendDecision',
+    'when "end" is pressed',
+    'it should send end without requiring text',
   ].join(', '),
   async () => {
     // given
@@ -452,13 +497,11 @@ test(
     const { container } = mounted
 
     // when
-    await click(findButton(container, 'reject and send back'))
+    await click(findButton(container, 'end'))
 
     // then
-    expect(container.textContent).toContain(
-      'Write what you want to say before you reject.',
-    )
-    expect(calls).toEqual([])
+    await shows(container, 'ended — the run is not accepted')
+    expect(calls).toEqual([['run-w3', 'end', '', undefined]])
   },
 )
 
@@ -605,63 +648,6 @@ test(
   },
 )
 
-test(
-  [
-    'given RunControls for a successful (not failed) run, with activities to replay',
-    'when "steer from here\u2026" is pressed with no text typed',
-    'it should show the write-something problem and never open the steer dialog',
-  ].join(', '),
-  async () => {
-    // given
-    await using api = await serveApi(200, {})
-    await using mounted = await mount(
-      {
-        runId: 'run-c4',
-        status: 'success',
-        consultStep: 'build',
-        replaying: ['plan', 'build'],
-      },
-      api,
-    )
-    const { container } = mounted
-
-    // when
-    await click(findButton(container, 'steer from here'))
-
-    // then
-    expect(container.textContent).toContain(
-      'Write what you want to say before you steer.',
-    )
-    expect(container.querySelectorAll('dialog')[1]?.open ?? false).toBe(false)
-  },
-)
-
-test(
-  [
-    'given RunControls for a successful run, with nothing left to replay',
-    'when it is rendered',
-    'it should disable "steer from here\u2026"',
-  ].join(', '),
-  async () => {
-    // given
-    // when
-    await using api = await serveApi(200, {})
-    await using mounted = await mount(
-      {
-        runId: 'run-c5',
-        status: 'success',
-        consultStep: 'build',
-        replaying: [],
-      },
-      api,
-    )
-    const { container } = mounted
-
-    // then
-    expect(findButton(container, 'steer from here')?.disabled).toBe(true)
-  },
-)
-
 // --- finished, consult, failed -----------------------------------------
 
 test(
@@ -727,132 +713,6 @@ test(
     )
     expect(api.requests[0]?.body).toEqual({ note: 'watch the flaky step' })
     expect(container.textContent).toContain('standing')
-  },
-)
-
-test(
-  [
-    'given RunControls for a failed run, with activities to replay and text typed',
-    'when "steer from here\u2026" is pressed and then "overwrite" is chosen',
-    'it should POST an overwrite steer and show the overwrite banner',
-  ].join(', '),
-  async () => {
-    // given
-    await using api = await serveApi(200, {})
-    await using mounted = await mount(
-      {
-        runId: 'run-f4',
-        status: 'fail',
-        consultStep: 'build',
-        replaying: ['plan', 'build'],
-      },
-      api,
-    )
-    const { container } = mounted
-    await type(container.querySelector('textarea'), 'fix the flaky assertion')
-
-    // when
-    await click(findButton(container, 'steer from here'))
-    const dialogs = container.querySelectorAll('dialog')
-    const steerDialog = Array.from(dialogs).find((dialog) => dialog.open)
-    expect(steerDialog).toBeTruthy()
-    await click(
-      Array.from(steerDialog?.querySelectorAll('button') ?? []).find((button) =>
-        button.textContent?.startsWith('overwrite'),
-      ),
-    )
-
-    // then
-    await shows(container, 'steering sent — these activities are running again')
-    expect(api.requests[0]?.url).toBe(
-      '/api/sessions/run-f4/activities/build/steer',
-    )
-    expect(api.requests[0]?.body).toEqual({
-      target: 'overwrite',
-      note: 'fix the flaky assertion',
-    })
-    expect(container.textContent).toContain(
-      'steering sent \u2014 these activities are running again',
-    )
-    expect(steerDialog?.open).toBe(false)
-  },
-)
-
-test(
-  [
-    'given RunControls for a failed run, with activities to replay and text typed',
-    'when "steer from here\u2026" is pressed and then "branch" is chosen',
-    'it should POST a branch steer and render a link to the new run\u2019s id the server returned',
-  ].join(', '),
-  async () => {
-    // given
-    await using api = await serveApi(200, { branch_run_id: 'run-f5-branch' })
-    await using mounted = await mount(
-      {
-        runId: 'run-f5',
-        status: 'fail',
-        consultStep: 'build',
-        workspace: 'alpha',
-        replaying: ['plan', 'build'],
-      },
-      api,
-    )
-    const { container } = mounted
-    await type(container.querySelector('textarea'), 'branch it')
-    await click(findButton(container, 'steer from here'))
-    const steerDialog = Array.from(container.querySelectorAll('dialog')).find(
-      (dialog) => dialog.open,
-    )
-
-    // when
-    await click(
-      Array.from(steerDialog?.querySelectorAll('button') ?? []).find((button) =>
-        button.textContent?.startsWith('branch'),
-      ),
-    )
-
-    // then
-    await shows(container, 'branching — a new run is starting')
-    expect(container.textContent).toContain(
-      'branching \u2014 a new run is starting',
-    )
-    const link = container.querySelector('a')
-    expect(link?.textContent).toContain('run-f5-branch')
-    expect(link?.getAttribute('href')).toBe('#/alpha:run-f5-branch')
-  },
-)
-
-test(
-  [
-    'given RunControls, after a steer dialog is opened',
-    'when its cancel button is pressed',
-    'it should close the dialog without calling fetch',
-  ].join(', '),
-  async () => {
-    // given
-    await using api = await serveApi(200, {})
-    await using mounted = await mount(
-      {
-        runId: 'run-f6',
-        status: 'fail',
-        consultStep: 'build',
-        replaying: ['build'],
-      },
-      api,
-    )
-    const { container } = mounted
-    await type(container.querySelector('textarea'), 'note')
-    await click(findButton(container, 'steer from here'))
-    const steerDialog = Array.from(container.querySelectorAll('dialog')).find(
-      (dialog) => dialog.open,
-    )
-
-    // when
-    await click(steerDialog?.querySelector('button'))
-
-    // then
-    expect(api.requests).toEqual([])
-    expect(steerDialog?.open).toBe(false)
   },
 )
 

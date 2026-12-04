@@ -4,6 +4,24 @@ import run from '../run'
 import { defineArgs } from './arg-specs'
 import { renderEntry, renderUsage } from './render-usage'
 
+test(
+  [
+    'given an explicit syntax',
+    'when rendering usage and help',
+    'it should print that syntax verbatim',
+  ].join(', '),
+  () => {
+    // given
+    const explicit = { ...command, usage: '<id> [<text> | --file <path>]' }
+    // when
+    const usage = renderUsage(explicit)
+    const entry = renderEntry(explicit)
+    // then
+    expect(usage).toBe('usage: crust sample <id> [<text> | --file <path>]')
+    expect(entry).toContain('  crust sample <id> [<text> | --file <path>]')
+  },
+)
+
 const command = {
   name: 'sample',
   group: 'running work',

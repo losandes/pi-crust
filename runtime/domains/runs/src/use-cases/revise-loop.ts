@@ -356,7 +356,7 @@ export const runReviseLoop = (
     options: Readonly<Partial<TActivityOptions>>
     ctx: TActivityContext
     fallbackReason: string
-    approveAfter?: readonly string[]
+    approvedAskers?: readonly string[]
     onWaiting?: (waiting: TWaiting) => void
     /** the run's one budget; the loop spends from it like everything else */
     ledger?: TAttemptLedger
@@ -567,7 +567,7 @@ export const runReviseLoop = (
       },
       ledger,
       cause: reviseCause(attempt),
-      approveAfter: params.approveAfter ?? [],
+      approvedAskers: params.approvedAskers ?? [],
       onWaiting,
       trust: run.trust,
       hasSuccessor: true,
@@ -599,7 +599,7 @@ export const runReviseLoop = (
       start: { ...revised, feedback: [] },
       ledger,
       cause: reReviewCause(attempt),
-      approveAfter: params.approveAfter ?? [],
+      approvedAskers: params.approvedAskers ?? [],
       onWaiting,
       trust: run.trust,
     })

@@ -11,12 +11,10 @@
  *   50-90      a consequential question stops the run only when the answer is
  *              IRREVERSIBLE; otherwise the stage answers provisionally, says
  *              so, and the run reports it at the end (the default)
- *   100        nothing stops the run unless a person asked it to
+ *   100        questions never stop the run
  *
- * `--approve-after` is unaffected at every level, including 100. The dial is
- * about what AGENTS may decide for themselves; an explicit gate is about what
- * YOU want to see, and collapsing the two would let a trust setting silently
- * disable a flag somebody typed.
+ * The dial governs what agents may decide for themselves. Acceptance and
+ * delivery can still require a person at any trust level.
  *
  * Reversibility, not importance, is the test. A schema, a migration, a
  * a deployment and a push are beyond it. A document about either is not.

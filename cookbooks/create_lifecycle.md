@@ -35,6 +35,6 @@ crust run "the request" --lifecycle quick
 
 Starting a run executes agents. Listing the declaration does not.
 
-A Stage is addressable with `--approve-after stage:accept`. Inside a concurrent Stage, an Activity approval point waits for its siblings before stopping. Stage names must be unique within a lifecycle, and one Stage cannot name the same Activity twice.
+Inside a concurrent Stage, an Activity that escalates a question waits for its siblings before the run stops. Stage names must be unique within a lifecycle, and one Stage cannot name the same Activity twice.
 
 A later layer can replace a description without replacing stages, but any `stages` list replaces the earlier list whole. See [Update a Lifecycle](update_lifecycle.md), and [Importing referenced work](../references/handoff.md#importing-referenced-work) for the engine-only `import` step.

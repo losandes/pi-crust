@@ -2,7 +2,7 @@
  * Turning a set of answers into the command pi-crust would have been typed.
  *
  * `please` exists because the flags are learnable but not memorable: a
- * lifecycle, a trust level, a delivery mode and an approval point is four
+ * lifecycle, a trust level and a delivery mode are separate
  * decisions, and the cost of getting one wrong is a run you have to kill. A
  * menu makes each decision visible with its options beside it.
  *
@@ -13,11 +13,8 @@
  */
 
 import { crustArgv } from '../../domains/runs'
-import { TRUST_DEFAULT } from '../../lib/contracts/index'
-import answer from '../answer'
-import approve from '../approve'
+import { type TDecision, TRUST_DEFAULT } from '../../lib/contracts/index'
 import operator from '../operator'
-import reject from '../reject'
 import run from '../run'
 
 /**
@@ -86,10 +83,6 @@ export const TRUST_CHOICES: readonly TTrustChoice[] = [
 /**
  * Everything a new run needs, as a menu collects it.
  *
- * `approveAfter` empty means "do not stop anywhere extra" — the gates the
- * lifecycle itself defines still apply. It is not optional in the type,
- * because a wizard always has an answer for every question it asked, even if
- * the answer is "none".
  */
 export type TRunRequest = Readonly<{
   /** the Lifecycle chosen by name, or '' when Activities were picked */
@@ -121,15 +114,14 @@ export type TRunRequest = Readonly<{
    * registry could have predicted.
    */
   commit: boolean
-  approveAfter: string
   stream: boolean
 }>
 
 /** What to do with a run that is already waiting on a person. */
 export type TResumeRequest = Readonly<{
   runId: string
-  verb: 'approve' | 'reject' | 'answer'
-  note: string
+  decision: TDecision | undefined
+  text: string
 }>
 
 /**
@@ -167,9 +159,6 @@ export const runArgv = (request: TRunRequest): readonly string[] => {
       ? []
       : ['--trust-level', String(request.trustLevel)]),
     ...(request.commit ? [] : ['--commit', 'false']),
-    ...(request.approveAfter === ''
-      ? []
-      : ['--approve-after', request.approveAfter]),
     ...(request.stream ? ['--stream'] : []),
   ])
 }
@@ -177,13 +166,13 @@ export const runArgv = (request: TRunRequest): readonly string[] => {
 /**
  * The argv for answering a run that is waiting.
  *
- * Approve, reject and answer are three recipes, one per verb, each taking the
- * run id first, so the verb IS the recipe name.
+ * One resume command carries the decision and optional context.
  */
 export const resumeArgvFor = (request: TResumeRequest): readonly string[] =>
-  crustArgv({ approve, reject, answer }[request.verb].name, [
+  crustArgv('resume', [
     request.runId,
-    ...(request.note === '' ? [] : ['--note', request.note]),
+    ...(request.decision === undefined ? [] : ['--decision', request.decision]),
+    ...(request.text === '' ? [] : ['--', request.text]),
   ])
 
 export const dispatchArgv = (argv: readonly string[]): readonly string[] =>

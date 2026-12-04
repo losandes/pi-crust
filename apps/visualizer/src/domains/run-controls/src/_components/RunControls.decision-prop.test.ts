@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeAll, expect, test } from 'bun:test'
+import { expect, test } from 'bun:test'
 import { GlobalRegistrator } from '@happy-dom/global-registrator'
 import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -20,33 +20,16 @@ import { RunControls } from './RunControls'
  * this environment (happy-dom + React 19's controlled-input event dispatch
  * did not deliver a synthetic `input`/`change` event through `act()` in
  * manual testing here), so these tests exercise the one decision action that
- * needs no typed text first: "continue without answering" (the `approve`
+ * needs no typed text first: "approve" (the `approve`
  * action). That is enough to prove the prop is wired end to end; the
- * `answer`/`reject` literals sit beside `approve` in the same handler style
+ * `answer`/`end` literals sit beside `approve` in the same handler style
  * in RunControls.tsx and are covered at the import level by
  * architecture.test.ts's domain-graph check.
  */
 
-beforeAll(() => {
-  GlobalRegistrator.register()
-})
-
-afterAll(async () => {
-  await GlobalRegistrator.unregister()
-})
-
-let originalConsoleError: typeof console.error
-
-afterEach(() => {
-  // biome-ignore lint/plugin/no-object-mutation: console.error is the external seam these tests stub; this is the adapter that owns the assignment
-  console.error = originalConsoleError
-})
-
-originalConsoleError = console.error
-
 type TSendDecisionCall = readonly [
   runId: string,
-  action: 'approve' | 'reject' | 'answer',
+  action: 'approve' | 'answer' | 'end',
   text: string,
   workspace: string | undefined,
 ]
@@ -58,12 +41,13 @@ const mount = async (
     workspace?: string
     sendDecision: (
       runId: string,
-      action: 'approve' | 'reject' | 'answer',
+      action: 'approve' | 'answer' | 'end',
       text: string,
       workspace?: string,
     ) => Promise<TWriteResult>
   }>,
-): Promise<HTMLDivElement> => {
+): Promise<Readonly<{ container: HTMLDivElement }> & AsyncDisposable> => {
+  GlobalRegistrator.register()
   const container = document.createElement('div')
   document.body.appendChild(container)
   const root = createRoot(container)
@@ -73,7 +57,17 @@ const mount = async (
     root.render(createElement(RunControls, props))
   })
 
-  return container
+  return {
+    container,
+    [Symbol.asyncDispose]: async () => {
+      // biome-ignore lint/suspicious/useAwait: act flushes the synchronous unmount
+      await act(async () => {
+        root.unmount()
+      })
+      container.remove()
+      await GlobalRegistrator.unregister()
+    },
+  }
 }
 
 const findButton = (
@@ -87,7 +81,7 @@ const findButton = (
 test(
   [
     'given RunControls for a run that is waiting on a gate',
-    'when "continue without answering" is pressed',
+    'when "approve" is pressed',
     'it should call the injected sendDecision with the approve action, empty text and the given workspace',
   ].join(', '),
   async () => {
@@ -95,7 +89,7 @@ test(
     const calls: TSendDecisionCall[] = []
     const sendDecision = (
       runId: string,
-      action: 'approve' | 'reject' | 'answer',
+      action: 'approve' | 'answer' | 'end',
       text: string,
       workspace?: string,
     ): Promise<TWriteResult> => {
@@ -103,15 +97,16 @@ test(
       calls.push([runId, action, text, workspace])
       return Promise.resolve({ ok: true, data: {} })
     }
-    const container = await mount({
+    await using mounted = await mount({
       runId: 'run-waiting-1',
       status: 'waiting',
       workspace: 'alpha',
       sendDecision,
     })
+    const { container } = mounted
 
     // when
-    const button = findButton(container, 'continue without answering')
+    const button = findButton(container, 'approve')
     expect(button).not.toBeNull()
     // biome-ignore lint/suspicious/useAwait: act's own scheduling flushes the state updates the click and the settled promise trigger, not an await in this body
     await act(async () => {
@@ -126,19 +121,20 @@ test(
 test(
   [
     'given RunControls for a run that is waiting on a gate, and a sendDecision that resolves refused',
-    'when "continue without answering" is pressed and the promise settles',
+    'when "approve" is pressed and the promise settles',
     'it should surface the problem text sendDecision returned, proving the component reacts to what the injected call settles with',
   ].join(', '),
   async () => {
     // given
     const sendDecision = (): Promise<TWriteResult> =>
       Promise.resolve({ ok: false, problem: 'the gate is already closed' })
-    const container = await mount({
+    await using mounted = await mount({
       runId: 'run-waiting-2',
       status: 'waiting',
       sendDecision,
     })
-    const button = findButton(container, 'continue without answering')
+    const { container } = mounted
+    const button = findButton(container, 'approve')
 
     // when
     // biome-ignore lint/suspicious/useAwait: act's own scheduling flushes the state update the settled promise triggers, not an await in this body
@@ -165,7 +161,7 @@ test(
     const calls: TSendDecisionCall[] = []
     const sendDecision = (
       runId: string,
-      action: 'approve' | 'reject' | 'answer',
+      action: 'approve' | 'answer' | 'end',
       text: string,
       workspace?: string,
     ): Promise<TWriteResult> => {
@@ -175,7 +171,7 @@ test(
     }
 
     // when
-    await mount({
+    await using _mounted = await mount({
       runId: 'run-running-1',
       status: 'running',
       sendDecision,
