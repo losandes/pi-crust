@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test'
 import { createServer } from 'node:http'
 import { text as requestText } from 'node:stream/consumers'
 import { GlobalRegistrator } from '@happy-dom/global-registrator'
-import { act, createElement } from 'react'
+import { act, type ComponentProps, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { TWriteResult } from '@/lib/api-client'
 import { RunControls } from './RunControls'
@@ -65,6 +65,7 @@ const mount = async (
     onConsultSent?: (mode: 'ask' | 'amend', question: string) => void
     onMessageSent?: (kind: 'steer' | 'follow_up', text: string) => void
     standalone?: boolean
+    sendDecision?: ComponentProps<typeof RunControls>['sendDecision']
   }>,
   api?: Readonly<{ url: string }>,
 ): Promise<Readonly<{ container: HTMLDivElement }> & AsyncDisposable> => {
@@ -138,6 +139,45 @@ const type = async (textarea: Element | null, value: string): Promise<void> => {
     onChange.onChange({ target: { value } })
   })
 }
+
+for (const text of ['', 'Repair retry'])
+  for (const refused of [false, true])
+    test(
+      [
+        'given a waiting run',
+        `when rejecting with "${text}" and refusal ${refused}`,
+        'it should send the typed text unchanged and show the command result',
+      ].join(', '),
+      async () => {
+        // given
+        let calls: readonly unknown[] = []
+        await using mounted = await mount({
+          runId: 'one',
+          status: 'waiting',
+          workspace: 'alpha',
+          sendDecision: (...args) => {
+            calls = [...calls, args]
+            return Promise.resolve(
+              refused
+                ? { ok: false, problem: 'reject needs text at a plan wait' }
+                : { ok: true, data: {} },
+            )
+          },
+        })
+        if (text !== '')
+          await type(mounted.container.querySelector('textarea'), text)
+        // when
+        await click(findButton(mounted.container, 'reject'))
+        // then
+        expect(calls).toEqual([['one', 'reject', text, 'alpha']])
+        await shows(
+          mounted.container,
+          refused
+            ? 'reject needs text at a plan wait'
+            : 'rejected — the run is revising',
+        )
+      },
+    )
 
 // --- running ---------------------------------------------------------------
 

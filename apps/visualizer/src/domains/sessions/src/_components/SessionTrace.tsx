@@ -15,6 +15,7 @@ import {
   deriveFailedAttempts,
   deriveRegressions,
   failedAttemptTitle,
+  isEngineerReject,
   REGRESSION_GLYPH,
   regressionFor,
   regressionTitle,
@@ -586,14 +587,14 @@ export const createSessionTrace =
                               <span
                                 className={cx(
                                   'flex-none',
-                                  regression
+                                  regression || isEngineerReject(activityRun)
                                     ? 'text-warn'
                                     : failedAttempt
                                       ? STATUS_TONES.fail
                                       : STATUS_TONES[activityRun.status ?? ''],
                                 )}
                               >
-                                {regression
+                                {regression || isEngineerReject(activityRun)
                                   ? REGRESSION_GLYPH
                                   : failedAttempt
                                     ? STATUS_GLYPH.fail

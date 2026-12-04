@@ -475,6 +475,13 @@ test(
         const button = block(container, action)
         expect(button).toBeDefined()
         expect(button?.title.startsWith(`${action} — success`)).toBe(true)
+        expect(mark(container, action)?.textContent).toBe(
+          action === 'reject' ? '↶' : '✓',
+        )
+        if (action === 'reject')
+          expect(button?.title).toContain(
+            'rejected the work and sent plan back',
+          )
         expect(button?.parentElement).toBe(request?.parentElement)
         expect(
           Number.parseFloat(button?.style.width ?? ''),

@@ -72,7 +72,7 @@ export const RunControls = ({
    */
   sendDecision: (
     runId: string,
-    action: 'approve' | 'answer' | 'end',
+    action: 'approve' | 'answer' | 'reject' | 'end',
     text: string,
     workspace?: string,
   ) => Promise<TWriteResult>
@@ -275,6 +275,19 @@ export const RunControls = ({
               }
             >
               answer
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              className={cx(BUTTON, ACTION.secondary)}
+              onClick={() =>
+                act(
+                  () => sendDecision(runId, 'reject', text, workspace),
+                  'rejected — the run is revising',
+                )
+              }
+            >
+              reject
             </button>
             <button
               type="button"

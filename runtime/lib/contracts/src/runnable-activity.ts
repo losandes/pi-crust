@@ -20,6 +20,7 @@ import type { TActivityRunParams } from './activity-run'
 import type { TEnvelopeBase } from './envelope'
 import type { TGate } from './gate'
 import type { TActivityRunHandle, TRun } from './run'
+import type { TRejection } from './steering'
 
 /** What a activity is handed. Folded forward by `runActivities`, never mutated. */
 /** One upstream result, with the Activity that produced it. */
@@ -29,6 +30,7 @@ export type TUpstream = Readonly<{
 }>
 
 export type TActivityContext = Readonly<{
+  rejection?: TRejection
   run: TRun
   prompt: string
   /**

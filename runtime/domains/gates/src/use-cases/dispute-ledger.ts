@@ -35,6 +35,7 @@ import { normalise } from '../typedefs/dispute'
  * one that never will.
  */
 export const roundRecordSchema = z.object({
+  person: z.object({ from: z.string(), at: z.string() }).optional(),
   round: z.number().int().positive(),
   blocking: z.array(z.string()),
   evidence: z.record(z.string(), z.string()),
@@ -47,6 +48,7 @@ export const roundRecordSchema = z.object({
 export const ledgerSchema = z.array(roundRecordSchema)
 
 export type TRoundRecord = Readonly<{
+  person?: Readonly<{ from: string; at: string }> | undefined
   /** 1 is the chain's own review, 2 the first re-review, ... */
   round: number
   /** normalised blocking items, in the order the reviewer gave them */
@@ -60,6 +62,32 @@ export type TRoundRecord = Readonly<{
   /** each reviewer and its own blocking items; absent in older ledgers */
   reviewers?: Readonly<Record<string, readonly string[]>> | undefined
 }>
+
+export const personRound = (
+  params: Readonly<{ round: number; text: string; from: string; at: string }>,
+): TRoundRecord => ({
+  round: params.round,
+  blocking: [normalise(params.text)],
+  evidence: { [normalise(params.text)]: '' },
+  disputes: {},
+  changed: 0,
+  reviewers: { [params.from]: [params.text] },
+  person: { from: params.from, at: params.at },
+})
+
+export const personFindingsOwed = (
+  rounds: readonly TRoundRecord[],
+): readonly string[] => {
+  const last = rounds.at(-1)
+  return last?.person === undefined
+    ? []
+    : Object.values(last.reviewers ?? {}).flat()
+}
+
+export const lastAgentRound = (
+  rounds: readonly TRoundRecord[],
+): TRoundRecord | undefined =>
+  rounds.findLast((record) => record.person === undefined)
 
 const evidenceFor = (review: TReviewOutput, blocking: string): string => {
   const match = review.findings.find(

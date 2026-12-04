@@ -5,6 +5,10 @@ import { ts } from '@/lib/format'
 import type { ActivityRun } from '../typedefs/activity-run'
 import { requestText } from './activity-run-facts'
 
+export const isEngineerReject = (
+  activityRun: Readonly<Pick<ActivityRun, 'kind' | 'name'>>,
+): boolean => activityRun.kind === 'engineer' && activityRun.name === 'reject'
+
 export const ENGINEER_BLOCK_PREFIX = 'engineer:'
 const EVENT_NAME = 'engineer_action'
 const payloadSchema = z.object({
@@ -36,7 +40,10 @@ const statedAction = (
 ): string =>
   ({
     approve: 'approved the run to continue',
-    reject: 'rejected the work and sent it back',
+    reject:
+      activity === ''
+        ? 'rejected the work and sent it back'
+        : `rejected the work and sent ${activity} back`,
     answer: 'answered the question',
     end: 'ended the run',
     message: 'sent a message to the working agent',

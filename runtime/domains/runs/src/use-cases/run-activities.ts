@@ -162,6 +162,7 @@ const runStep = (
   params: Readonly<{
     cause: string
     feedback: readonly string[]
+    rejection?: TActivityContext['rejection']
     moments?: TMoments
   }>,
 ): Promise<TRan> => {
@@ -170,8 +171,14 @@ const runStep = (
    * enforcement uses it to attribute a write by the path it landed on rather
    * than by the window it landed in.
    */
+  const { rejection } = params
   const given: TActivityContext = {
     ...ctx,
+    ...(rejection !== undefined &&
+    rejection.kind !== 'acceptance' &&
+    rejection.activity === activity.name
+      ? { rejection }
+      : {}),
     cohort:
       unit.strategy === 'concurrent'
         ? unit.activities
@@ -211,6 +218,7 @@ const runUnit = async (
   params: Readonly<{
     ledger: TAttemptLedger
     cause: string
+    rejection?: TActivityContext['rejection']
     moments?: TMoments
     pending?: ReadonlyMap<
       string,
@@ -221,6 +229,9 @@ const runUnit = async (
   const one = (activity: TActivity): Promise<TRan> =>
     runStep(run, unit, ctx, activity, params.ledger, {
       cause: params.pending?.get(activity.instance)?.cause ?? params.cause,
+      ...(params.rejection === undefined
+        ? {}
+        : { rejection: params.rejection }),
       feedback: [
         ...ctx.feedback,
         ...(params.pending?.get(activity.instance)?.violations ?? []),
@@ -316,6 +327,7 @@ const retry =
       ctx: TActivityContext
       ledger: TAttemptLedger
       moments: TMoments | undefined
+      rejection?: TActivityContext['rejection']
     }>,
   ) =>
   (activity: TActivity, violations: readonly string[]): Promise<TRan> => {
@@ -330,6 +342,9 @@ const retry =
     return runStep(run, unit, ctx, activity, ledger, {
       cause: gateCause(violations),
       feedback: violations,
+      ...(params.rejection === undefined
+        ? {}
+        : { rejection: params.rejection }),
       ...(moments === undefined ? {} : { moments }),
     })
   }
@@ -356,6 +371,7 @@ const settleGates = (
     trust: number
     hasSuccessor: boolean
     approvedAskers: readonly string[]
+    rejection?: TActivityContext['rejection']
     moments?: TMoments
   }>,
 ): Promise<readonly TRan[]> => {
@@ -435,10 +451,16 @@ const settleGates = (
     const retried = await pending.reduce<Promise<readonly TRan[]>>(
       async (prior, { entry, violations }) => [
         ...(await prior),
-        await retry({ run, unit, ctx, ledger, moments: params.moments })(
-          entry.activity,
-          violations,
-        ),
+        await retry({
+          run,
+          unit,
+          ctx,
+          ledger,
+          moments: params.moments,
+          ...(params.rejection === undefined
+            ? {}
+            : { rejection: params.rejection }),
+        })(entry.activity, violations),
       ],
       Promise.resolve([]),
     )
@@ -588,6 +610,7 @@ export type TTasksBlocked = Readonly<{
 }>
 
 export type TRunUnitsParams = Readonly<{
+  rejection?: TActivityContext['rejection']
   moments?: TMoments
   onTasksBlocked?: (blocked: TTasksBlocked) => void
   run: TRun
@@ -800,12 +823,18 @@ export const runUnits = (
         ctx: entry.ctx,
         ledger,
         moments,
+        ...(params.rejection === undefined
+          ? {}
+          : { rejection: params.rejection }),
       })(activity, violations)
       const settled = await settleGates({
         run,
         unit: ownUnit,
         ctx: entry.ctx,
         ran: [retried],
+        ...(params.rejection === undefined
+          ? {}
+          : { rejection: params.rejection }),
         ledger,
         trust,
         approvedAskers,
@@ -943,12 +972,18 @@ export const runUnits = (
         ledger,
         cause,
         pending,
+        ...(params.rejection === undefined
+          ? {}
+          : { rejection: params.rejection }),
         ...(params.moments === undefined ? {} : { moments: params.moments }),
       }),
       ledger,
       trust,
       approvedAskers,
       hasSuccessor,
+      ...(params.rejection === undefined
+        ? {}
+        : { rejection: params.rejection }),
       ...(params.moments === undefined ? {} : { moments: params.moments }),
     })
     for (const activity of unit.activities) {
@@ -1232,6 +1267,7 @@ export const runActivities = (
   params: Readonly<{
     run: TRun
     activities: readonly TActivity[]
+    rejection?: TActivityContext['rejection']
     start: TActivityContext
     approvedAskers?: readonly string[]
     onWaiting?: (waiting: TWaiting) => void

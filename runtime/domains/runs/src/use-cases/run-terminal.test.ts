@@ -143,53 +143,64 @@ const aTerminalActivity = (
   }),
 })
 
-test(
-  [
-    'given use-cases/run-terminal::runTerminal',
-    'when the run was not accepted',
-    'it should wait without a terminal row and never call deliver',
-  ].join(', '),
-  async () => {
-    // given
-    using fixture = runIn()
-    const { run, rows } = fixture
-    let delivered = false
-    const activity = aTerminalActivity(() => {
-      delivered = true
-      return Promise.resolve({
-        action: 'created',
-        url: '',
-        reason: '',
-        fallback: false,
+for (const revises of [
+  undefined,
+  { activity: 'build', run: 'revise', reviews: ['review'] },
+])
+  test(
+    [
+      'given use-cases/run-terminal::runTerminal',
+      `when the run was not accepted and revision target is ${Boolean(revises)}`,
+      'it should wait without a terminal row and never call deliver',
+    ].join(', '),
+    async () => {
+      // given
+      using fixture = runIn()
+      const { run, rows } = fixture
+      let delivered = false
+      const activity = aTerminalActivity(() => {
+        delivered = true
+        return Promise.resolve({
+          action: 'created',
+          url: '',
+          reason: '',
+          fallback: false,
+        })
       })
-    })
 
-    // when
-    const actual = await runTerminal({
-      run,
-      activity,
-      ctx,
-      accepted: false,
-      reason: 'The revise budget is exhausted — see handoff/disputes.md',
-    })
+      // when
+      const actual = await runTerminal({
+        run,
+        activity,
+        ctx,
+        accepted: false,
+        reason: 'The revise budget is exhausted — see handoff/disputes.md',
+        ...(revises === undefined ? {} : { revises }),
+      })
 
-    // then
-    expect(actual.kind).toBe('waiting')
-    expect(fixture.gates).toEqual([])
-    expect(delivered).toBe(false)
-    expect(rows).toEqual([])
-    expect(fixture.events).toContainEqual(
-      expect.objectContaining({
-        name: 'human_gate_open',
-        activity_run_id: '',
-        payload: expect.objectContaining({ kind: 'acceptance' }),
-      }),
-    )
-    expect(
-      readFileSync(join(run.contextHandoffDir, 'decision-request.md'), 'utf8'),
-    ).toContain('The revise budget is exhausted — see handoff/disputes.md')
-  },
-)
+      // then
+      expect(actual.kind).toBe('waiting')
+      expect(fixture.gates).toEqual([])
+      expect(delivered).toBe(false)
+      expect(rows).toEqual([])
+      expect(fixture.events).toContainEqual(
+        expect.objectContaining({
+          name: 'human_gate_open',
+          activity_run_id: '',
+          payload: expect.objectContaining({
+            kind: 'acceptance',
+            ...(revises === undefined ? {} : { revises }),
+          }),
+        }),
+      )
+      expect(
+        readFileSync(
+          join(run.contextHandoffDir, 'decision-request.md'),
+          'utf8',
+        ),
+      ).toContain('The revise budget is exhausted — see handoff/disputes.md')
+    },
+  )
 
 test(
   [

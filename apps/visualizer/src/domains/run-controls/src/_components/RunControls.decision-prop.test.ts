@@ -29,7 +29,7 @@ import { RunControls } from './RunControls'
 
 type TSendDecisionCall = readonly [
   runId: string,
-  action: 'approve' | 'answer' | 'end',
+  action: 'approve' | 'answer' | 'reject' | 'end',
   text: string,
   workspace: string | undefined,
 ]
@@ -41,7 +41,7 @@ const mount = async (
     workspace?: string
     sendDecision: (
       runId: string,
-      action: 'approve' | 'answer' | 'end',
+      action: 'approve' | 'answer' | 'reject' | 'end',
       text: string,
       workspace?: string,
     ) => Promise<TWriteResult>
@@ -89,7 +89,7 @@ test(
     const calls: TSendDecisionCall[] = []
     const sendDecision = (
       runId: string,
-      action: 'approve' | 'answer' | 'end',
+      action: 'approve' | 'answer' | 'reject' | 'end',
       text: string,
       workspace?: string,
     ): Promise<TWriteResult> => {
@@ -161,7 +161,7 @@ test(
     const calls: TSendDecisionCall[] = []
     const sendDecision = (
       runId: string,
-      action: 'approve' | 'answer' | 'end',
+      action: 'approve' | 'answer' | 'reject' | 'end',
       text: string,
       workspace?: string,
     ): Promise<TWriteResult> => {

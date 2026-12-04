@@ -178,6 +178,45 @@ const contextFor = (run: TRun): TActivityContext => ({
   feedback: [],
 })
 
+test(
+  [
+    'given a chain activity sent back by a person',
+    'when review segments run with an escalated rejection',
+    'it should carry the correction into the named request and return no revise target on approval',
+  ].join(', '),
+  async () => {
+    // given
+    using f = fixtureWith(() => work('Finished work'))
+    const names = ['build']
+    // when
+    const result = await runReviewSegments({
+      run: f.run,
+      names,
+      units: unitsFrom(
+        asSingleStage(names),
+        runnableActivities(names, f.run.cfg, { committing: false }, f.ports),
+      ),
+      start: contextFor(f.run),
+      options: { committing: false },
+      fallbackReason: '',
+      agentPorts: f.ports,
+      rejection: {
+        kind: 'escalated',
+        activity: 'build',
+        text: 'Repair the retry',
+        from: 'alice',
+        at: 'now',
+      },
+    })
+    // then
+    expect(f.prompts()[0]).toContain(
+      '## The developer rejected your earlier work',
+    )
+    expect(f.prompts()[0]).toContain('Repair the retry')
+    expect(result).not.toHaveProperty('revises')
+  },
+)
+
 const execute = (
   fixture: ReturnType<typeof fixtureWith>,
   names: readonly string[],
@@ -404,6 +443,11 @@ test(
     })
     // then
     expect(actual.outcome).toBe('exhausted')
+    expect(actual.revises).toEqual({
+      activity: 'plan',
+      run: 'revise-plan',
+      reviews: ['plan-readiness'],
+    })
     expect(fixture.calls()).toEqual(['plan', 'plan-readiness'])
     expect(ledger.spent('plan')).toBe(1)
     expect(actual.reason).toContain(

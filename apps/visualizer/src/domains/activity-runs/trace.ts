@@ -2,7 +2,10 @@
 export { ActivityRunDots } from './src/_components/ActivityRunDots'
 export { fetchEnvelopes } from './src/io/fetch-envelopes'
 export { fetchGates } from './src/io/fetch-gates'
-export { deriveEngineerActions } from './src/usecases/derive-engineer-actions'
+export {
+  deriveEngineerActions,
+  isEngineerReject,
+} from './src/usecases/derive-engineer-actions'
 export type {
   TFailedAttempt,
   TFailedAttempts,

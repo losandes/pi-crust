@@ -14,13 +14,52 @@ import {
 } from '../../../../lib/contracts'
 import type { TRoundRecord } from './dispute-ledger'
 import {
+  lastAgentRound,
   ledgerPath,
   ledgerSchema,
+  personFindingsOwed,
+  personRound,
   readLedger,
   roundRecord,
   unmovedFindings,
   writeLedger,
 } from './dispute-ledger'
+
+test(
+  [
+    'given a person and an agent round',
+    'when persisting and advancing the ledger',
+    'it should owe raw person findings only until the next agent round',
+  ].join(', '),
+  () => {
+    // given
+    const agent = roundRecord({ round: 1, reviews: [], revise: undefined })
+    const person = personRound({
+      round: 2,
+      text: 'Fix The Retry',
+      from: 'alice',
+      at: 'now',
+    })
+    // when
+    const parsed = ledgerSchema.parse([agent, person])
+    // then
+    expect(person).toEqual({
+      round: 2,
+      blocking: ['fix the retry'],
+      evidence: { 'fix the retry': '' },
+      disputes: {},
+      changed: 0,
+      reviewers: { alice: ['Fix The Retry'] },
+      person: { from: 'alice', at: 'now' },
+    })
+    expect(personFindingsOwed(parsed)).toEqual(['Fix The Retry'])
+    expect(personFindingsOwed([...parsed, agent])).toEqual([])
+    expect(personFindingsOwed([])).toEqual([])
+    expect(lastAgentRound(parsed)).toEqual(agent)
+    expect(lastAgentRound([person])).toBeUndefined()
+    expect(ledgerSchema.parse([agent])).toEqual([agent])
+  },
+)
 
 const runWith = (contextHandoffDir: string, notes: string[]): TRun =>
   ({

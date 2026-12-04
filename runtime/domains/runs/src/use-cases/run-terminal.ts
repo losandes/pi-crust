@@ -16,6 +16,7 @@
 import type {
   TActivityContext,
   TActivityRun,
+  TRevises,
   TRun,
 } from '../../../../lib/contracts'
 import { violationsOf } from '../../../../lib/contracts'
@@ -39,6 +40,7 @@ export type TRunTerminalParams = Readonly<{
   ctx: TActivityContext
   accepted: boolean
   reason?: string
+  revises?: TRevises
 }>
 
 export type TTerminalOutcome =
@@ -165,6 +167,7 @@ export const runTerminal = async (
       kind: 'acceptance',
       activity: activity.name,
       detail: params.reason ?? 'The run did not meet its acceptance criterion.',
+      ...(params.revises === undefined ? {} : { revises: params.revises }),
     }
     const request = writeDecisionRequest(
       run.contextHandoffDir,

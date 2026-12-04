@@ -122,6 +122,9 @@ test(
 
     // then
     expect(actual).toContain('Steering from the developer')
+    expect(actual).toContain(
+      'a note, an answer, a rejection, an approval, an end or an amend',
+    )
     expect(actual).toContain('use the registry, not the map')
     expect(actual).toContain('overrides what an earlier pass')
   },

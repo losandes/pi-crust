@@ -21,6 +21,7 @@ import type {
   TActivityContext,
   TActivityOptions,
   TPiCrustConfig,
+  TRejection,
   TRun,
   TStage,
 } from '../../../../lib/contracts'
@@ -67,6 +68,7 @@ import { selfAnsweredIn, writeDecisionRequest } from './human-gate'
 import { applyModelOverrides } from './model-overrides'
 import { chainMoments } from './moment-tasks'
 import { parseModelOverrides } from './parse-model-overrides'
+import { rejectionFrom } from './reject-run'
 import { replayEnvelopeHistory } from './replay-envelope-history'
 import type { TReviseLoopResult } from './revise-loop'
 import { loopAgents } from './revise-loop'
@@ -150,6 +152,7 @@ const settlePlannedChain = async (
   resolveModel?: TResolveModel,
   onTasksBlocked?: (blocked: TTasksBlocked) => void,
   approvedAskers: readonly string[] = [],
+  rejection?: TRejection,
 ): Promise<TReviseLoopResult | undefined> => {
   const activities = runnableActivities(planned, run.cfg, options, agentPorts)
   validateAgents(
@@ -208,6 +211,7 @@ const settlePlannedChain = async (
   const after = await runReviewSegments({
     run,
     names: planned,
+    ...(rejection === undefined ? {} : { rejection }),
     moments: chainMoments(run),
     ...(onTasksBlocked === undefined ? {} : { onTasksBlocked }),
     options,
@@ -437,13 +441,16 @@ export const runWorkflow = async (
     const waits = args.resume ? resolveWaits(run.tracer.dbPath, run.runId) : []
     const lastWait = waits.at(-1)
     const lastDecision = lastWait?.decisions.at(-1)
+    const rejection = rejectionFrom(lastWait)
     if (lastDecision?.decision === 'end') {
       const reason = endedReason(lastDecision.from)
       if (terminal !== undefined) cancelTerminal(run, terminal, reason)
       return finish(run, { accepted: false, reason })
     }
     const approvedAskers =
-      lastWait?.kind === 'escalated' && lastDecision?.decision === 'approve'
+      lastWait?.kind === 'escalated' &&
+      (lastDecision?.decision === 'approve' ||
+        (lastDecision?.decision === 'reject' && lastDecision.text === ''))
         ? [lastWait.activity]
         : []
 
@@ -500,7 +507,11 @@ export const runWorkflow = async (
       terminal === undefined
         ? undefined
         : waits.findLast((wait) => wait.kind === 'acceptance')
-    if (acceptanceWait !== undefined && terminal !== undefined) {
+    if (
+      acceptanceWait !== undefined &&
+      terminal !== undefined &&
+      acceptanceWait.decisions.at(-1)?.decision !== 'reject'
+    ) {
       const decision = acceptanceWait.decisions.findLast(
         (entry) => entry.decision === 'approve' || entry.decision === 'answer',
       )
@@ -538,6 +549,9 @@ export const runWorkflow = async (
         run,
         activity: terminal,
         ctx: start,
+        ...(acceptanceWait.revises === undefined
+          ? {}
+          : { revises: acceptanceWait.revises }),
         accepted,
         reason,
       })
@@ -553,6 +567,7 @@ export const runWorkflow = async (
       run,
       units,
       names,
+      ...(rejection === undefined ? {} : { rejection }),
       moments: {
         ...chainMoments(run),
         deliver: (ctx) =>
@@ -608,6 +623,7 @@ export const runWorkflow = async (
             resolveModel,
             onTasksBlocked,
             approvedAskers,
+            rejection,
           )
     const plannedBlock = blockedReason()
     if (plannedBlock !== undefined) return finishBlocked(plannedBlock)
@@ -640,6 +656,7 @@ export const runWorkflow = async (
         run,
         activity: terminal,
         ctx: settled.ctx,
+        ...(settled.revises === undefined ? {} : { revises: settled.revises }),
         accepted: settled.accepted,
         reason: settled.reason,
       })

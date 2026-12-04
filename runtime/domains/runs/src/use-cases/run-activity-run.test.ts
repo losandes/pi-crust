@@ -1,5 +1,5 @@
 import { Database } from 'bun:sqlite'
-import { afterEach, beforeEach, expect, test } from 'bun:test'
+import { expect, test } from 'bun:test'
 import {
   chmodSync,
   mkdtempSync,
@@ -18,6 +18,7 @@ import {
 import {
   restoreTerminal,
   silenceTerminal,
+  terminalOutput,
 } from '../../../../testing/terminal-capture'
 import { createTracer } from '../../../trace'
 import { createRun } from './create-run'
@@ -28,8 +29,10 @@ import {
   runActivityRun,
 } from './run-activity-run'
 
-beforeEach(silenceTerminal)
-afterEach(restoreTerminal)
+const capture = () => {
+  silenceTerminal()
+  return { [Symbol.dispose]: restoreTerminal }
+}
 
 const scratchRun = (): Readonly<{ run: TRun; dbPath: string }> => {
   const dir = mkdtempSync(join(tmpdir(), 'crust-run-activityRun-test-'))
@@ -64,6 +67,7 @@ test(
     'it should record success and return the body result',
   ].join(', '),
   async () => {
+    using _terminal = capture()
     // given
     const { run, dbPath } = scratchRun()
     const activityRun = runActivityRun(run)
@@ -107,6 +111,7 @@ test(
     'it should record the failure, finalize the session, and rethrow',
   ].join(', '),
   async () => {
+    using _terminal = capture()
     // given
     const { run, dbPath } = scratchRun()
     const activityRun = runActivityRun(run)
@@ -129,6 +134,7 @@ test(
         description: 'Run the deterministic quality blocks',
       }),
       () => {
+        using _terminal = capture()
         throw new Error('quality failed: lint exited 1')
       },
     ).then(
@@ -167,6 +173,7 @@ test(
     'it should exit 1, record not_accepted, and mark the session failed',
   ].join(', '),
   async () => {
+    using _terminal = capture()
     // given
     const { run, dbPath } = scratchRun()
     const activityRun = runActivityRun(run)
@@ -208,6 +215,7 @@ test(
     'it should exit 0 and mark the session successful',
   ].join(', '),
   async () => {
+    using _terminal = capture()
     // given
     const { run, dbPath } = scratchRun()
     const activityRun = runActivityRun(run)
@@ -240,6 +248,7 @@ test(
     'it should refuse to call that a success',
   ].join(', '),
   () => {
+    using _terminal = capture()
     // given
     const { run } = scratchRun()
 
@@ -259,6 +268,7 @@ test(
     'it should not count towards the run, and a successful retry alone should finish the run successful (1.5.1)',
   ].join(', '),
   async () => {
+    using _terminal = capture()
     // given \u2014 a gate retry: the first attempt is superseded, the second succeeds
     const { run, dbPath } = scratchRun()
     const activityRun = runActivityRun(run)
@@ -310,6 +320,7 @@ test(
     'it should report fail and name that activity run and its status in an error event (1.5.2)',
   ].join(', '),
   async () => {
+    using _terminal = capture()
     // given
     const { run, dbPath } = scratchRun()
     const activityRun = runActivityRun(run)
@@ -361,6 +372,7 @@ test(
     'it should not report success (1.5.3)',
   ].join(', '),
   async () => {
+    using _terminal = capture()
     // given
     const { run, dbPath } = scratchRun()
     const activityRun = runActivityRun(run)
@@ -401,6 +413,7 @@ test(
     'it should still judge the rows recorded by an earlier process, reading them through the tracer (1.2.1, 1.5.4)',
   ].join(', '),
   async () => {
+    using _terminal = capture()
     // given \u2014 one process opens and finishes an activity run
     const dir = mkdtempSync(join(tmpdir(), 'crust-run-activityRun-test-'))
     const dbPath = join(dir, 'crust.db')
@@ -461,6 +474,7 @@ test(
     'it should record both reasons (1.3.3, 1.5.5)',
   ].join(', '),
   async () => {
+    using _terminal = capture()
     // given
     const { run, dbPath } = scratchRun()
     const activityRun = runActivityRun(run)
@@ -508,6 +522,10 @@ test(
     'it should not count',
   ].join(', '),
   () => {
+    using _terminal = capture()
+    // given
+    // when
+    // then
     expect(counts({ status: 'superseded' })).toEqual(false)
     expect(counts({ status: 'success' })).toEqual(true)
     expect(counts({ status: 'fail' })).toEqual(true)
@@ -521,6 +539,7 @@ test(
     'it should refuse the write, and restore the original if it lands anyway',
   ].join(', '),
   async () => {
+    using _terminal = capture()
     // given — the failure this exists for. Every agent is granted the whole
     // session directory, and the directory is gitignored, so nothing forbade
     // this and git could not undo it. The second activity writes by brute force,
@@ -538,6 +557,7 @@ test(
         description: 'Give the architecture a physical shape',
       }),
       () => {
+        using _terminal = capture()
         writeFileSync(design, 'the approved design')
       },
     )
@@ -551,6 +571,7 @@ test(
         description: 'Implement the design',
       }),
       () => {
+        using _terminal = capture()
         // biome-ignore lint/plugin/no-intermediate-try-catch: the test observes the lock's refusal and forces past it; there is no settlement boundary below this body
         try {
           writeFileSync(design, 'somebody else of the same name')
@@ -590,6 +611,7 @@ test(
     'it should be allowed to replace its own output',
   ].join(', '),
   async () => {
+    using _terminal = capture()
     // given — a retry, or a rejection sending the activity back, legitimately
     // produces a new design. Locking that would break the ordinary path.
     const { run } = scratchRun()
@@ -630,6 +652,7 @@ test(
     'it should treat it as nothing created, rather than throw',
   ].join(', '),
   async () => {
+    using _terminal = capture()
     // given \u2014 a row from before `created` existed, or written by hand
     const { run } = scratchRun()
     run.tracer.event({
@@ -651,6 +674,7 @@ test(
           description: 'Give the architecture a physical shape',
         }),
         () => {
+          using _terminal = capture()
           writeFileSync(design, 'the approved design')
         },
       )
@@ -667,6 +691,7 @@ test(
     'it should still record and protect what it wrote',
   ].join(', '),
   async () => {
+    using _terminal = capture()
     // given — a failed activity's document is often exactly the one a reader
     // wants, so observation runs on the failure path too
     const { run, dbPath } = scratchRun()
@@ -682,6 +707,7 @@ test(
           description: 'Find the root cause',
         }),
         () => {
+          using _terminal = capture()
           writeFileSync(diagnosis, 'what went wrong')
           throw new Error('the activity then failed')
         },
@@ -707,8 +733,15 @@ test(
     'it should mark the session waiting and exit WAITING, not a failure',
   ].join(', '),
   () => {
+    using _terminal = capture()
     // given
     const { run, dbPath } = scratchRun()
+    run.tracer.event({
+      run_id: run.runId,
+      type: 'log',
+      name: 'human_gate_open',
+      payload: { kind: 'plan', activity: 'operator' },
+    })
 
     // when
     const actual = finishWaiting(
@@ -718,6 +751,9 @@ test(
 
     // then
     expect(actual).toEqual(EXIT.WAITING)
+    expect(terminalOutput()).toContain(
+      '`operator` chooses a chain again using your text',
+    )
     expect(
       rowsOf<{ status: string }>(dbPath, 'SELECT status FROM sessions'),
     ).toEqual([{ status: 'waiting' }])

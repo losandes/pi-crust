@@ -1,4 +1,58 @@
 import { expect, test } from 'bun:test'
+
+for (const kind of ['escalated', 'plan', 'acceptance', 'delivery', 'other'])
+  for (const revises of [
+    undefined,
+    { activity: 'build', run: 'revise', reviews: ['review', 'code-review'] },
+  ])
+    test(
+      [
+        'given a recorded wait',
+        `when rendering options for ${kind} with target ${Boolean(revises)}`,
+        'it should explain the applicable reject behavior and text rule',
+      ].join(', '),
+      () => {
+        // given
+        // when
+        const actual = decisionOptions('one', {
+          kind,
+          activity: 'build',
+          revises,
+        }).join('\n')
+        // then
+        if (kind === 'escalated') {
+          expect(actual).toContain('`build` runs again; text is optional')
+          expect(actual).toContain('reject ["<text>"]')
+        } else if (kind === 'plan')
+          expect(actual).toContain(
+            '`operator` chooses a chain again using your text',
+          )
+        else if (kind === 'acceptance')
+          expect(actual).toContain(
+            revises === undefined
+              ? 'reject is unavailable at this wait'
+              : '`build` revises its work with your text as review findings, then review, code-review check it again; text is required',
+          )
+        else expect(actual).not.toContain('--decision reject')
+        if (kind === 'acceptance') {
+          const page = renderDecisionRequest(
+            {
+              kind,
+              activity: 'deliver',
+              detail: 'not accepted',
+              ...(revises === undefined ? {} : { revises }),
+            },
+            'one',
+          )
+          expect(page).toContain(
+            revises === undefined
+              ? 'answer keeps going using this context; end stops.'
+              : 'reject revises before continuing; end stops.',
+          )
+        }
+      },
+    )
+
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type {
@@ -672,7 +726,11 @@ test(
     const runId = 'a1b2c3d4'
 
     // when
-    const actual = decisionOptions(runId, 'escalated')
+    const actual = decisionOptions(runId, {
+      kind: 'escalated',
+      activity: 'build',
+      revises: undefined,
+    })
 
     // then
     expect(actual.join('\n')).toContain(
@@ -682,7 +740,7 @@ test(
     expect(actual.join('\n')).toContain(
       `crust resume ${runId} --decision approve`,
     )
-    expect(actual).toHaveLength(6)
+    expect(actual).toHaveLength(8)
   },
 )
 

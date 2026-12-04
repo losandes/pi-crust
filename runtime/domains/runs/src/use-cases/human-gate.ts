@@ -3,16 +3,19 @@
 import { join } from 'node:path'
 import type {
   TEnvelopeBase,
+  TRevises,
   TRun,
   TTreeWarning,
 } from '../../../../lib/contracts'
 import {
   blockingQuestions,
   questionsOf,
+  rejectAvailable,
   stanceFor,
   TRUST_PROVISIONAL,
 } from '../../../../lib/contracts'
 import { writeText } from '../../../../lib/system'
+import type { TWait } from '../../../trace'
 import { crustArgv, shellLine } from './command-line'
 import { invocationOf, resumeArgv } from './invocation'
 
@@ -40,7 +43,12 @@ export type TGateReason =
       activity: string
       questions: readonly string[]
     }>
-  | Readonly<{ kind: 'acceptance'; activity: string; detail: string }>
+  | Readonly<{
+      kind: 'acceptance'
+      activity: string
+      detail: string
+      revises?: TRevises
+    }>
   /**
    * An agent chose the chain and is about to run it.
    *
@@ -143,8 +151,31 @@ export const resumeInvocation = (
 /** Every way out of a wait, in the words the person can type. */
 export const decisionOptions = (
   runId: string,
-  kind: string,
+  wait: Readonly<Pick<TWait, 'kind' | 'activity' | 'revises'>> | undefined,
 ): readonly string[] => {
+  const kind = wait?.kind ?? ''
+  const reject =
+    kind === 'escalated'
+      ? [
+          `crust resume ${runId} --decision reject ["<text>"]`,
+          `    revise before continuing — \`${wait?.activity || 'the activity that asked'}\` runs again; text is optional: with it, the text is its correction; without it, it adopts its provisional answers and proceeds`,
+        ]
+      : kind === 'plan'
+        ? [
+            `crust resume ${runId} --decision reject "<text>"`,
+            '    revise before continuing — `operator` chooses a chain again using your text, and the new chain is put to you again; text is required',
+          ]
+        : kind === 'acceptance'
+          ? wait?.revises === undefined
+            ? [
+                'reject is unavailable at this wait',
+                "    no single activity whose work was not accepted can be established from this run's record",
+              ]
+            : [
+                `crust resume ${runId} --decision reject "<text>"`,
+                `    revise before continuing — \`${wait.revises.activity}\` revises its work with your text as review findings, then ${wait.revises.reviews.join(', ')} check it again; text is required`,
+              ]
+          : []
   const end = [
     `crust resume ${runId} --decision end`,
     kind === 'delivery'
@@ -185,6 +216,7 @@ export const decisionOptions = (
         `    ${text[0]}`,
         `crust resume ${runId} --decision answer "<text>"`,
         `    ${text[1]}`,
+        ...reject,
         ...end,
       ]
 }
@@ -221,7 +253,15 @@ export const renderDecisionRequest = (
           ? 'Nothing has been pushed and no pull request is open.'
           : 'Nothing reached the forge.')
       : ''
-  return `# Waiting for you\n\nNothing is running.\n\nRun \`${runId}\` stopped at \`${reason.activity}\`.\n\n${why}${delivery}\n\n## What happens next\n\napprove keeps going; answer keeps going using this context; end stops.\n\n\`\`\`text\n${decisionOptions(runId, reason.kind).join('\n')}\n\`\`\`\n`
+  const wait = {
+    kind: reason.kind,
+    activity: reason.activity,
+    revises: reason.kind === 'acceptance' ? reason.revises : undefined,
+  }
+  const summary = rejectAvailable(wait)
+    ? 'approve keeps going; answer keeps going using this context; reject revises before continuing; end stops.'
+    : 'approve keeps going; answer keeps going using this context; end stops.'
+  return `# Waiting for you\n\nNothing is running.\n\nRun \`${runId}\` stopped at \`${reason.activity}\`.\n\n${why}${delivery}\n\n## What happens next\n\n${summary}\n\n\`\`\`text\n${decisionOptions(runId, wait).join('\n')}\n\`\`\`\n`
 }
 
 export const decisionPath = (handoffDir: string): string =>

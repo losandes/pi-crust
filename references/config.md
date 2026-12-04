@@ -331,10 +331,13 @@ A run stops for a person when an Activity escalates a question, an operator asks
 ```bash
 crust resume <run-id> --decision approve
 crust resume <run-id> --decision answer "<text>"
+crust resume <run-id> --decision reject "<text>"
 crust resume <run-id> --decision end
 ```
 
-Approve keeps going; answer keeps going using this context; end stops. At a delivery wait, plain `crust resume <run-id>` retries delivery and `--decision end` ends the run; approve and answer are refused there. Every decision is recorded in the trace, and any decision text is appended to `steering.md` for later Activities. Text can instead come from `--file <path>`; supplying both words and a file is refused.
+Approve keeps going; answer keeps going using this context; reject revises before continuing; end stops. Reject is available at escalated, plan and acceptance waits, with optional text at escalated and required text at plan and acceptance. At a delivery wait, plain `crust resume <run-id>` retries delivery and `--decision end` ends the run; approve, answer and reject are refused there. Every decision is recorded in the trace, and any decision text is appended to `steering.md` for later Activities. Text can instead come from `--file <path>`; supplying both words and a file is refused.
+
+At an escalated wait, reject reruns the asking Activity with the text as its correction; without text it adopts its provisional answers and proceeds without escalating those questions again. At a plan wait, reject reruns `operator` to choose a chain using the correction, then puts the new chain to the person again at the same trust level. At an acceptance wait, the wait's record and decision page name the writer that revises and the review group that checks it again. Reject adds the person's text as findings for one more round through the existing revise loop. If no single activity whose work was not accepted can be established, reject is unavailable and is refused with that reason; approve, answer and end remain available. Replaced executions stay readable; successful work after the target reruns because it consumed the earlier output.
 
 An escalation inside a concurrent Stage cannot stop its siblings mid-write. The gate is recorded after the Unit finishes, naming the Activity that raised it. Approving reruns the asking Activity with its questions still open; answering reruns it with the attributed answer in its prompt.
 

@@ -7,6 +7,9 @@ export { disputesSupported } from './src/use-cases/dispute-gates'
 export type { TRoundRecord } from './src/use-cases/dispute-ledger'
 export {
   disputeFilename,
+  lastAgentRound,
+  personFindingsOwed,
+  personRound,
   readLedger,
   roundRecord,
   unmovedFindings,

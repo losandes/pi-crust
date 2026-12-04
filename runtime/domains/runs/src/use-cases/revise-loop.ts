@@ -40,7 +40,9 @@ import type {
   TEnvelopeSpec,
   TPiCrustConfig,
   TPlanOutput,
+  TRejection,
   TReviewOutput,
+  TRevises,
   TRun,
 } from '../../../../lib/contracts'
 import {
@@ -60,7 +62,10 @@ import type { TRoundRecord } from '../../../gates'
 import {
   disputeFilename,
   disputesSupported,
+  lastAgentRound,
   outputChecks,
+  personFindingsOwed,
+  personRound,
   readLedger,
   renderReport,
   roundRecord,
@@ -102,6 +107,7 @@ export type TLoopOutcome =
   | 'exhausted'
 
 export type TReviseLoopResult = Readonly<{
+  revises?: TRevises
   ctx: TActivityContext
   outcome: TLoopOutcome
   accepted: boolean
@@ -351,6 +357,7 @@ export const runReviseLoop = (
   run: TRun,
   params: Readonly<{
     names: readonly string[]
+    rejection?: TRejection
     /** the boundary being settled; defaults to the last group for direct callers */
     group?: TReviewGroup
     options: Readonly<Partial<TActivityOptions>>
@@ -429,6 +436,11 @@ export const runReviseLoop = (
     }
     return {
       ctx: state.ctx,
+      ...(outcome === 'deadlocked' || outcome === 'exhausted'
+        ? {
+            revises: { activity: reviser.name, run: name, reviews: [...group] },
+          }
+        : {}),
       outcome,
       /*
        * Exactly the verdicts this loop re-asks are set aside, and no
@@ -447,7 +459,33 @@ export const runReviseLoop = (
     }
   }
 
-  if (approvedOf(params.ctx, group)) {
+  const persisted = readLedger(run, name)
+  const rejection = params.rejection
+  const ownRejection =
+    rejection?.kind === 'acceptance' && rejection.activity === name
+      ? rejection
+      : undefined
+  const roundsWithPerson =
+    ownRejection !== undefined &&
+    !persisted.some(
+      (record) =>
+        record.person?.from === ownRejection.from &&
+        record.person.at === ownRejection.at,
+    )
+      ? [
+          ...persisted,
+          personRound({
+            ...ownRejection,
+            round: (persisted.at(-1)?.round ?? 1) + 1,
+          }),
+        ]
+      : persisted
+  if (roundsWithPerson !== persisted) writeLedger(run, roundsWithPerson, name)
+
+  if (
+    approvedOf(params.ctx, group) &&
+    personFindingsOwed(roundsWithPerson).length === 0
+  ) {
     return Promise.resolve({
       ctx: params.ctx,
       outcome: 'approved',
@@ -464,13 +502,12 @@ export const runReviseLoop = (
 
   // The chain's own review is round 1; it had no revise before it. A resumed
   // run reads the rounds back rather than re-deriving them from envelopes.
-  const persisted = readLedger(run, name)
   const initialReviews = reviewsOf(params.ctx, group)
   const opening: TLoopState = {
     ctx: params.ctx,
     rounds:
-      persisted.length > 0
-        ? persisted
+      roundsWithPerson.length > 0
+        ? roundsWithPerson
         : [
             roundRecord({
               round: 1,
@@ -511,9 +548,10 @@ export const runReviseLoop = (
      * pays twice for one disagreement it could have answered at once.
      */
     const blocking = [
-      ...new Set(
-        reviewsIn(state.ctx, group).flatMap((one) => one.review.blocking),
-      ),
+      ...new Set([
+        ...personFindingsOwed(state.rounds),
+        ...reviewsIn(state.ctx, group).flatMap((one) => one.review.blocking),
+      ]),
     ]
     run.console.note(
       `${name} round ${attempt} (${reviser.attempts - ledger.spent(name)} ` +
@@ -567,6 +605,9 @@ export const runReviseLoop = (
       },
       ledger,
       cause: reviseCause(attempt),
+      ...(params.rejection === undefined
+        ? {}
+        : { rejection: params.rejection }),
       approvedAskers: params.approvedAskers ?? [],
       onWaiting,
       trust: run.trust,
@@ -599,6 +640,9 @@ export const runReviseLoop = (
       start: { ...revised, feedback: [] },
       ledger,
       cause: reReviewCause(attempt),
+      ...(params.rejection === undefined
+        ? {}
+        : { rejection: params.rejection }),
       approvedAskers: params.approvedAskers ?? [],
       onWaiting,
       trust: run.trust,
@@ -621,7 +665,10 @@ export const runReviseLoop = (
     if (approvedOf(reviewed, group)) {
       return settle(next, 'approved', [])
     }
-    const unmoved = unmovedFindings(state.rounds.at(-1) ?? record, record)
+    const unmoved = unmovedFindings(
+      lastAgentRound(state.rounds) ?? record,
+      record,
+    )
     if (unmoved.length > 0) {
       run.console.note(
         `deadlock: ${unmoved.length} finding(s) repeated with no new evidence ` +

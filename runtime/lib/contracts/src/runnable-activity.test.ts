@@ -2,9 +2,30 @@ import { expect, test } from 'bun:test'
 import type { TActivityOutcome } from './runnable-activity'
 import {
   acceptedExcluding,
+  activityNameFromRun,
   activityRunName,
   allAccepted,
 } from './runnable-activity'
+
+for (const [name, expected] of [
+  ['build_2', 'build'],
+  ['revise', 'revise'],
+  ['build_x', 'build_x'],
+])
+  test(
+    [
+      'given an activity owned by build',
+      `when resolving ${name}`,
+      'it should retain engine names and collapse numeric instances',
+    ].join(', '),
+    () => {
+      // given
+      // when
+      const actual = activityNameFromRun({ name: name ?? '', owner: 'build' })
+      // then
+      expect(actual).toBe(expected)
+    },
+  )
 
 test(
   [
@@ -97,7 +118,8 @@ test(
     'it should use the bare name, with no suffix',
   ].join(', '),
   () => {
-    // given, when
+    // given
+    // when
     const actual = activityRunName('build', 1)
 
     // then
@@ -112,7 +134,8 @@ test(
     'it should suffix the name with the instance number',
   ].join(', '),
   () => {
-    // given, when
+    // given
+    // when
     const actual = activityRunName('build', 2)
 
     // then

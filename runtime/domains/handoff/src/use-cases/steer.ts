@@ -133,7 +133,7 @@ export const steeringBlock = (steering: string): string =>
         '## Steering from the developer',
         '',
         'What the developer has told this run, oldest first. Each entry says what it',
-        'was — a note, an answer, an approval, an end or an amend — who sent it and',
+        'was — a note, an answer, a rejection, an approval, an end or an amend — who sent it and',
         'when. It applies to you, and it overrides what an earlier pass of this',
         'activity concluded wherever the two conflict.',
         '',

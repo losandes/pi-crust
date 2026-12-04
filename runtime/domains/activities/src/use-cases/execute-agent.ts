@@ -19,6 +19,7 @@ import type {
   TAgentConfig,
   TEnvelopeBase,
   TEnvelopeSpec,
+  TRejection,
   TRun,
   TTreeWarning,
 } from '../../../../lib/contracts'
@@ -98,7 +99,21 @@ export const findingsBlock = (findings: readonly string[]): string =>
       'with evidence a third party can re-check. A finding that one of this ' +
       "repository's declared checks decides may not be disputed. Fix it."
 
+export const rejectionBlock = (rejection: TRejection | undefined): string => {
+  if (rejection === undefined) return ''
+  const heading = '\n\n## The developer rejected your earlier work\n\n'
+  const who = `${rejection.from} rejected what this activity produced before, at ${rejection.at.replace(/\.\d+Z$/, 'Z')}, and `
+  return (
+    heading +
+    who +
+    (rejection.text === ''
+      ? 'gave no further instruction. Adopt the `provisional_answer` you gave for each question you escalated, treat it as settled, and proceed. Where you gave none, choose the least destructive option and record it in `decisions`. Do not escalate those questions again.'
+      : `sent it back with this correction:\n\n${rejection.text}\n\nDo the work again and apply the correction. Where it conflicts with what your earlier pass concluded, the correction governs.`)
+  )
+}
+
 export type TUserMessage = Readonly<{
+  rejection?: TRejection
   prompts: string
   variables: Readonly<Record<string, string>>
   /** the developer's standing instructions; '' when there are none */
@@ -125,6 +140,7 @@ export const userMessage =
     return (
       ports.render(reference, message.variables) +
       steeringBlock(message.steering) +
+      rejectionBlock(message.rejection) +
       (revising
         ? findingsBlock(message.blockingFindings)
         : feedbackBlock(message.feedback))
@@ -511,6 +527,7 @@ export const executeAgent = async <TEnvelope extends TEnvelopeBase>(
     steering,
     feedback: call.feedback ?? [],
     blockingFindings: call.blockingFindings,
+    ...(call.rejection === undefined ? {} : { rejection: call.rejection }),
   })
   ports.savePrompt(join(agentDir, 'prompts'), 'system.md', systemText)
   ports.savePrompt(join(agentDir, 'prompts'), 'user.md', userText)
