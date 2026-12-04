@@ -80,7 +80,7 @@ export const liveCliDeps: TCliDeps = {
   applyEnv: (env) => {
     Object.entries(env).forEach(([key, value]) => {
       if (process.env[key] === undefined && value !== undefined)
-        // biome-ignore lint/plugin: the process boundary owns applying environment-file values to Node's external environment API
+        // biome-ignore lint/plugin/no-array-mutation: the process boundary owns applying environment-file values to Node's external environment API
         process.env[key] = value
     })
   },
