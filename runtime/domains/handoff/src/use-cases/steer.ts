@@ -138,41 +138,6 @@ export const steeringBlock = (steering: string): string =>
       ].join('\n')
 
 /**
- * The flag's value, or undefined when the flag is absent or bare.
- *
- * Shared by every reader of a `--flag value` pair so argv parsing says the
- * same thing everywhere it happens, rather than once per script.
- */
-export const flagValue = (
-  argv: readonly string[],
-  flag: string,
-): string | undefined => {
-  const at = argv.indexOf(flag)
-  if (at === -1) return undefined
-  const value = argv[at + 1]
-  return value === undefined || value.startsWith('--') ? undefined : value
-}
-
-/**
- * Where a steer's result goes — the one thing a caller must say out loud.
- *
- * Both or neither is not "either": it is somebody who has not decided, and a
- * default on a choice where one option destroys evidence would be a choice
- * made by habit rather than by a person.
- */
-export const steerTargetOf = (
-  argv: readonly string[],
-): TSteerTarget | undefined => {
-  const overwrite = argv.includes('--overwrite')
-  const branch = argv.includes('--branch')
-  return overwrite === branch ? undefined : overwrite ? 'overwrite' : 'branch'
-}
-
-/** How a branch inherits its conversations. `fork` unless `--seeding fresh`. */
-export const seedingOf = (argv: readonly string[]): TSeeding =>
-  flagValue(argv, '--seeding') === 'fresh' ? 'fresh' : 'fork'
-
-/**
  * The standing successful activity runs a branch inherits: every one NOT in
  * `activitiesToReplay`. Built from the same `latestByName` the resume skip
  * reads, so the two sets can never disagree about what "standing" means.

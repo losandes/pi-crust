@@ -149,6 +149,7 @@ input.on('line', line => {
   const runId = 'ab149abc'
   const env = {
     ...process.env,
+    CRUST_HOME: '',
     CRUST_CONFIG: config,
     CRUST_MACHINE_CONFIG: '/nonexistent/crust-machine-config',
     CRUST_DATA_DIR: data,
@@ -156,8 +157,8 @@ input.on('line', line => {
     PI_PATH: fake,
   }
   const children: ReturnType<typeof spawn>[] = []
-  const invoke = (entry: string, args: readonly string[]) => {
-    const child = spawn('bun', [resolve('runtime/commands', entry), ...args], {
+  const invoke = (command: string, args: readonly string[]) => {
+    const child = spawn('bun', [resolve('runtime/cli.ts'), command, ...args], {
       cwd: repo,
       env,
       stdio: ['ignore', 'pipe', 'pipe'],
@@ -176,7 +177,7 @@ input.on('line', line => {
     )
     return { child, exited, output }
   }
-  const run = invoke('run.ts', [
+  const run = invoke('run', [
     'fixture request',
     ...(options.lifecycle
       ? ['--lifecycle', options.lifecycle]

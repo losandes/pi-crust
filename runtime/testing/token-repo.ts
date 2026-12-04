@@ -36,6 +36,8 @@ export const tokenRepo = (
   const runId = 'aaaa1111'
   const sessionDir = join(dataDir, 'sessions', runId)
   const configPath = join(root, 'fixture.pi-crust.toml')
+  // Token-based paths are exercised in child processes at this fixture's cwd.
+  // In-process engine calls must use separateData so the caller's Git root cannot select real run files.
   const prefix = options.relative ? '' : '{primary_worktree}/'
   mkdirSync(join(sessionDir, 'builder', 'pi_sessions'), { recursive: true })
   mkdirSync(join(sessionDir, 'context_handoff'), { recursive: true })
@@ -53,7 +55,7 @@ export const tokenRepo = (
   )
   writeFileSync(
     join(sessionDir, 'invocation.json'),
-    JSON.stringify({ argv: ['bun', join(root, 'resumed.ts')], cwd: root }),
+    JSON.stringify({ command: 'run', argv: [], cwd: root }),
   )
   writeFileSync(
     join(root, 'fake-pi'),
@@ -127,9 +129,16 @@ export const tokenRepo = (
     runId,
     sessionDir,
     configPath,
-    invoke: (entry: string, args: readonly string[]) =>
+    invoke: (command: string, args: readonly string[]) =>
       Bun.spawnSync(
-        ['bun', resolve(import.meta.dir, '..', 'commands', entry), ...args],
+        [
+          'bun',
+          resolve(import.meta.dir, 'command-fixture.test.ts'),
+          '--command-fixture',
+          join(root, 'resumed.ts'),
+          command,
+          ...args,
+        ],
         {
           cwd,
           env,

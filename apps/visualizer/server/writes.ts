@@ -1,3 +1,4 @@
+import { earlierVersionReason, resumeArgv } from '../../../runtime/domains/runs'
 /**
  * Everything this server can CHANGE, and the one gate in front of all of it.
  *
@@ -141,13 +142,6 @@ export const crustRuntime = (
 export const NO_RUNTIME = `cannot find pi-crust: CRUST_HOME names a directory without runtime/cli${PROGRAM_EXTENSION}. Unset CRUST_HOME, or set it to a pi-crust checkout.`
 export const NO_WORKING_TREE = (runId: string): string =>
   `cannot act on ${runId}: its working tree is not recorded or no longer exists`
-export const NO_ENTRY = (
-  runId: string,
-  recorded: string,
-  runtime: string,
-): string =>
-  `cannot resume ${runId}: ${recorded} is not an entry point of the pi-crust at ${dirname(runtime)}`
-
 const existingDirectory = (path: unknown): path is string =>
   typeof path === 'string' && existsSync(path) && statSync(path).isDirectory()
 
@@ -169,17 +163,6 @@ export const runWorkingTree = (
       : undefined
   })
   return invocation.status === 'ok' ? invocation.data : undefined
-}
-
-export const resumeEntry = (
-  recorded: string,
-  runtime: string,
-): string | undefined => {
-  const parts = recorded.split('/')
-  const index = parts.lastIndexOf('runtime')
-  if (index < 0) return recorded
-  const path = join(runtime, ...parts.slice(index + 1))
-  return existsSync(path) && statSync(path).isFile() ? path : undefined
 }
 
 /**
@@ -329,7 +312,8 @@ export const startSteer = (
   const args =
     target === 'branch'
       ? [
-          join(runtime, 'commands', `steer${PROGRAM_EXTENSION}`),
+          join(runtime, `cli${PROGRAM_EXTENSION}`),
+          'steer',
           runId,
           activity,
           '--branch',
@@ -340,7 +324,8 @@ export const startSteer = (
           note,
         ]
       : [
-          join(runtime, 'commands', `steer${PROGRAM_EXTENSION}`),
+          join(runtime, `cli${PROGRAM_EXTENSION}`),
+          'steer',
           runId,
           activity,
           '--overwrite',
@@ -400,12 +385,7 @@ export const startConsult = (
   const log = join(dir, 'consult.log')
   const child = spawnChild(
     process.execPath,
-    [
-      join(runtime, 'commands', `${mode}${PROGRAM_EXTENSION}`),
-      runId,
-      activity,
-      question,
-    ],
+    [join(runtime, `cli${PROGRAM_EXTENSION}`), mode, runId, activity, question],
     {
       cwd,
       detached: true,
@@ -514,39 +494,23 @@ export const resumeRun = (
       note_recorded: noteRecorded,
     }
   }
-  const parsed = JSON.parse(readFileSync(recorded, 'utf8')) as {
-    argv?: unknown
-    cwd?: unknown
-  }
-  const argv = Array.isArray(parsed.argv)
-    ? parsed.argv.filter((part): part is string => typeof part === 'string')
-    : []
-  const script = argv[1] ?? ''
-  if (script === '') {
+  const parsed = safeParseSettlement(() =>
+    z
+      .object({
+        command: z.string().min(1),
+        argv: z.array(z.string()),
+        cwd: z.string(),
+      })
+      .parse(JSON.parse(readFileSync(recorded, 'utf8'))),
+  )
+  if (parsed.status === 'error')
     return {
       resumed: false,
       pid: undefined,
-      reason: 'recorded argv is unusable',
+      reason: earlierVersionReason(runId),
       note_recorded: noteRecorded,
     }
-  }
-  // The run's own resume flags are stripped and re-appended, so resuming a
-  // run that was already resumed does not stack duplicates onto the line.
-  const carried = argv
-    .slice(2)
-    .filter(
-      (arg, index, all) =>
-        arg !== '--run-id' &&
-        all[index - 1] !== '--run-id' &&
-        arg !== '--resume',
-    )
-  if (typeof parsed.cwd !== 'string')
-    return {
-      resumed: false,
-      pid: undefined,
-      reason: `invocation.json for ${runId} records no working directory`,
-      note_recorded: noteRecorded,
-    }
+  const invocation = parsed.data
   const runtime = crustRuntime(env)
   if (runtime === undefined)
     return {
@@ -555,15 +519,8 @@ export const resumeRun = (
       reason: NO_RUNTIME,
       note_recorded: noteRecorded,
     }
-  const entry = resumeEntry(script, runtime)
-  if (entry === undefined)
-    return {
-      resumed: false,
-      pid: undefined,
-      reason: NO_ENTRY(runId, script, runtime),
-      note_recorded: noteRecorded,
-    }
-  const cwd = parsed.cwd
+  const entry = join(runtime, `cli${PROGRAM_EXTENSION}`)
+  const cwd = invocation.cwd
   // Detached, and it must stay that way. The terminal path attaches, because
   // somebody typed `approve` and is waiting; an HTTP handler has to answer in
   // milliseconds and has no terminal to attach to, so the run outlives the
@@ -571,7 +528,7 @@ export const resumeRun = (
   const log = join(sessionDir(dbPath, runId), 'spawn.log')
   const child = spawnChild(
     process.execPath,
-    [entry, ...carried, '--run-id', runId, '--resume'],
+    [entry, invocation.command, ...resumeArgv(invocation.argv, runId)],
     {
       cwd,
       detached: true,
@@ -654,7 +611,8 @@ export const startRun = (
   const child = spawnChild(
     process.execPath,
     [
-      join(runtime, 'commands', `run${PROGRAM_EXTENSION}`),
+      join(runtime, `cli${PROGRAM_EXTENSION}`),
+      'run',
       prompt,
       '--lifecycle',
       lifecycle,

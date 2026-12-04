@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
 import { crustConfigSchema } from '../../../../lib/contracts'
-import { parseModelOverrides } from '../../../cli'
 import { applyModelOverrides } from './model-overrides'
+import { parseModelOverrides } from './parse-model-overrides'
 
 const configFor = () => {
   const entries = [

@@ -116,14 +116,8 @@ const buildSourceRun = (
   writeFileSync(
     join(sessionDir, 'invocation.json'),
     `${JSON.stringify({
-      argv: [
-        'bun',
-        'runtime/cli.ts',
-        '--handoff',
-        '/somewhere/else',
-        '--run-id',
-        runId,
-      ],
+      command: 'run',
+      argv: ['--handoff', '/somewhere/else', '--run-id', runId],
       cwd: '/repo',
     })}\n`,
   )

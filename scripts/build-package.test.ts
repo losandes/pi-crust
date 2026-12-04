@@ -1,4 +1,5 @@
 import { expect, mock, test } from 'bun:test'
+import { spawnSync } from 'node:child_process'
 import {
   existsSync,
   mkdirSync,
@@ -7,11 +8,13 @@ import {
   readFileSync,
   rmSync,
   statSync,
+  symlinkSync,
+  unlinkSync,
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join, relative } from 'node:path'
-import { RECIPE_DOCS } from '../runtime/domains/cli'
+import { dirname, join, relative } from 'node:path'
+import { COMMANDS } from '../runtime/commands'
 import { PACKAGE_ROOT } from '../runtime/lib/system'
 import { SKIP_INTEGRATION } from '../runtime/testing/integration'
 import { buildPackage, buildPackageWith, main } from './build-package'
@@ -42,13 +45,10 @@ test.skipIf(SKIP_INTEGRATION)(
         .map((path) => relative(out, path))
         .toSorted()
       const programs = [
-        ...new Set([
-          'runtime/cli.ts',
-          ...RECIPE_DOCS.map((doc) => doc.run.script),
-          'apps/visualizer/server/index.ts',
-          'runtime/extensions/path-policy.ts',
-        ]),
-      ].map((path) => path.replace(/\.ts$/, '.js'))
+        'runtime/cli.js',
+        'apps/visualizer/server/index.js',
+        'runtime/extensions/path-policy.js',
+      ]
       const examples = filesUnder(
         join(PACKAGE_ROOT, 'templates/machine/config'),
       ).map((path) => relative(PACKAGE_ROOT, path))
@@ -120,6 +120,38 @@ test.skipIf(SKIP_INTEGRATION)(
         expect(readFileSync(join(out, path))).toEqual(
           readFileSync(join(PACKAGE_ROOT, path)),
         )
+      const dependencies = Object.keys(manifest.dependencies)
+      for (const dependency of dependencies) {
+        const target = join(out, 'node_modules', dependency)
+        mkdirSync(dirname(target), { recursive: true })
+        symlinkSync(
+          join(PACKAGE_ROOT, 'node_modules', dependency),
+          target,
+          'dir',
+        )
+      }
+      const version = spawnSync(
+        'node',
+        [join(out, 'runtime/cli.js'), '--version'],
+        { encoding: 'utf8', env: { ...process.env, CRUST_HOME: '' } },
+      )
+      if (version.status !== 0)
+        throw new Error(
+          `Node smoke exited ${version.status}: ${version.stderr}`,
+        )
+      expect(version.status).toBe(0)
+      expect(version.stdout).toBe(`${manifest.version}\n`)
+      for (const command of COMMANDS) {
+        const help = spawnSync(
+          'node',
+          [join(out, 'runtime/cli.js'), 'help', command.name],
+          { encoding: 'utf8', env: { ...process.env, CRUST_HOME: '' } },
+        )
+        expect(help.status).toBe(0)
+      }
+      for (const dependency of dependencies)
+        unlinkSync(join(out, 'node_modules', dependency))
+      rmSync(join(out, 'node_modules'), { recursive: true })
       writeFileSync(join(out, 'stale'), 'old build')
       expect(await buildPackage(out)).toBe(0)
       expect(

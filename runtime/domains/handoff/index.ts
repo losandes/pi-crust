@@ -43,10 +43,7 @@ export {
   activityRunsToCarry,
   activityRunsToSupersede,
   developerNote,
-  flagValue,
-  seedingOf,
   steeringAppliedEvent,
   steeringBlock,
   steeringEntry,
-  steerTargetOf,
 } from './src/use-cases/steer'

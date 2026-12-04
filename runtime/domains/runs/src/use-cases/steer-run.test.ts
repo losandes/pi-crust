@@ -119,8 +119,7 @@ for (const mode of ['overwrite', 'branch'] as const) {
           situation === 'missing-run' ||
           situation === 'missing-activity' ||
           situation === 'refused' ||
-          (mode === 'branch' &&
-            (situation === 'live' || situation === 'seed-error'))
+          (mode === 'branch' && situation === 'live')
         expect(actual).toBe(refused ? 1 : situation === 'no-exit' ? 0 : 7)
         if (mode === 'branch' && situation === 'seed-error')
           expect(
@@ -130,11 +129,11 @@ for (const mode of ['overwrite', 'branch'] as const) {
                   dbPath: params.dbPath,
                   sessionsDir: sessionsDirIn(params.dataDir),
                 })(params.branchId),
-                'spawn.log',
+                'invocation.json',
               ),
               'utf8',
             ),
-          ).toContain('branch failed:')
+          ).toBe('not JSON')
         if (mode === 'overwrite' && !refused)
           expect(
             readRunState(fixture.dbPath, fixture.runId)?.activityRuns[0]

@@ -21,9 +21,9 @@ for (const mode of ['real', 'failed', 'empty'] as const) {
       }
       const real = join(import.meta.dir, '..')
       if (mode !== 'real') {
-        mkdirSync(join(scratch, 'scripts'))
+        mkdirSync(join(scratch, 'runtime'))
         writeFileSync(
-          join(scratch, 'scripts/install.ts'),
+          join(scratch, 'runtime/cli.ts'),
           `process.exit(${mode === 'failed' ? 3 : 0})`,
         )
         mkdirSync(join(scratch, 'references'))

@@ -4,17 +4,11 @@ import {
   importOutputSchema,
   renderWarnings,
 } from '../../../../lib/contracts'
-import { RUNTIME_NAME } from '../../../../lib/system'
 import { box, paint } from '../../../../lib/terminal'
-import {
-  crustArgv,
-  displayLabel,
-  RUN_RECIPE,
-  recipeArgv,
-  resumeArgv,
-  shellLine,
-} from '../../../cli'
 import { renderImportReport } from '../../../imports'
+import { crustArgv, RUN_RECIPE, shellLine } from './command-line'
+import { resumeArgv, type TInvocation } from './invocation'
+import { displayLabel } from './run-label'
 
 export const MARKS: Readonly<Record<string, string>> = {
   success: '✓',
@@ -39,17 +33,12 @@ export const gateLines = (gate: TGateOutcome): readonly string[] => [
  */
 export const resumeCommand = (
   state: TRunState,
-  invocation: readonly string[] | undefined,
+  invocation: TInvocation | undefined,
 ): string => {
-  // `resumeArgv` answers script-first; `recipeArgv` reads a full `bun <script>`
-  // line, which is the shape everything else records.
-  const resumed =
-    invocation === undefined
-      ? undefined
-      : recipeArgv([RUNTIME_NAME, ...resumeArgv(invocation, state.run_id)])
-  if (resumed !== undefined) {
-    return shellLine(resumed)
-  }
+  if (invocation !== undefined)
+    return shellLine(
+      crustArgv(invocation.command, resumeArgv(invocation.argv, state.run_id)),
+    )
   const request = state.request.split('\n')[0] ?? ''
 
   return shellLine(
@@ -59,7 +48,7 @@ export const resumeCommand = (
 
 export const renderReport = (
   state: TRunState,
-  invocation: readonly string[] | undefined = undefined,
+  invocation: TInvocation | undefined = undefined,
 ): string => {
   const header = [
     `${paint('run_id:', 'bold')} ${state.run_id}`,

@@ -8,7 +8,6 @@ import { createTracer } from '../../../trace'
 import { consultActivity, type TConsultPorts } from './consult-activity'
 
 for (const situation of [
-  'usage',
   'missing',
   'session',
   'failed',
@@ -107,18 +106,17 @@ for (const situation of [
       }
 
       // when
-      const actual = await consultActivity(ports)(
-        situation === 'amend' || situation === 'live' || situation === 'missing'
-          ? 'amend'
-          : 'ask',
-        situation === 'usage'
-          ? []
-          : [
-              fixture.runId,
-              situation === 'missing' ? 'missing' : 'build',
-              'explain this',
-            ],
-      )
+      const actual = await consultActivity(ports)({
+        mode:
+          situation === 'amend' ||
+          situation === 'live' ||
+          situation === 'missing'
+            ? 'amend'
+            : 'ask',
+        runId: fixture.runId,
+        activity: situation === 'missing' ? 'missing' : 'build',
+        question: 'explain this',
+      })
 
       // then
       const recorded = createTracer(
@@ -130,11 +128,7 @@ for (const situation of [
       ).toHaveLength(situation === 'amend' ? 1 : 0)
       recorded.close()
       expect(actual).toBe(
-        situation === 'usage'
-          ? 2
-          : ['missing', 'session', 'failed'].includes(situation)
-            ? 1
-            : 0,
+        ['missing', 'session', 'failed'].includes(situation) ? 1 : 0,
       )
     },
   )

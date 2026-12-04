@@ -186,8 +186,3 @@ export const observeDeps: TObserveDeps = {
   onStop: process.on.bind(process),
   exit: process.exit,
 }
-
-if (import.meta.main) {
-  const status = main(observeDeps)(process.argv.slice(2))
-  if (status !== 0) process.exit(status)
-}

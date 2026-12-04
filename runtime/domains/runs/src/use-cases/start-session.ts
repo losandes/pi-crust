@@ -1,4 +1,4 @@
-import { programName } from '../../../../lib/system'
+import { invocationOf } from './invocation'
 /**
  * Session lifecycle: pin-or-create an run_id, build the Run.
  *
@@ -42,7 +42,7 @@ import { createRun } from './create-run'
 import { guardRun, liveGuardPorts } from './stop-run'
 
 /** The script's own name — the fallback for `sessions.lifecycle`. */
-const workflowName = (): string => programName(process.argv[1] ?? 'crust')
+const workflowName = (): string => invocationOf(process.argv).command
 
 /**
  * What `sessions.lifecycle` says, which is what every surface calls this run.
@@ -254,7 +254,10 @@ export const startSession = (
     'run',
     '',
     process.pid,
-    [workflowName(), ...process.argv.slice(2)].join(' '),
+    [
+      invocationOf(process.argv).command,
+      ...invocationOf(process.argv).argv,
+    ].join(' '),
   )
   if (options.resume) {
     const action = freshEngineerAction(pending, {
@@ -292,7 +295,7 @@ export const startSession = (
    */
   writeText(
     join(run.sessionDir, 'invocation.json'),
-    `${JSON.stringify({ argv: process.argv.slice(0, 2).concat(process.argv.slice(2)), cwd: process.cwd() }, null, 2)}\n`,
+    `${JSON.stringify({ ...invocationOf(process.argv), cwd: process.cwd() }, undefined, 2)}\n`,
   )
   guard(run)
   run.console.sessionStarted(id, run.engineer, run.repoRoot, run.vcsRoot)

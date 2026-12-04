@@ -13,8 +13,11 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { main } from './cli'
-import { RECIPE_DOCS, type TScriptRun } from './domains/cli'
+import { liveCliDeps, main, type TCliDeps } from './cli'
+import { COMMANDS } from './commands'
+import { renderUsage } from './commands/_args/render-usage'
+import { runArgSpec } from './commands/_args/run-args'
+import { resumeArgv } from './domains/runs'
 import { createTracer } from './domains/trace'
 import { SKIP_INTEGRATION } from './testing/integration'
 
@@ -23,83 +26,6 @@ const CLI = join(PACKAGE, 'runtime/cli.ts')
 
 // Allow subprocess startup and task retries under parallel suite load.
 const INTEGRATION_TIMEOUT_MS = 20_000
-
-for (const mode of ['own', 'other', 'invalid', 'refusal'] as const) {
-  test(
-    [
-      `given ${mode} CLI dependencies`,
-      `when invoked`,
-      `it should order resolution and forward status`,
-    ].join(', '),
-    () => {
-      // given
-      let order: string[] = []
-      let calls: (TScriptRun &
-        Readonly<{ env: Readonly<Record<string, string | undefined>> }>)[] = []
-      let messages: string[] = []
-      const deps: Parameters<typeof main>[0] = {
-        env: { VALUE: 'shell' },
-        cwd: '/repo/sub',
-        packageRoot: '/pkg',
-        envFiles: () => {
-          order = [...order, 'env']
-          return { VALUE: 'file', FILE: 'yes' }
-        },
-        crustHome: () => {
-          order = [...order, 'home']
-          return mode === 'other'
-            ? { kind: 'other', cli: '/other/runtime/cli.ts' }
-            : mode === 'invalid'
-              ? { kind: 'invalid', home: '/bad' }
-              : { kind: 'own' }
-        },
-        toplevel: () => {
-          order = [...order, 'git']
-          return '/repo'
-        },
-        run: (run) => {
-          order = [...order, 'run']
-          calls = [...calls, run]
-          return 3
-        },
-        write: (text) => (messages = [...messages, text]),
-      }
-      const argv = mode === 'refusal' ? ['approve'] : ['help', 'two words']
-      // when
-      const result = main(deps)(argv)
-      // then
-      expect(result).toBe(['invalid', 'refusal'].includes(mode) ? 2 : 3)
-      expect(order).toEqual(
-        mode === 'invalid'
-          ? ['env', 'home']
-          : mode === 'other'
-            ? ['env', 'home', 'run']
-            : mode === 'refusal'
-              ? ['env', 'home', 'git']
-              : ['env', 'home', 'git', 'run'],
-      )
-      if (mode === 'invalid')
-        expect(messages).toEqual([
-          'crust: CRUST_HOME names /bad, which holds no pi-crust runtime: /bad/runtime/cli.ts does not exist.\n',
-        ])
-      if (mode === 'refusal') expect(messages[0]).toContain('missing <run-id>')
-      expect(calls).toHaveLength(['invalid', 'refusal'].includes(mode) ? 0 : 1)
-      if (calls.length)
-        expect(calls[0]).toEqual({
-          script:
-            mode === 'other'
-              ? '/other/runtime/cli.ts'
-              : '/pkg/runtime/commands/help.ts',
-          args:
-            mode === 'other'
-              ? argv
-              : ['--config', 'pi-crust.toml', ...argv.slice(1)],
-          cwd: mode === 'other' ? '/repo/sub' : '/repo',
-          env: { VALUE: 'shell', FILE: 'yes' },
-        })
-    },
-  )
-}
 
 const fixture = () => {
   const scratch = realpathSync(mkdtempSync(join(tmpdir(), 'crust-cli-')))
@@ -193,8 +119,7 @@ for (const argv of [
         (argv[0] === 'help' && argv[1] === 'run')
       expect(result.status).toBe(allowed ? 0 : 2)
       if (argv.length === 0 || argv[0] === 'default')
-        for (const doc of RECIPE_DOCS)
-          expect(result.stdout).toContain(doc.summary)
+        for (const doc of COMMANDS) expect(result.stdout).toContain(doc.summary)
       if (argv[0] === 'help' && argv[1] === 'two words')
         expect(result.stderr).toContain('"two words"')
       if (argv[0] === 'frobnicate') {
@@ -202,8 +127,7 @@ for (const argv of [
         expect(result.stderr).toContain('crust help')
       }
       if (argv[0] === 'approve') {
-        expect(result.stderr).toContain('run-id')
-        expect(result.stderr).toContain('usage:')
+        expect(result.stderr).toContain('is not inside a Git repository')
       }
       if (argv[0] === 'ship') expect(result.stderr).toContain('crust ship:')
       if (['run', 'ship', 'sessions'].includes(argv[0] ?? '')) {
@@ -234,7 +158,9 @@ for (const name of ['gh-issue', 'ship', 'ship-plan', 'ship-outcome']) {
       const help = f.invoke(['help', name])
       // then
       expect(missing.status).toBe(2)
-      expect(missing.stderr).toContain('a prompt is required')
+      expect(missing.stderr).toContain(
+        'missing "<prompt or path/to/prompt.md>"',
+      )
       expect(missing.stderr).toContain(`usage: crust ${name} "`)
       expect(conflict.status).toBe(2)
       expect(conflict.stderr).toContain('conflicts with this command')
@@ -242,7 +168,10 @@ for (const name of ['gh-issue', 'ship', 'ship-plan', 'ship-outcome']) {
       expect(activities.stderr).toContain('cannot both be given')
       expect(help.status).toBe(0)
       expect(help.stdout).toContain(
-        `crust ${name} "<prompt or path/to/prompt.md>" [options]`,
+        renderUsage(
+          COMMANDS.find((command) => command.name === name) ??
+            (COMMANDS[0] as NonNullable<(typeof COMMANDS)[0]>),
+        ).replace('usage: ', ''),
       )
       expect(readdirSync(f.root)).toEqual(['.git'])
       expect(existsSync(join(f.home, '.pi-crust/data'))).toBe(false)
@@ -626,3 +555,337 @@ test.skipIf(SKIP_INTEGRATION)(
   },
   INTEGRATION_TIMEOUT_MS,
 )
+
+import { z } from 'zod'
+import { defineArgs } from './commands/_args/arg-specs'
+import { defineCommand, type TRunnableCommand } from './commands/_args/command'
+import {
+  restoreTerminal,
+  silenceTerminal,
+  terminalOutput,
+} from './testing/terminal-capture'
+
+const depsFor = (overrides: Partial<TCliDeps> = {}): TCliDeps => ({
+  ...liveCliDeps,
+  env: {},
+  cwd: '/repo/sub',
+  packageRoot: '/pkg',
+  envFiles: () => ({}),
+  crustHome: () => ({ kind: 'own' }),
+  toplevel: () => '/repo',
+  run: () => 7,
+  applyEnv: () => {},
+  chdir: () => {},
+  say: () => {},
+  warn: () => {},
+  ...overrides,
+})
+const sample = (
+  handler: Parameters<typeof defineCommand>[0]['handler'],
+): TRunnableCommand =>
+  defineCommand({
+    name: 'sample',
+    group: 'running work',
+    summary: 'a newly registered capability',
+    examples: [],
+    env: [],
+    repository: true,
+    args: defineArgs({}),
+    handler,
+  })
+for (const mode of ['own', 'other', 'invalid', 'refusal'] as const)
+  test(
+    [
+      `given ${mode} dispatcher dependencies`,
+      'when invoked',
+      'it should resolve environment and home before dispatching',
+    ].join(', '),
+    async () => {
+      // given
+      let order: readonly string[] = []
+      let warnings: readonly string[] = []
+      let forwarded: unknown
+      const command = sample((ports) => () => {
+        order = [...order, 'handler']
+        expect(ports.env).toEqual({ VALUE: 'shell', FILE: 'yes' })
+        expect(ports.cwd).toBe('/repo')
+        return Promise.resolve(3)
+      })
+      const deps = depsFor({
+        commands: [command],
+        env: { VALUE: 'shell' },
+        envFiles: () => {
+          order = [...order, 'env']
+          return { VALUE: 'file', FILE: 'yes' }
+        },
+        crustHome: () => {
+          order = [...order, 'home']
+          return mode === 'other'
+            ? { kind: 'other', cli: '/other/runtime/cli.ts' }
+            : mode === 'invalid'
+              ? { kind: 'invalid', home: '/bad' }
+              : { kind: 'own' }
+        },
+        toplevel: () => {
+          order = [...order, 'git']
+          return mode === 'refusal' ? undefined : '/repo'
+        },
+        applyEnv: () => {
+          order = [...order, 'apply']
+        },
+        chdir: (root) => {
+          order = [...order, 'chdir']
+          expect(root).toBe('/repo')
+        },
+        run: (run) => {
+          order = [...order, 'run']
+          forwarded = run
+          return 3
+        },
+        warn: (line) => {
+          warnings = [...warnings, line]
+        },
+      })
+      // when
+      const actual = await main(deps)(['sample'])
+      // then
+      expect(actual).toBe(mode === 'invalid' || mode === 'refusal' ? 2 : 3)
+      expect(order).toEqual(
+        mode === 'invalid'
+          ? ['env', 'home']
+          : mode === 'other'
+            ? ['env', 'home', 'run']
+            : mode === 'refusal'
+              ? ['env', 'home', 'git']
+              : ['env', 'home', 'git', 'apply', 'chdir', 'handler'],
+      )
+      if (mode === 'other')
+        expect(forwarded).toMatchObject({
+          script: '/other/runtime/cli.ts',
+          args: ['sample'],
+          cwd: '/repo/sub',
+          env: { VALUE: 'shell', FILE: 'yes' },
+        })
+      if (mode === 'invalid')
+        expect(warnings[0]).toContain('CRUST_HOME names /bad')
+      if (mode === 'refusal')
+        expect(warnings[0]).toContain('is not inside a Git repository')
+    },
+  )
+test(
+  [
+    'given a newly appended definition',
+    'when listed helped and run',
+    'it should require only its registry entry',
+  ].join(', '),
+  async () => {
+    // given
+    const command = defineCommand({
+      name: 'sample',
+      group: 'running work',
+      summary: 'a newly registered capability',
+      examples: [],
+      env: [],
+      repository: false,
+      args: defineArgs({
+        label: {
+          kind: 'value',
+          flag: '--label',
+          usage: '--label <value>',
+          description: 'the selected label',
+          schema: z.string().optional(),
+        },
+      }),
+      handler: (ports) => (args) => {
+        ports.say(args.label ?? '')
+        return Promise.resolve(7)
+      },
+    })
+    const commands = [...COMMANDS, command]
+    let said: readonly string[] = []
+    const deps = depsFor({
+      commands,
+      say: (line) => {
+        said = [...said, line]
+      },
+    })
+    silenceTerminal()
+    try {
+      // when
+      const listed = await main(deps)([])
+      const helped = await main(deps)(['help', 'sample'])
+      const ran = await main(deps)(['sample', '--label', 'chosen'])
+      // then
+      expect(listed).toBe(0)
+      expect(helped).toBe(0)
+      expect(ran).toBe(7)
+      expect(said).toEqual(['chosen'])
+      expect(terminalOutput()).toContain('a newly registered capability')
+      expect(terminalOutput()).toContain('--label <value>')
+      expect(terminalOutput()).toContain('the selected label')
+    } finally {
+      restoreTerminal()
+    }
+  },
+)
+for (const mode of ['unknown', 'usage', 'throw'] as const)
+  test(
+    [
+      `given dispatcher ${mode} failure`,
+      'when called',
+      'it should report the correct boundary diagnostic and status',
+    ].join(', '),
+    async () => {
+      // given
+      const command = sample(() => () => {
+        throw new Error('handler failed')
+      })
+      let warnings: readonly string[] = []
+      const deps = depsFor({
+        commands: [command],
+        warn: (line) => {
+          warnings = [...warnings, line]
+        },
+      })
+      // when
+      const actual = await main(deps)(
+        mode === 'unknown'
+          ? ['unknown']
+          : mode === 'usage'
+            ? ['sample', '--unknown']
+            : ['sample'],
+      )
+      // then
+      expect(actual).toBe(mode === 'throw' ? 1 : 2)
+      if (mode === 'usage')
+        expect(warnings).toEqual([
+          'crust sample: unknown flag: --unknown',
+          renderUsage(command),
+          'Run `crust help sample` for every argument.',
+        ])
+      else
+        expect(warnings[0]).toContain(
+          mode === 'unknown' ? 'unknown command "unknown"' : 'handler failed',
+        )
+    },
+  )
+test(
+  [
+    'given a discovery command outside Git',
+    'when dispatched',
+    'it should preserve the starting directory without changing directories',
+  ].join(', '),
+  async () => {
+    // given
+    const command = {
+      ...sample((ports) => () => {
+        expect(ports.cwd).toBe('/outside')
+        expect(ports.repositoryRoot).toBeUndefined()
+        return Promise.resolve(0)
+      }),
+      repository: false,
+    }
+    const deps = depsFor({
+      cwd: '/outside',
+      commands: [command],
+      toplevel: () => undefined,
+      chdir: () => {
+        throw new Error('must not chdir')
+      },
+    })
+    // when
+    const actual = await main(deps)(['sample'])
+    // then
+    expect(actual).toBe(0)
+  },
+)
+
+test(
+  [
+    'given the live process adapters',
+    'when applying only an isolated environment key and writing output',
+    'it should merge without replacing existing values and preserve output lines',
+  ].join(', '),
+  () => {
+    // given
+    const key = 'CRUST_TEST_DISPATCH_ENV'
+    const previous = process.env[key]
+    const cwd = process.cwd()
+    silenceTerminal()
+    try {
+      // when
+      liveCliDeps.applyEnv({ [key]: 'first' })
+      liveCliDeps.applyEnv({ [key]: 'second' })
+      liveCliDeps.chdir(cwd)
+      liveCliDeps.say('stdout adapter')
+      liveCliDeps.warn('stderr adapter')
+      // then
+      expect(process.env[key]).toBe(previous ?? 'first')
+      expect(terminalOutput()).toContain('stdout adapter')
+    } finally {
+      if (previous === undefined) delete process.env[key]
+      restoreTerminal()
+    }
+  },
+)
+
+test(
+  [
+    'given the unknown decision name deny',
+    'when dispatched',
+    'it should reject the command before touching a run',
+  ].join(', '),
+  async () => {
+    // given
+    let warned: readonly string[] = []
+    // when
+    const result = await main(
+      depsFor({
+        warn: (line) => {
+          warned = [...warned, line]
+        },
+      }),
+    )(['deny', 'fbf49583'])
+    // then
+    expect(result).toBe(2)
+    expect(warned[0]).toContain('unknown command "deny"')
+  },
+)
+
+for (const name of ['run', 'operator', 'triage'])
+  test(
+    [
+      `given a recorded ${name} request`,
+      'when the printed continuation is dispatched',
+      'it should retain command prompt and run id',
+    ].join(', '),
+    async () => {
+      // given
+      let seen: unknown
+      const command = defineCommand({
+        name,
+        group: 'running work',
+        summary: 'fixture',
+        examples: [],
+        env: [],
+        repository: true,
+        args: defineArgs(runArgSpec),
+        handler: () => (args) => {
+          seen = args
+          return Promise.resolve(7)
+        },
+      })
+      // when
+      const actual = await main(depsFor({ commands: [command] }))([
+        name,
+        ...resumeArgv(['fix the login bug'], 'a1b2c3d4'),
+      ])
+      // then
+      expect(actual).toBe(7)
+      expect(seen).toMatchObject({
+        prompt: 'fix the login bug',
+        runId: 'a1b2c3d4',
+        resume: true,
+      })
+    },
+  )

@@ -1,12 +1,6 @@
 import { expect, test } from 'bun:test'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { parseDecideArgs } from '../../../cli'
-import { decideRun } from '../../../runs'
-
-const answerRun = (argv: readonly string[]) =>
-  Promise.resolve(argv).then(parseDecideArgs).then(decideRun)
-
 import {
   activityRunParams,
   contextEnvelopeSchema,
@@ -14,6 +8,7 @@ import {
 } from '../../../../lib/contracts'
 import type { TTerminalActivity } from '../../../activities'
 import { runnableActivities } from '../../../activities'
+import { decideRun } from '../../../runs'
 import { readRunState } from '../../../trace'
 import { answerPath, decisionPath } from './human-gate'
 import {
@@ -110,16 +105,15 @@ for (const names of [['build'], ['verify', 'build']]) {
       }
 
       // when
-      const recorded = await answerRun([
-        'answer',
-        run.runId,
-        '--file',
-        file,
-        '--config',
-        config,
-        '--db',
-        run.tracer.dbPath,
-      ])
+      const recorded = await decideRun({
+        verb: 'answer',
+        runId: run.runId,
+        note: '',
+        file: file,
+        db: run.tracer.dbPath,
+        config: config,
+        detach: false,
+      })
       const resumed = fixture.resume()
       const ctx = await runActivities({
         run: resumed,
@@ -217,7 +211,8 @@ for (const trust of [90, 100]) {
           },
         })
 
-      // when, then
+      // when
+      // then
       if (trust === 100) {
         await expect(execute()).rejects.toThrow(
           "build reported status='fail': Publishing needs permission",
@@ -270,14 +265,15 @@ test(
     finishWaiting(run, waiting?.path ?? '')
 
     // when
-    const recorded = await answerRun([
-      'approve',
-      run.runId,
-      '--config',
-      fixture.configPath(),
-      '--db',
-      run.tracer.dbPath,
-    ])
+    const recorded = await decideRun({
+      verb: 'approve',
+      runId: run.runId,
+      note: '',
+      file: '',
+      db: run.tracer.dbPath,
+      config: fixture.configPath(),
+      detach: false,
+    })
     const resumed = fixture.resume()
     let gatedAgain = false
     await runActivities({
@@ -342,19 +338,19 @@ test(
     finishWaiting(run, waiting?.path ?? '')
     const file = join(fixture.dir, 'answers.md')
     writeFileSync(file, 'Use the 90-day window.\n')
-    await answerRun([
-      'answer',
-      run.runId,
-      '--file',
-      file,
-      '--config',
-      fixture.configPath(),
-      '--db',
-      run.tracer.dbPath,
-    ])
+    await decideRun({
+      verb: 'answer',
+      runId: run.runId,
+      note: '',
+      file: file,
+      db: run.tracer.dbPath,
+      config: fixture.configPath(),
+      detach: false,
+    })
     const resumed = fixture.resume()
 
-    // when, then
+    // when
+    // then
     await expect(
       runActivities({
         run: resumed,

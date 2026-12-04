@@ -21,27 +21,27 @@ Two trees hold records, and they are not interchangeable:
 
 Read the listed record **before** producing code, prose or a plan for the matching task:
 
-| When the task involves                                                                                                          | Read first                                                                 |
-| ------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| Authoring or changing any `.ts` / `.tsx`                                                                                        | `.claude/skills/adr/typescript/README.md`, then its trigger table          |
-| Backend layering — `data/`, `use-cases/`, `typedefs/`                                                                           | `.claude/skills/adr/project-organization/backend-domains-design-brief.md`  |
-| Frontend layering — components, pages, domain boundaries                                                                        | `.claude/skills/adr/project-organization/frontend-domains-design-brief.md` |
-| Deciding *where* code belongs, splitting a module, or naming a new domain                                                       | `.claude/skills/adr/project-organization/1-domains-and-atomic-design.md`   |
-| Adding a file or directory under `runtime/`, or deciding between `runtime/commands/` and `runtime/domains/cli/`                 | `adr/runtime-layout/define-each-command-once-and-dispatch-from-cli.md`     |
-| Adding a `crust` command named after a Lifecycle or an Activity                                                                 | `adr/runtime-layout/name-commands-after-four-shipped-lifecycles.md`        |
-| What the npm package contains, how it is built and checked, and how a release publishes it                                      | `adr/runtime-layout/publish-the-built-package-on-release.md`               |
-| Repository-wide principles — KISS, single responsibility, avoiding redundancy                                                   | `.claude/skills/adr/conventions/conventions.md`                            |
-| Formatting a markdown document — wrapping, headings, lists, fences, tables                                                      | `.claude/skills/adr/conventions/format-markdown.md`                        |
-| Prose carrying a finding, decision or recommendation — records, PR and issue text, review replies, commit bodies, code comments | `.claude/skills/adr/conventions/write-from-evidence.md`                    |
-| CSS, styling, theme bridges, or responsive layout                                                                               | `.claude/skills/adr/css/README.md`                                         |
-| SQL, schema, or query documentation                                                                                             | `.claude/skills/adr/sql/README.md`                                         |
-| Writing a commit message                                                                                                        | `.claude/skills/adr/git/use-conventional-commits.md`                       |
-| Deciding when a repository's tasks run, or where a task failure goes                                                            | `adr/deterministic-verification/run-repository-tasks-at-moments.md`        |
-| Changing how a run goes back — a retry, a return, a revise round — what it spends, or how going back is recorded or shown       | `adr/going-back/charge-every-execution-to-one-attempt-budget.md`           |
-| Deciding what a run reads from the issue or document its request references                                                     | `adr/activity-handoff/import-referenced-work.md`                           |
-| Deciding what an Activity is handed from the Activities before it — supersede vs annotate, single input vs whole history        | `adr/activity-handoff/envelope-succession.md`                              |
-| Deciding what a judging Activity is told to judge — its file list, where it reads the change, the run's start state             | `adr/activity-handoff/review-the-whole-run.md`                             |
-| Assigning a model or a thinking level to an Activity, or questioning one already assigned                                       | `adr/choosing-models/choosing-the-right-model-for-an-activity.md`          |
+| When the task involves                                                                                                          | Read first                                                                          |
+| ------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| Authoring or changing any `.ts` / `.tsx`                                                                                        | `.claude/skills/adr/typescript/README.md`, then its trigger table                   |
+| Backend layering — `data/`, `use-cases/`, `typedefs/`                                                                           | `.claude/skills/adr/project-organization/backend-domains-design-brief.md`           |
+| Frontend layering — components, pages, domain boundaries                                                                        | `.claude/skills/adr/project-organization/frontend-domains-design-brief.md`          |
+| Deciding *where* code belongs, splitting a module, or naming a new domain                                                       | `.claude/skills/adr/project-organization/1-domains-and-atomic-design.md`            |
+| Adding a file or directory under `runtime/`, or placing a command definition or shared command-line behavior                    | `adr/runtime-layout/define-each-command-as-one-definition-and-run-it-in-process.md` |
+| Adding a `crust` command named after a Lifecycle or an Activity                                                                 | `adr/runtime-layout/name-commands-after-four-shipped-lifecycles.md`                 |
+| What the npm package contains, how it is built and checked, and how a release publishes it                                      | `adr/runtime-layout/publish-the-built-package-on-release.md`                        |
+| Repository-wide principles — KISS, single responsibility, avoiding redundancy                                                   | `.claude/skills/adr/conventions/conventions.md`                                     |
+| Formatting a markdown document — wrapping, headings, lists, fences, tables                                                      | `.claude/skills/adr/conventions/format-markdown.md`                                 |
+| Prose carrying a finding, decision or recommendation — records, PR and issue text, review replies, commit bodies, code comments | `.claude/skills/adr/conventions/write-from-evidence.md`                             |
+| CSS, styling, theme bridges, or responsive layout                                                                               | `.claude/skills/adr/css/README.md`                                                  |
+| SQL, schema, or query documentation                                                                                             | `.claude/skills/adr/sql/README.md`                                                  |
+| Writing a commit message                                                                                                        | `.claude/skills/adr/git/use-conventional-commits.md`                                |
+| Deciding when a repository's tasks run, or where a task failure goes                                                            | `adr/deterministic-verification/run-repository-tasks-at-moments.md`                 |
+| Changing how a run goes back — a retry, a return, a revise round — what it spends, or how going back is recorded or shown       | `adr/going-back/charge-every-execution-to-one-attempt-budget.md`                    |
+| Deciding what a run reads from the issue or document its request references                                                     | `adr/activity-handoff/import-referenced-work.md`                                    |
+| Deciding what an Activity is handed from the Activities before it — supersede vs annotate, single input vs whole history        | `adr/activity-handoff/envelope-succession.md`                                       |
+| Deciding what a judging Activity is told to judge — its file list, where it reads the change, the run's start state             | `adr/activity-handoff/review-the-whole-run.md`                                      |
+| Assigning a model or a thinking level to an Activity, or questioning one already assigned                                       | `adr/choosing-models/choosing-the-right-model-for-an-activity.md`                   |
 
 The briefs are scope-specific rather than abridged — read the one for the side of the stack you are on. `1-domains-and-atomic-design.md` is the shared rationale behind both; reach for it when deciding structure, not when following it.
 
@@ -152,7 +152,7 @@ RUN_INTEGRATION_TESTS=<true|false> CLAUDECODE=1 bunx bunt {{changed-files}} --pa
 
 - `{{changed-files}}` is the `.ts` and `.tsx` files you changed, source and test alike, each a path from the repository root. A source file selects its test family — `x.test.ts` and every `x.<variant>.test.ts` beside it — and naming one test file selects its whole family. Pass files, not directories: a directory runs every test beneath it and does not report which sources beneath it have no tests
 - Pass no other kind of file. An argument that selects no tests is listed as having matched none, and a run in which nothing was selected exits `1`
-- `RUN_INTEGRATION_TESTS=true` when a source you changed is tested by integration tests — browser-driven, git-repository or process-spawning tests guarded by the integration switch. Otherwise `false`. Without it those tests skip and their source reports a coverage gap: `runtime/commands/verify.ts` exits `3` at 11.32% lines with `false`, and `0` with `true`
+- `RUN_INTEGRATION_TESTS=true` when a source you changed is tested by integration tests — browser-driven, git-repository or process-spawning tests guarded by the integration switch. Otherwise `false`. Without it those tests skip and their source reports a coverage gap: `runtime/commands/verify/index.ts` exits `3` at 33.08% lines with `false`, and `0` with `true`
 - Do not add `--coverage`. `--paired` runs each family in one process and measures each source against only its own family, so a source whose family was not in the run never affects the result
 - Do not run bare `bun test`. Without `CLAUDECODE=1` it floods the context with per-test `(pass)` lines — `bun test runtime` prints 1344 lines where `CLAUDECODE=1 bun test runtime` prints 14 — and with `--coverage` it fails silently, as described under How the gate works
 - Call `bunt` and `buntap` through `bunx`, which resolves them from `node_modules/.bin`. Typed bare, they do not resolve: neither is on `PATH`, and a shell that reaches `bunt` through a version manager's shim is reaching a different installation, or none

@@ -43,11 +43,12 @@ const fixture = () => {
     install: (...args: readonly string[]) =>
       execFileSync(
         'bun',
-        [join(home, 'scripts/install.ts'), '--yes', ...args],
+        [join(home, 'runtime/cli.ts'), 'init', '--yes', ...args],
         {
           cwd: root,
           env: {
             ...process.env,
+            CRUST_HOME: '',
             HOME: userHome,
             CRUST_MACHINE_CONFIG: '',
             CRUST_SKIP_MACHINE_CONFIG: '',
@@ -60,6 +61,7 @@ const fixture = () => {
         cwd: root,
         env: {
           ...process.env,
+          CRUST_HOME: '',
           HOME: userHome,
           CRUST_MACHINE_CONFIG: '',
           CRUST_SKIP_MACHINE_CONFIG: '',
@@ -91,11 +93,12 @@ test.skipIf(SKIP_INTEGRATION)(
     mkdirSync(other)
     const second = execFileSync(
       'bun',
-      [join(f.home, 'scripts/install.ts'), '--yes'],
+      [join(f.home, 'runtime/cli.ts'), 'init', '--yes'],
       {
         cwd: other,
         env: {
           ...process.env,
+          CRUST_HOME: '',
           HOME: f.userHome,
           CRUST_MACHINE_CONFIG: '',
           CRUST_SKIP_MACHINE_CONFIG: '',
@@ -124,10 +127,11 @@ test.skipIf(SKIP_INTEGRATION)(
     using f = fixture()
     const directory = join(f.root, 'elsewhere/config')
     // when
-    execFileSync('bun', [join(f.home, 'scripts/install.ts'), '--yes'], {
+    execFileSync('bun', [join(f.home, 'runtime/cli.ts'), 'init', '--yes'], {
       cwd: f.root,
       env: {
         ...process.env,
+        CRUST_HOME: '',
         HOME: f.userHome,
         CRUST_MACHINE_CONFIG: directory,
         CRUST_SKIP_MACHINE_CONFIG: '',
@@ -158,11 +162,15 @@ test.skipIf(SKIP_INTEGRATION)(
     } = process.env
     const outputs = () =>
       ['config', 'list'].map((name) =>
-        execFileSync('bun', [join(f.home, `runtime/commands/${name}.ts`)], {
-          cwd: f.root,
-          env: { ...env, HOME: f.userHome },
-          encoding: 'utf8',
-        }),
+        execFileSync(
+          'bun',
+          [join(f.home, 'runtime/cli.ts'), name, '--config', 'pi-crust.toml'],
+          {
+            cwd: f.root,
+            env: { ...env, HOME: f.userHome },
+            encoding: 'utf8',
+          },
+        ),
       )
     const before = outputs()
     // when

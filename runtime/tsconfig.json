@@ -13,7 +13,14 @@
    * from outside its own directory, and a file reached only through an
    * import is checked but never reported as the project's own.
    */
-  "include": [".", "../lib/**/*.ts"],
+  "include": [
+    ".",
+    "../lib/**/*.ts",
+    "../scripts/install.ts",
+    "../scripts/observe.ts",
+    "../scripts/machine-setup.ts",
+    "../scripts/machine-examples.ts"
+  ],
   /*
    * `extensions` is pi's, not ours. It imports @earendil-works/*
    * and typebox — modules the pi host provides to an extension at run time

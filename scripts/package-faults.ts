@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import type { TSettlement } from '../lib/typedefs'
-import { RECIPE_DOCS } from '../runtime/domains/cli'
+import { COMMANDS } from '../runtime/commands'
 
 export const parseArgs = (
   argv: readonly string[],
@@ -180,10 +180,10 @@ export const invocations = (
   ): TInvocation => ({ argv, status, contains, env })
   return [
     row(['help'], 0, ['crust observe']),
-    ...RECIPE_DOCS.map((doc) => row(['help', doc.name])),
-    ...RECIPE_DOCS.filter((doc) => doc.run.lifecycle !== undefined).map((doc) =>
+    ...COMMANDS.map((doc) => row(['help', doc.name])),
+    ...COMMANDS.filter((doc) => doc.lifecycle !== undefined).map((doc) =>
       row([doc.name], 2, [
-        'a prompt is required',
+        'missing "<prompt or path/to/prompt.md>"',
         `usage: crust ${doc.name} "`,
       ]),
     ),
@@ -210,7 +210,7 @@ export const invocations = (
     ),
     row(['resume', 'no-such-run'], 1, ['no run no-such-run']),
     ...['ask', 'amend'].map((name) =>
-      row([name, 'no-such-run', 'scout'], 1, [
+      row([name, 'no-such-run', 'scout', 'a question'], 1, [
         'no activity "scout" in run no-such-run',
       ]),
     ),

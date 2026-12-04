@@ -24,26 +24,20 @@ import {
 } from '../../../trace'
 import { engineerName, repoRoot, resolveLookupPaths } from '../../../workspace'
 
-export const USAGE =
-  'usage: crust <ask|amend> <run-id> <activity> "question"\n' +
-  'env: CRUST_DB and CRUST_CONFIG override the paths; the flags still win.'
-
 export const consultActivity =
   (ports: TConsultPorts) =>
-  async (mode: TConsultMode, argvInput: readonly string[]): Promise<number> => {
+  async ({
+    mode,
+    runId,
+    activity,
+    question,
+  }: Readonly<{
+    mode: TConsultMode
+    runId: string
+    activity: string
+    question: string
+  }>): Promise<number> => {
     const say = ports.say
-    const [runId, activity, ...rest] = argvInput
-    const question = rest.join(' ').trim()
-    if (
-      (mode !== 'ask' && mode !== 'amend') ||
-      runId === undefined ||
-      activity === undefined ||
-      question === ''
-    ) {
-      say(USAGE)
-      return 2
-    }
-
     const configPath = configPathFromEnv(ports.env)
     const cfg = loadConfig(configPath)
     const { db: dbPath, dataDir } = resolveLookupPaths(
@@ -70,7 +64,7 @@ export const consultActivity =
       sessionId: target.sessionId,
       sessionDir: sessionDirFor(runDir, target.agent),
       handoffDir,
-      mode: mode as TConsultMode,
+      mode,
       // What the person asked, verbatim. The preamble that tells the agent
       // which mode this is rides in the argv, so the record stays the
       // question rather than the question plus machinery.

@@ -1,6 +1,6 @@
 import type { TAgentConfig, TPiCrustConfig } from '../../../../lib/contracts'
 import { canonicalActivityName } from '../../../activities'
-import type { TModelOverride } from '../../../cli'
+import type { TModelOverride } from './parse-model-overrides'
 
 type TOverriddenConfig = Readonly<{
   config: TPiCrustConfig

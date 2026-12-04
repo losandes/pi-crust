@@ -5,12 +5,9 @@ import {
   activityRunsToCarry,
   activityRunsToSupersede,
   developerNote,
-  flagValue,
-  seedingOf,
   steeringAppliedEvent,
   steeringBlock,
   steeringEntry,
-  steerTargetOf,
 } from './steer'
 
 const activityRun = (
@@ -150,67 +147,6 @@ test(
 
 test(
   [
-    'given use-cases/steer::steerTargetOf',
-    'when neither --overwrite nor --branch is given',
-    'it should refuse to guess',
-  ].join(', '),
-  () => {
-    // given — a default on a choice where one option destroys evidence would
-    // be a choice made by habit rather than by a person
-    expect(steerTargetOf(['run1', 'design', 'note'])).toBeUndefined()
-  },
-)
-
-test(
-  [
-    'given use-cases/steer::steerTargetOf',
-    'when both --overwrite and --branch are given',
-    'it should refuse rather than pick one',
-  ].join(', '),
-  () => {
-    expect(
-      steerTargetOf(['run1', 'design', '--overwrite', '--branch']),
-    ).toBeUndefined()
-  },
-)
-
-test(
-  [
-    'given use-cases/steer::steerTargetOf',
-    'when exactly one of the two flags is given',
-    'it should return that target',
-  ].join(', '),
-  () => {
-    expect(steerTargetOf(['--overwrite'])).toBe('overwrite')
-    expect(steerTargetOf(['--branch'])).toBe('branch')
-  },
-)
-
-test(
-  [
-    'given use-cases/steer::seedingOf',
-    'when --seeding is absent',
-    'it should default to fork',
-  ].join(', '),
-  () => {
-    // given — the rejected attempt is usually why somebody is steering
-    expect(seedingOf(['--branch'])).toBe('fork')
-  },
-)
-
-test(
-  [
-    'given use-cases/steer::seedingOf',
-    'when --seeding fresh is given',
-    'it should read it',
-  ].join(', '),
-  () => {
-    expect(seedingOf(['--branch', '--seeding', 'fresh'])).toBe('fresh')
-  },
-)
-
-test(
-  [
     'given use-cases/steer::activityRunsToCarry and activityRunsToSupersede',
     'for any activity',
     'the two sets are disjoint and together are every standing successful name',
@@ -261,6 +197,7 @@ test(
     'it should use its own heading, not a send-back sentence',
   ].join(', '),
   () => {
+    // given the note and timestamp below
     // when
     const actual = developerNote(
       'I fixed the migration',
@@ -278,25 +215,14 @@ test(
 
 test(
   [
-    'given use-cases/steer::flagValue',
-    'when the flag is followed by another flag or by nothing',
-    'it should report the flag as valueless',
-  ].join(', '),
-  () => {
-    expect(flagValue(['--seeding'], '--seeding')).toBeUndefined()
-    expect(flagValue(['--seeding', '--branch'], '--seeding')).toBeUndefined()
-    expect(flagValue(['--seeding', 'fresh'], '--seeding')).toBe('fresh')
-    expect(flagValue([], '--seeding')).toBeUndefined()
-  },
-)
-
-test(
-  [
     'given use-cases/steer::steeringAppliedEvent',
     'when the steering block is empty or whitespace',
     'it should return undefined so the caller traces nothing',
   ].join(', '),
   () => {
+    // given the steering text below
+    // when constructing an event
+    // then compare the result
     expect(steeringAppliedEvent('builder', '')).toBeUndefined()
     expect(steeringAppliedEvent('builder', '   \n  ')).toBeUndefined()
   },
@@ -309,6 +235,9 @@ test(
     'it should name the event and carry the text in its payload',
   ].join(', '),
   () => {
+    // given the steering text below
+    // when constructing an event
+    // then compare its payload
     const actual = steeringAppliedEvent('builder', '  use the registry  ')
     expect(actual).toEqual({
       name: 'steering_applied',

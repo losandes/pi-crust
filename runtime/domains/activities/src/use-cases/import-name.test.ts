@@ -10,7 +10,6 @@ import {
   lifecycleFaults,
   withoutImport,
 } from '../../../../lib/contracts'
-import { workflowArgs } from '../../../cli'
 import { parseActivities } from '../../../planning'
 import { registryFaults, resolveActivities } from './activity-registry'
 import { runnableActivities, unknownActivities } from './resolve-activities'
@@ -158,25 +157,6 @@ test(
     ).toThrow(
       "'import' is the engine's import step — the engine runs it before the fold. Nothing in the fold resolves it.",
     )
-  },
-)
-
-test(
-  [
-    'given inline and substituted prompts',
-    'when making workflow arguments',
-    'it should preserve only the substituted prompt path',
-  ].join(', '),
-  () => {
-    // given
-    const args = { prompt: 'request.md' } as Parameters<typeof workflowArgs>[0]
-    // when
-    const inline = workflowArgs(args, 'request.md')
-    const file = workflowArgs(args, 'file contents')
-    // then
-    expect(inline.promptPath).toBeUndefined()
-    expect(file.promptPath).toBe('request.md')
-    expect(file.prompt).toBe('file contents')
   },
 )
 

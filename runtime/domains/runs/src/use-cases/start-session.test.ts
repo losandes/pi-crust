@@ -1,5 +1,4 @@
 import { expect, test } from 'bun:test'
-import { basename } from 'node:path'
 import {
   restoreTerminal,
   silenceTerminal,
@@ -12,8 +11,7 @@ const captureTerminal = () => {
 }
 
 /** What the fallback resolves to in whatever process is running the suite. */
-const scriptName = (): string =>
-  basename(process.argv[1] ?? 'crust').replace(/\.ts$/, '')
+const scriptName = (): string => process.argv[2] ?? ''
 
 test(
   [
@@ -317,7 +315,8 @@ test(
     first.tracer.sessionWaiting('a1b2c3d4')
     first.tracer.close()
 
-    // when, then
+    // when
+    // then
     expect(() =>
       startSession(cfg, 'a1b2c3d4', {
         resume: true,
@@ -399,7 +398,8 @@ test(
     // given
     const cfg = scratchConfig()
 
-    // when, then
+    // when
+    // then
     expect(() => startSession(cfg, undefined, { resume: true })).toThrow(
       /--resume needs --run-id/,
     )

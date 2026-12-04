@@ -28,24 +28,18 @@ test.skipIf(SKIP_INTEGRATION)(
     if (placement.status === 'error') throw placement.error
     const session = placement.data
     const handoff = join(session, 'context_handoff')
-    mkdirSync(join(runtime, 'commands'), { recursive: true })
+    mkdirSync(runtime, { recursive: true })
     mkdirSync(handoff, { recursive: true })
-    for (const path of [
-      'cli.ts',
-      'commands/run.ts',
-      'commands/steer.ts',
-      'commands/ask.ts',
-      'commands/amend.ts',
-    ])
-      writeFileSync(
-        join(runtime, path),
-        'process.stdout.write("stub ran\\n")\n',
-      )
+    writeFileSync(
+      join(runtime, 'cli.ts'),
+      'process.stdout.write("stub ran\\n")\n',
+    )
     const invocation = join(session, 'invocation.json')
     writeFileSync(
       invocation,
       JSON.stringify({
-        argv: [process.execPath, join(runtime, 'commands/run.ts'), 'request'],
+        command: 'run',
+        argv: ['request'],
         cwd: root,
       }),
     )
