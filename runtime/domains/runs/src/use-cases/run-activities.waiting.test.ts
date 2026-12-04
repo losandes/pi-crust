@@ -1,10 +1,12 @@
 import { expect, test } from 'bun:test'
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { activityRunParams, EXIT } from '../../../../lib/contracts'
 import type { TTerminalActivity } from '../../../activities'
 import { runnableActivities } from '../../../activities'
+import { appendSteering } from '../../../agents'
+import { developerNote } from '../../../handoff'
 import { readRunState } from '../../../trace'
-import { answerPath, decisionPath } from './human-gate'
+import { decisionPath } from './human-gate'
 import {
   contextFor,
   gateFixture,
@@ -147,7 +149,7 @@ for (const status of ['success', 'fail'] as const) {
       using fixture = gateFixture()
       const { run } = fixture
       let statusAtRestart: string | undefined
-      const { ports, requests, renders } = portsFor((model, attempt) => {
+      const { ports, requests } = portsFor((model, attempt) => {
         if (model === 'fixture/build' && attempt === 1) {
           return work({ status, unresolved: [QUESTION] })
         }
@@ -168,7 +170,15 @@ for (const status of ['success', 'fail'] as const) {
       expect(waiting).toBeDefined()
       finishWaiting(run, waiting?.path ?? '')
       const answer = 'The authorised retention window is 90 days.'
-      writeFileSync(answerPath(run.contextHandoffDir), answer)
+      appendSteering(
+        run.contextHandoffDir,
+        developerNote({
+          label: 'answer',
+          note: answer,
+          from: run.engineer,
+          at: '2026-01-01T00:00:00Z',
+        }),
+      )
       const resumed = fixture.resume()
       expect(resumed.resume.has('build')).toBe(false)
       const gatesBefore = run.tracer.eventsNamed(
@@ -224,11 +234,7 @@ for (const status of ['success', 'fail'] as const) {
         'fixture/verify',
       ])
       expect(statusAtRestart).toBe('superseded')
-      const input = JSON.parse(renders()[2]?.previous_envelope ?? '{}')
-      expect(input.facts).toContainEqual({
-        fact: answer,
-        evidence: `answered by ${resumed.engineer} in ${answerPath(resumed.contextHandoffDir)}`,
-      })
+      expect(requests().at(-1)?.prompt).toContain(answer)
       expect(
         run.tracer.activityRunsFor(run.runId).map((one) => one.status),
       ).toEqual(['superseded', 'success', 'success', 'success'])

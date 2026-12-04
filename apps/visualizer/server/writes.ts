@@ -1,4 +1,3 @@
-import { earlierVersionReason, resumeArgv } from '../../../runtime/domains/runs'
 /**
  * Everything this server can CHANGE, and the one gate in front of all of it.
  *
@@ -31,10 +30,6 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { dirname, extname, join, resolve } from 'node:path'
-import {
-  type TPendingEngineerAction,
-  writePendingEngineerAction,
-} from '@engineer-actions'
 import { repositoryPathAt } from '@repository-path'
 import {
   claimRunDirectory,
@@ -42,11 +37,9 @@ import {
   runIdTaken,
   sessionsDirIn,
 } from '@run-directories'
-import { openDatabase } from '@sqlite'
-import { safeParseSettlement, type TSettlement } from '@typedefs'
+import { safeParseSettlement } from '@typedefs'
 import { z } from 'zod'
 import type { ApiError } from '../shared/types.ts'
-import { handoffDirFor } from './handoff.ts'
 
 export const TOKEN_HEADER = 'x-crust-token'
 
@@ -104,13 +97,6 @@ export const sessionDir = (dbPath: string, runId: string): string =>
     runId,
   )
 
-export const pendEngineerAction = (
-  dbPath: string,
-  runId: string,
-  pending: TPendingEngineerAction,
-): TSettlement<string> =>
-  writePendingEngineerAction(sessionDir(dbPath, runId))(pending)
-
 /** The server locates its own package unless an explicit override is given. */
 export const OWN_RUNTIME = resolve(
   import.meta.dirname,
@@ -135,7 +121,7 @@ export const crustRuntime = (
 /**
  * What to say when the runtime cannot be found, in the words the recipes use.
  *
- * Named here so steer, consult and start-a-run all refuse identically: the
+ * Named here so run actions, consult and start-a-run all refuse identically: the
  * repair is the same one in every case, and three phrasings of it would read
  * as three different problems.
  */
@@ -195,158 +181,52 @@ export type TInboxKind = 'steer' | 'follow_up' | 'abort'
 
 const KINDS: readonly string[] = ['steer', 'follow_up', 'abort']
 
-/**
- * Post a message to a running agent's inbox.
- *
- * The same append-only file the factory's own `inbox.ts` reads, written in the
- * same shape. Two implementations of one format is a real risk, and the
- * alternative — importing across the skill boundary into a stamped tree whose
- * path this process cannot know — is worse. The format is four fields and a
- * newline, and both sides have tests.
- */
-export const postMessage = (
-  dbPath: string,
-  runId: string,
-  kind: TInboxKind,
-  message: string,
-  from: string,
-): Readonly<{
-  kind: TInboxKind
-  message: string
-  at: string
-  from: string
-}> => {
-  const dir = sessionDir(dbPath, runId)
-  if (!existsSync(dir)) mkdirSync(dir, { recursive: true })
-  const entry = { kind, message, at: new Date().toISOString(), from }
-  appendFileSync(join(dir, 'inbox.jsonl'), `${JSON.stringify(entry)}\n`)
-  return entry
-}
-
 export const isInboxKind = (value: unknown): value is TInboxKind =>
   typeof value === 'string' && KINDS.includes(value)
 
-/**
- * Record a gate decision where the waiting run will find it.
- *
- * Deliberately the same files `decide.ts` writes, because a run must not care
- * which surface answered it.
- */
-export const recordDecision = (
-  dbPath: string,
-  runId: string,
-  action: 'approve' | 'reject' | 'answer',
-  text: string,
-  from: string,
-): string => {
-  const handoff = handoffDirFor(sessionDir(dbPath, runId))
-  if (!existsSync(handoff)) mkdirSync(handoff, { recursive: true })
-  const body =
-    action === 'approve'
-      ? `Approved by ${from}.${text === '' ? '' : `\n\n${text}`}\n`
-      : action === 'reject'
-        ? `Rejected by ${from}.\n\n${text}\n`
-        : `${text}\n`
-  const path = join(handoff, 'decision-answer.md')
-  writeFileSync(path, body, 'utf8')
-  writeFileSync(
-    join(handoff, 'decision-answer.json'),
-    `${JSON.stringify({
-      verb: action,
-      at: new Date().toISOString(),
-      from,
-    })}\n`,
-    'utf8',
-  )
-  return path
-}
-
-/**
- * Send a run back to a activity with new instructions.
- *
- * Detached: the replay is the rest of the run, which may be an hour. The
- * target is passed through as the flag the CLI requires rather than a
- * default chosen here — one of the two discards the path being steered away
- * from, and the server is not the place that decides which.
- *
- * A branch is always seeded `fork`: the dialog that offers branch at all is
- * designed around one deliberate choice, and `TSeeding`'s own documentation
- * says fork is usually what you want because the rejected attempt is WHY
- * somebody is steering. `fresh` stays a CLI-only choice.
- *
- * `branchRunId` is minted by the CALLER — `/steer`, following `startRun`'s
- * own pattern — because this detaches: the HTTP response cannot wait to
- * learn what the child decided, so the id has to exist before it is asked
- * to write anything.
- */
-export const startSteer = (
+export const runCrust = (
   dbPath: string,
   cwd: string,
-  runId: string,
-  activity: string,
-  target: 'overwrite' | 'branch',
-  note: string,
-  branchRunId?: string,
+  argv: readonly string[],
   env: Readonly<Record<string, string | undefined>> = process.env,
   spawnChild: typeof spawn = spawn,
-): Readonly<{
-  started: boolean
-  pid: number | undefined
-  log: string
-  reason?: string
-  branch_run_id: string
-}> => {
+): Promise<Readonly<{ ok: boolean; code: number; output: string }>> => {
   const runtime = crustRuntime(env)
-  if (runtime === undefined) {
-    return {
-      started: false,
-      pid: undefined,
-      log: '',
-      reason: NO_RUNTIME,
-      branch_run_id: target === 'branch' ? (branchRunId ?? '') : '',
+  if (runtime === undefined)
+    return Promise.resolve({ ok: false, code: -1, output: NO_RUNTIME })
+  const spawned = safeParseSettlement(() =>
+    spawnChild(
+      process.execPath,
+      [join(runtime, `cli${PROGRAM_EXTENSION}`), ...argv],
+      {
+        cwd,
+        stdio: ['ignore', 'pipe', 'pipe'],
+        env: { ...env, CRUST_DB: dbPath, CRUST_DATA_DIR: dirname(dbPath) },
+      },
+    ),
+  )
+  if (spawned.status === 'error')
+    return Promise.resolve({
+      ok: false,
+      code: -1,
+      output: spawned.error.message,
+    })
+  const child = spawned.data
+  return new Promise((resolve) => {
+    // Stream chunks arrive independently; this accumulator belongs only to this invocation.
+    let output = ''
+    const collect = (chunk: Buffer | string): void => {
+      output += chunk.toString()
     }
-  }
-  const dir = sessionDir(dbPath, runId)
-  mkdirSync(dir, { recursive: true })
-  const log = join(dir, 'steer.log')
-  const args =
-    target === 'branch'
-      ? [
-          join(runtime, `cli${PROGRAM_EXTENSION}`),
-          'steer',
-          runId,
-          activity,
-          '--branch',
-          '--seeding',
-          'fork',
-          '--branch-id',
-          branchRunId ?? '',
-          note,
-        ]
-      : [
-          join(runtime, `cli${PROGRAM_EXTENSION}`),
-          'steer',
-          runId,
-          activity,
-          '--overwrite',
-          note,
-        ]
-  const child = spawnChild(process.execPath, args, {
-    cwd,
-    detached: true,
-    stdio: ['ignore', 'pipe', 'pipe'],
-    env: { ...env, CRUST_DB: dbPath, CRUST_DATA_DIR: dirname(dbPath) },
+    child.stdout?.on('data', collect)
+    child.stderr?.on('data', collect)
+    child.on('error', (error) =>
+      resolve({ ok: false, code: -1, output: error.message }),
+    )
+    child.on('close', (code) =>
+      resolve({ ok: code === 0, code: code ?? -1, output }),
+    )
   })
-  child.stdout?.on('data', (chunk) => appendFileSync(log, chunk))
-  child.stderr?.on('data', (chunk) => appendFileSync(log, chunk))
-  child.unref()
-  return {
-    started: true,
-    pid: child.pid,
-    log,
-    reason: '',
-    branch_run_id: target === 'branch' ? (branchRunId ?? '') : '',
-  }
 }
 
 /**
@@ -399,152 +279,6 @@ export const startConsult = (
   child.stderr?.on('data', (chunk) => appendFileSync(log, chunk))
   child.unref()
   return { started: true, pid: child.pid, log, reason: '' }
-}
-
-/**
- * The standing instruction a developer leaves when picking a run back up, in
- * the exact shape `runtime/domains/handoff/src/use-cases/steer.ts::developerNote` writes
- * it — see `writes.test.ts` for the test pinning both sides to the same
- * literal, since there is no import that would be correct here: this server
- * resolves whatever workspace it is pointed at, and `runtime/` ships with
- * the package rather than with the stamp.
- */
-const developerNoteEntry = (note: string, at: string): string =>
-  [`## Instruction from the developer at ${at}`, '', note.trim(), ''].join('\n')
-
-/**
- * Append a developer's note to the run's own `steering.md`, through the
- * handoff directory the run actually recorded, independently of package discovery.
- */
-const recordResumeNote = (
-  dbPath: string,
-  runId: string,
-  note: string,
-  from: string,
-): string => {
-  const handoff = handoffDirFor(sessionDir(dbPath, runId))
-  if (!existsSync(handoff)) mkdirSync(handoff, { recursive: true })
-  const path = join(handoff, 'steering.md')
-  const entry = developerNoteEntry(note, new Date().toISOString())
-  appendFileSync(path, entry.endsWith('\n') ? entry : `${entry}\n`)
-
-  const db = openDatabase(dbPath)
-  db.run('PRAGMA busy_timeout=5000;')
-  db.run(
-    'INSERT INTO events (event_id, run_id, type, name, payload_json, started_at)' +
-      ' VALUES (?,?,?,?,?,?)',
-    [
-      `evt_note_${Date.now()}`,
-      runId,
-      'log',
-      'developer_note',
-      JSON.stringify({
-        note,
-        from,
-        at: new Date().toISOString(),
-        recorded: path,
-      }),
-      new Date().toISOString(),
-    ],
-  )
-  db.close()
-  return path
-}
-
-/**
- * Pick a waiting run back up, exactly as it was launched.
- *
- * Approve, reject and answer all MEAN "carry on" — a person who has just told
- * a run what to do has not asked to be given a command to type. Recording the
- * decision and then waiting for a second action was a design error: two
- * clicks for one intention.
- *
- * The argv comes from the `invocation.json` the run wrote at startup, because
- * the flags are not otherwise recoverable: `--approve-after plan` exists only
- * in argv, and the processes table stores the command space-joined, which
- * loses the boundaries of a prompt containing spaces.
- *
- * A non-empty `note` is appended to `steering.md` BEFORE the run is spawned,
- * so every activity from here reads it through the steering block
- * `execute-agent.ts` already splices into every prompt. An empty note keeps
- * today's behaviour byte-for-byte: no file is written, and `note_recorded`
- * comes back `''`.
- */
-export const resumeRun = (
-  dbPath: string,
-  runId: string,
-  note = '',
-  from = 'the web app',
-  env: Readonly<Record<string, string | undefined>> = process.env,
-  spawnChild: typeof spawn = spawn,
-): Readonly<{
-  resumed: boolean
-  pid: number | undefined
-  reason: string
-  note_recorded: string
-}> => {
-  const noteRecorded =
-    note.trim() === '' ? '' : recordResumeNote(dbPath, runId, note.trim(), from)
-  const recorded = join(sessionDir(dbPath, runId), 'invocation.json')
-  if (!existsSync(recorded)) {
-    return {
-      resumed: false,
-      pid: undefined,
-      reason: `no invocation.json for ${runId} — resume it by hand`,
-      note_recorded: noteRecorded,
-    }
-  }
-  const parsed = safeParseSettlement(() =>
-    z
-      .object({
-        command: z.string().min(1),
-        argv: z.array(z.string()),
-        cwd: z.string(),
-      })
-      .parse(JSON.parse(readFileSync(recorded, 'utf8'))),
-  )
-  if (parsed.status === 'error')
-    return {
-      resumed: false,
-      pid: undefined,
-      reason: earlierVersionReason(runId),
-      note_recorded: noteRecorded,
-    }
-  const invocation = parsed.data
-  const runtime = crustRuntime(env)
-  if (runtime === undefined)
-    return {
-      resumed: false,
-      pid: undefined,
-      reason: NO_RUNTIME,
-      note_recorded: noteRecorded,
-    }
-  const entry = join(runtime, `cli${PROGRAM_EXTENSION}`)
-  const cwd = invocation.cwd
-  // Detached, and it must stay that way. The terminal path attaches, because
-  // somebody typed `approve` and is waiting; an HTTP handler has to answer in
-  // milliseconds and has no terminal to attach to, so the run outlives the
-  // request and its output goes to the session's own log.
-  const log = join(sessionDir(dbPath, runId), 'spawn.log')
-  const child = spawnChild(
-    process.execPath,
-    [entry, invocation.command, ...resumeArgv(invocation.argv, runId)],
-    {
-      cwd,
-      detached: true,
-      stdio: ['ignore', 'pipe', 'pipe'],
-      env: { ...env, CRUST_DB: dbPath, CRUST_DATA_DIR: dirname(dbPath) },
-    },
-  )
-  child.stdout?.on('data', (chunk) => appendFileSync(log, chunk))
-  child.stderr?.on('data', (chunk) => appendFileSync(log, chunk))
-  child.unref()
-  return {
-    resumed: true,
-    pid: child.pid,
-    reason: '',
-    note_recorded: noteRecorded,
-  }
 }
 
 /**

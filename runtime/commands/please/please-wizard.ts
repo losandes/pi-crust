@@ -2,7 +2,7 @@ import { loadConfig } from '../../domains/config/index'
 import { loadLifecycles } from '../../domains/planning/index'
 import { displayLabel } from '../../domains/runs/index'
 import type { TWaitingRun } from '../../domains/trace/index'
-import { TRUST_DEFAULT } from '../../lib/contracts/index'
+import { decisionsFor, TRUST_DEFAULT } from '../../lib/contracts/index'
 import { paint, writeLine } from '../../lib/terminal/index'
 import type { askMenuChoice, askOne, askOrder, askText } from '../_data/ask'
 import {
@@ -36,49 +36,50 @@ export const askWhichRun =
     return chosen
   }
 
-/** Answering a waiting run. Approve, reject and answer all mean "carry on". */
+/** Choose a decision for the open wait. */
 export const planResume =
   (ports: TAskPorts) =>
-  async (runId: string): Promise<readonly string[] | undefined> => {
-    const verb = await ports.askOne(
+  async (
+    runId: string,
+    kind: string,
+  ): Promise<readonly string[] | undefined> => {
+    const choices = {
+      approve: { value: 'approve', label: 'approve', detail: 'keep going' },
+      answer: {
+        value: 'answer',
+        label: 'answer',
+        detail: 'keep going using this context — I have something to say',
+      },
+      end: {
+        value: 'end',
+        label: 'end',
+        detail: 'stop — the run ends as not accepted',
+      },
+    } as const
+    const selected = await ports.askOne(
       `${runId} is waiting. what are you telling it?`,
       [
-        {
-          value: 'approve',
-          label: 'approve',
-          detail: 'carry on as proposed, with nothing further from me',
-        },
-        {
-          value: 'answer',
-          label: 'answer',
-          detail:
-            'I have something to say, and the next stage treats it as fact',
-        },
-        {
-          value: 'reject',
-          label: 'reject',
-          detail:
-            'not this — and here is why, which the next stage must honour',
-        },
+        ...(kind === 'delivery'
+          ? [
+              {
+                value: 'retry',
+                label: 'retry delivery',
+                detail: 'I fixed what the error named',
+              },
+            ]
+          : []),
+        ...decisionsFor(kind).map((decision) => choices[decision]),
       ],
     )
-    if (verb === undefined) return undefined
-    if (verb === 'approve') {
-      return resumeArgvFor({ runId, verb: 'approve', note: '' })
-    }
-
-    const note = await ports.askText(
-      verb === 'reject' ? 'why not?' : 'what should it know?',
-    )
-    if (note === undefined || note === '') {
+    if (selected === undefined) return undefined
+    const text =
+      selected === 'answer' ? await ports.askText('what should it know?') : ''
+    if (text === undefined || (selected === 'answer' && text.trim() === '')) {
       writeLine(paint('nothing said — not sending an empty answer.', 'yellow'))
       return undefined
     }
-    return resumeArgvFor({
-      runId,
-      verb: verb === 'reject' ? 'reject' : 'answer',
-      note,
-    })
+    const decision = decisionsFor(kind).find((entry) => entry === selected)
+    return resumeArgvFor({ runId, decision, text })
   }
 
 /*
@@ -209,29 +210,6 @@ export const planNewRun =
     ])
     if (commit === undefined) return undefined
 
-    /*
-     * Not asked when an operator is choosing: its activities do not exist yet, so a
-     * menu of them would be a menu of nothing. The operator's own chain gate
-     * covers the same ground — below trust 50 it shows you the chain before
-     * running a activity of it.
-     */
-    const approveAfter =
-      operator === ''
-        ? await ports.askOne('stop and show you, after which activity?', [
-            {
-              value: '',
-              label: 'nowhere extra',
-              detail: 'the gates the lifecycle already defines still apply',
-            },
-            ...activities.map((activity) => ({
-              value: activity,
-              label: activity,
-              detail: '',
-            })),
-          ])
-        : ''
-    if (approveAfter === undefined) return undefined
-
     const stream = await ports.askOne('show its thinking as it goes?', [
       {
         value: 'yes',
@@ -258,7 +236,6 @@ export const planNewRun =
       prompt,
       trustLevel: Number(trust),
       commit: commit === 'yes',
-      approveAfter,
       stream: stream === 'yes',
     })
   }

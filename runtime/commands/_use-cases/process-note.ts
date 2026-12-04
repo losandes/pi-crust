@@ -1,27 +1,44 @@
 import { appendSteering } from '../../domains/agents'
 import { developerNote, handoffDirFor } from '../../domains/handoff'
+import { DECISION_LABELS, type TSteeringLabel } from '../../lib/contracts'
 import { nowIso } from '../../lib/system'
 import { insertNote } from '../_data/insert-note'
 export const processNote =
   ({
     dbPath,
+    from,
     say,
-  }: Readonly<{ dbPath: string; say: (line: string) => void }>) =>
+  }: Readonly<{ dbPath: string; from: string; say: (line: string) => void }>) =>
   ({
     runId,
     runDir,
     note,
-    from,
+    label,
   }: Readonly<{
     runId: string
     runDir: string
     note: string
-    from: string
+    label: TSteeringLabel
   }>): Readonly<{ text: string; path: string | undefined }> => {
-    if (note.trim() === '') return { text: '', path: undefined }
+    const text = note.trim()
+    if (text === '' && !DECISION_LABELS.some((decision) => decision === label))
+      return { text, path: undefined }
     const at = nowIso()
-    const path = appendSteering(handoffDirFor(runDir), developerNote(note, at))
-    insertNote({ dbPath })({ runId, note, at, filePath: path, from })
-    say(`note recorded in ${path}`)
-    return { text: note.trim(), path }
+    const path =
+      text === ''
+        ? undefined
+        : appendSteering(
+            handoffDirFor(runDir),
+            developerNote({ label, from, at, note: text }),
+          )
+    insertNote({ dbPath })({
+      runId,
+      label,
+      note: text,
+      at,
+      filePath: path ?? '',
+      from,
+    })
+    if (path !== undefined) say(`note recorded in ${path}`)
+    return { text, path }
   }

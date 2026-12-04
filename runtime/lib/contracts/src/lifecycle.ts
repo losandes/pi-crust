@@ -117,10 +117,8 @@ export const stageFromWritten = (stage: TWrittenStage): TStage => ({
 /**
  * Two Stages with one name.
  *
- * Harmless while Stages are only a grouping, and not harmless once a Stage is
- * a thing a trace records and `--approve-after stage:<name>` addresses. A
- * name that matches two Stages makes a gate ambiguous, so it is refused here
- * rather than resolved by a rule nobody would guess.
+ * Stage names identify the groupings recorded in the trace, so duplicate
+ * names are refused rather than resolved by a rule nobody would guess.
  */
 const duplicateStages = (
   lifecycle: TLifecycleConfig,

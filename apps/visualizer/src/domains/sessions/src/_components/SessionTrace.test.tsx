@@ -382,14 +382,23 @@ const Detail = ({ onClose }: Readonly<{ onClose: () => void }>) => (
 )
 test(
   [
-    'given a request and all six stopped-run engineer actions',
+    'given a request and the historical and current engineer actions',
     'when polling and selecting their timeline blocks',
     'it should use one time axis and pass the selected derived block to the detail',
   ].join(', '),
   async () => {
     // given
     GlobalRegistrator.register()
-    const actions = ['approve', 'reject', 'answer', 'resume', 'steer', 'amend']
+    const actions = [
+      'approve',
+      'reject',
+      'answer',
+      'resume',
+      'steer',
+      'amend',
+      'end',
+      'message',
+    ]
     const base = fixture('fail')
     const runs = [
       activity('request', 'engineer', 'success', 100, 0),
@@ -477,7 +486,9 @@ test(
           Number.parseFloat(block(container, 'later')?.style.left ?? ''),
         )
       }
-      expect(request?.parentElement?.querySelectorAll('button')).toHaveLength(7)
+      expect(request?.parentElement?.querySelectorAll('button')).toHaveLength(
+        actions.length + 1,
+      )
       await act(() => block(container, 'answer')?.click())
       expect(window.location.hash).toContain('engineer%3Ae22')
       await render('engineer:e22')

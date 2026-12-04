@@ -517,7 +517,6 @@ for (const scenario of [
     name: 'recorded rejection',
     reason: 'the person rejected the run — alice',
     accepted: true,
-    rejectedBy: undefined,
     otherActivity: false,
     delivered: false,
     outcome: 'settled',
@@ -526,16 +525,6 @@ for (const scenario of [
     name: 'unknown recorded reason',
     reason: 'the run was not accepted',
     accepted: true,
-    rejectedBy: undefined,
-    otherActivity: false,
-    delivered: false,
-    outcome: 'settled',
-  },
-  {
-    name: 'current rejection',
-    reason: CANCELLED_BY_FAILURE,
-    accepted: true,
-    rejectedBy: 'alice',
     otherActivity: false,
     delivered: false,
     outcome: 'settled',
@@ -544,7 +533,6 @@ for (const scenario of [
     name: 'acceptance still owed',
     reason: CANCELLED_BY_FAILURE,
     accepted: false,
-    rejectedBy: undefined,
     otherActivity: false,
     delivered: false,
     outcome: 'waiting',
@@ -553,7 +541,6 @@ for (const scenario of [
     name: 'another terminal rejected',
     reason: 'the person rejected the run — alice',
     accepted: true,
-    rejectedBy: undefined,
     otherActivity: true,
     delivered: true,
     outcome: 'settled',
@@ -562,7 +549,6 @@ for (const scenario of [
     name: 'no recorded cancellation event',
     reason: undefined,
     accepted: true,
-    rejectedBy: undefined,
     otherActivity: false,
     delivered: true,
     outcome: 'settled',
@@ -609,9 +595,6 @@ for (const scenario of [
         activity,
         ctx,
         accepted: scenario.accepted,
-        ...(scenario.rejectedBy === undefined
-          ? {}
-          : { rejectedBy: scenario.rejectedBy }),
       })
 
       // then

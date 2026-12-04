@@ -1,4 +1,6 @@
+import { randomUUID } from 'node:crypto'
 import { openDatabase } from '../../../lib/sqlite'
+import { STEERING_EVENT, type TSteeringLabel } from '../../lib/contracts'
 export const insertNote =
   ({ dbPath }: Readonly<{ dbPath: string }>) =>
   ({
@@ -7,12 +9,14 @@ export const insertNote =
     filePath,
     note,
     from,
+    label,
   }: Readonly<{
     runId: string
     at: string
     filePath: string
     note: string
     from: string
+    label: TSteeringLabel
   }>): void => {
     const db = openDatabase(dbPath)
     db.run('PRAGMA busy_timeout=5000;')
@@ -26,11 +30,11 @@ export const insertNote =
         started_at
       ) VALUES (?, ?, ?, ?, ?, ?)`,
       [
-        `evt_note_${Date.now()}`,
+        `evt_note_${randomUUID()}`,
         runId,
         'log',
-        'developer_note',
-        JSON.stringify({ note, from, at, recorded: filePath }),
+        STEERING_EVENT,
+        JSON.stringify({ label, note, from, at, recorded: filePath }),
         at,
       ],
     )

@@ -7,8 +7,8 @@ import {
   dbArg,
   detachArg,
   fileArg,
-  noteArg,
   runIdArg,
+  textArg,
 } from './shared-args'
 
 test(
@@ -22,16 +22,14 @@ test(
     const args = defineArgs({
       runId: runIdArg,
       activity: activityArg,
+      text: textArg,
       detach: detachArg,
       file: fileArg,
       config: configArg,
       db: dbArg,
-      note: noteArg,
     })
     // when
     const actual = parseArgs(args)([
-      '--note',
-      'fix',
       'abc',
       '--detach',
       'build',
@@ -40,6 +38,8 @@ test(
       '--config=other.toml',
       '--db',
       '/absent/crust.db',
+      'some',
+      'words',
     ])
     // then
     expect(actual).toEqual({
@@ -51,7 +51,7 @@ test(
         file: '/unread/file',
         config: 'other.toml',
         db: '/absent/crust.db',
-        note: 'fix',
+        text: 'some words',
       },
     })
     expect(detachArg.schema.parse(undefined)).toBe(false)

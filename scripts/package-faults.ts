@@ -203,12 +203,12 @@ export const invocations = (
     row(['demo'], 2, ['1/2  scout', 'Invalid TOML document'], {
       CRUST_CONFIG: fixture.brokenConfig,
     }),
-    row(['steer', 'no-such-run', 'scout'], 2, ['usage: crust steer']),
     row(['please'], 1, ['please needs a terminal']),
-    ...['approve', 'reject', 'answer'].map((name) =>
-      row([name, fixture.runId], 2, ['not waiting for anyone']),
-    ),
+    row(['resume', fixture.runId, '--decision', 'approve'], 2, [
+      'not waiting for a decision',
+    ]),
     row(['resume', 'no-such-run'], 1, ['no run no-such-run']),
+    row(['message', 'no-such-run', 'hello'], 1, ['no run no-such-run']),
     ...['ask', 'amend'].map((name) =>
       row([name, 'no-such-run', 'scout', 'a question'], 1, [
         'no activity "scout" in run no-such-run',

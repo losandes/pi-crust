@@ -31,6 +31,7 @@ import {
 import { observedPayload, PATHS_TOUCHED } from '../../../policy'
 import { createTracer } from '../../../trace'
 import { createRun } from './create-run'
+import { gateFixture, QUESTION, work } from './human-gate-fixture.test'
 import { runUnits } from './run-activities'
 import { finish } from './run-activity-run'
 
@@ -262,133 +263,35 @@ test(
 
 test(
   [
-    'given use-cases/run-activities::runUnits',
-    'when a gate stops the run',
-    'it should record what it did not reach as blocked, not as nothing at all',
+    'given a Unit whose Activity escalates a question',
+    'when the run stops before later Units',
+    'it should record the unreached Activities as blocked',
   ].join(', '),
   async () => {
-    silenceTerminal()
-    try {
-      // given
-      const run = aRun()
-      const log: string[] = []
-      const given = [
-        unit('design', 'serial', [timedActivity('plan', log)]),
-        unit('implement', 'serial', [timedActivity('build', log)]),
-        unit('accept', 'serial', [timedActivity('review', log)]),
-      ]
-
-      // when
-      await runUnits({
-        run,
-        units: given,
-        start: contextFor(run),
-        approveAfter: ['plan'],
-      })
-
-      // then
-      expect(log).toEqual(['plan:start', 'plan:end'])
-      const blocked = eventsOf(run).find(
-        (event) => event.name === 'activities_blocked',
-      )
-      expect(blocked?.payload).toMatchObject({
-        activities: ['build', 'review'],
-        status: 'blocked',
-      })
-    } finally {
-      restoreTerminal()
+    // given
+    using fixture = gateFixture()
+    const { run } = fixture
+    const log: string[] = []
+    const base = timedActivity('plan', log)
+    const asking: TActivity = {
+      ...base,
+      execute: async (ctx, handle) => ({
+        ...(await base.execute(ctx, handle)),
+        previous: work({ unresolved: [QUESTION] }),
+      }),
     }
-  },
-)
-
-test(
-  [
-    'given use-cases/run-activities::runUnits',
-    'when an activity inside a concurrent stage is named in --approve-after',
-    'it should let its siblings finish, then pause at the stage boundary',
-  ].join(', '),
-  async () => {
-    silenceTerminal()
-    try {
-      // given
-      const run = aRun()
-      const log: string[] = []
-      const completed = Promise.withResolvers<void>()
-      const given = [
-        unit('accept', 'concurrent', [
-          timedActivity('review', log, { wait: completed.promise }),
-          timedActivity('code-review', log, { finish: completed.resolve }),
-        ]),
-        unit('deliver', 'serial', [timedActivity('commit', log)]),
-      ]
-
-      // when
-      await runUnits({
-        run,
-        units: given,
-        start: contextFor(run),
-        approveAfter: ['code-review'],
-      })
-
-      // then
-      expect(log).toEqual([
-        'review:start',
-        'code-review:start',
-        'code-review:end',
-        'review:end',
-      ])
-    } finally {
-      restoreTerminal()
-    }
-  },
-)
-
-test(
-  [
-    'given use-cases/run-activities::runUnits',
-    'when a serial stage is named with the stage prefix',
-    'it should pause after the whole stage, not after its first activity',
-  ].join(', '),
-  async () => {
-    silenceTerminal()
-    try {
-      // given
-      const run = aRun()
-      const log: string[] = []
-      const given = [
-        {
-          stage: 'design',
-          strategy: 'serial' as const,
-          activities: [timedActivity('plan', log)],
-          endsStage: false,
-        },
-        {
-          stage: 'design',
-          strategy: 'serial' as const,
-          activities: [timedActivity('design', log)],
-          endsStage: true,
-        },
-        unit('implement', 'serial', [timedActivity('build', log)]),
-      ]
-
-      // when
-      await runUnits({
-        run,
-        units: given,
-        start: contextFor(run),
-        approveAfter: ['stage:design'],
-      })
-
-      // then
-      expect(log).toEqual([
-        'plan:start',
-        'plan:end',
-        'design:start',
-        'design:end',
-      ])
-    } finally {
-      restoreTerminal()
-    }
+    const units = [
+      unit('design', 'serial', [asking]),
+      unit('implement', 'serial', [timedActivity('build', log)]),
+      unit('accept', 'serial', [timedActivity('review', log)]),
+    ]
+    // when
+    await runUnits({ run, units, start: contextFor(run) })
+    // then
+    expect(log).toEqual(['plan:start', 'plan:end'])
+    expect(
+      run.tracer.eventsNamed(run.runId, 'activities_blocked').at(-1),
+    ).toMatchObject({ activities: ['build', 'review'], status: 'blocked' })
   },
 )
 

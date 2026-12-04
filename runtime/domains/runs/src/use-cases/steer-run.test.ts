@@ -2,7 +2,6 @@ import { Database } from 'bun:sqlite'
 import { expect, test } from 'bun:test'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { ENGINEER_ACTION_FILENAME } from '../../../../../lib/engineer-actions'
 import {
   resolveRunDirectory,
   sessionsDirIn,
@@ -63,16 +62,6 @@ for (const mode of ['overwrite', 'branch'] as const) {
           say: () => undefined,
           now: () => '2024-01-02T00:00:00.000Z',
           resume: (dir) => {
-            expect(
-              JSON.parse(
-                readFileSync(join(dir, ENGINEER_ACTION_FILENAME), 'utf8'),
-              ),
-            ).toEqual({
-              action: 'steer',
-              text: 'revise this work',
-              activity: 'build',
-              at: '2024-01-02T00:00:00.000Z',
-            })
             expect(dir).toBe(
               mode === 'branch'
                 ? resolveRunDirectory({

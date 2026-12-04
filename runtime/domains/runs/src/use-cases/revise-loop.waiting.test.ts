@@ -1,11 +1,13 @@
 import { expect, test } from 'bun:test'
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { EXIT, type TRun } from '../../../../lib/contracts'
 import { writeText } from '../../../../lib/system'
+import { appendSteering } from '../../../agents'
 import { REPORT_FILENAME, readLedger } from '../../../gates'
+import { developerNote } from '../../../handoff'
 import { readRunState } from '../../../trace'
-import { answerPath, decisionPath } from './human-gate'
+import { decisionPath } from './human-gate'
 import {
   contextFor,
   gateFixture,
@@ -96,55 +98,6 @@ for (const status of ['success', 'fail'] as const) {
       expect(existsSync(join(run.contextHandoffDir, REPORT_FILENAME))).toBe(
         false,
       )
-    },
-  )
-}
-
-for (const activity of ['revise', 'review']) {
-  test(
-    [
-      `given approval requested after ${activity} inside a revise loop`,
-      'when that Activity completes',
-      'it should propagate the requested gate and stop the loop without recording a completed round',
-    ].join(', '),
-    async () => {
-      // given
-      using fixture = gateFixture()
-      const { run } = fixture
-      const rejected = review()
-      const { ports, requests } = portsFor((model) =>
-        model === 'fixture/build'
-          ? revised(run)
-          : review({ approved: true, blocking: [] }),
-      )
-      let waiting: TWaiting | undefined
-
-      // when
-      const actual = await runReviseLoop(run, {
-        names: ['build', 'review'],
-        options: {},
-        ctx: {
-          ...contextFor(run),
-          upstream: [{ activity: 'review', envelope: rejected }],
-          outcomes: [{ activity: 'review', accepted: false }],
-        },
-        fallbackReason: 'Not approved',
-        agentPorts: ports,
-        approveAfter: [activity],
-        onWaiting: (stopped) => {
-          waiting = stopped
-        },
-      })
-
-      // then
-      expect(actual.outcome).toBe('waiting')
-      expect(waiting?.reason).toEqual({ kind: 'requested', activity })
-      expect(requests().map((one) => one.model)).toEqual(
-        activity === 'revise'
-          ? ['fixture/build']
-          : ['fixture/build', 'fixture/review'],
-      )
-      expect(readLedger(run)).toEqual([])
     },
   )
 }
@@ -251,7 +204,7 @@ for (const trust of [50, 100]) {
       // given
       using fixture = gateFixture({ trust })
       const { run } = fixture
-      const { ports, requests, renders } = portsFor((model, attempt) => {
+      const { ports, requests } = portsFor((model, attempt) => {
         if (model === 'fixture/build') {
           return attempt === 2
             ? revised(run, {
@@ -275,7 +228,7 @@ for (const trust of [50, 100]) {
         activities: undefined,
         lifecycle: undefined,
         models: undefined,
-        approveAfter: undefined,
+
         commit: 'false',
         stream: false,
         trustLevel: String(trust),
@@ -322,7 +275,15 @@ for (const trust of [50, 100]) {
         'waiting',
       )
       const answer = 'Use the 90-day retention window.'
-      writeFileSync(answerPath(run.contextHandoffDir), answer)
+      appendSteering(
+        run.contextHandoffDir,
+        developerNote({
+          label: 'answer',
+          note: answer,
+          from: run.engineer,
+          at: '2026-01-01T00:00:00Z',
+        }),
+      )
       expect(await execute(true)).toBe(EXIT.SUCCESS)
       expect(requests().map((one) => one.model)).toEqual([
         'fixture/build',
@@ -331,13 +292,7 @@ for (const trust of [50, 100]) {
         'fixture/build',
         'fixture/review',
       ])
-      const input = JSON.parse(renders()[6]?.previous_envelope ?? '{}')
-      expect(input.facts).toContainEqual(
-        expect.objectContaining({
-          fact: answer,
-          evidence: expect.stringContaining('answered by '),
-        }),
-      )
+      expect(requests().at(-1)?.prompt).toContain(answer)
       expect(
         run.tracer
           .activityRunsFor(run.runId)

@@ -63,7 +63,7 @@ When it finishes, it reports how many Activity Runs passed, what it spent, where
 
 ![The pi-crust run complete box: status success, 12 of 12 Activity Runs passed, 18,557,371 tokens, $4.9242, the run id, the trace database path, the next command to run, and the pull request URL](https://raw.githubusercontent.com/losandes/pi-crust/main/cookbooks/images/run-completion.png)
 
-Useful flags: `--scope` (a ref, a range, a directory, or a glob — what the judging Activities judge), `--approve-after identify,design` (stop for you after those stages), `--commit false` (land nothing; committing is otherwise declared per Activity), `--resume` with `--run-id`, `--handoff specs/{session_id}` (move where this run's documents go), `--name "payments rewrite"` (a label shown instead of the lifecycle).
+Useful flags: `--scope` (a ref, a range, a directory, or a glob — what the judging Activities judge), `--commit false` (land nothing; committing is otherwise declared per Activity), `--resume` with `--run-id`, `--handoff specs/{session_id}` (move where this run's documents go), `--name "payments rewrite"` (a label shown instead of the lifecycle).
 
 ## Watching one
 
@@ -108,7 +108,7 @@ The author and its judges deliberately remember different things, in a derivatio
 It is EGM-ish rather than EGM, in three ways:
 
 - **The goldfish remember their own earlier rounds.** EGM spawns fresh reviewers every round. pi-crust gives each reviewer one session per run, so in round two it sees the revised plan knowing what it raised in round one. It never sees the planner's reasoning
-- **The harness settles the loop, not a person.** In EGM you resolve findings and approve the design. Here the planner must fix or dispute every blocking finding with evidence, the harness refuses a dispute of anything a check decides, and a finding raised twice with no new evidence stops the run for you. `--approve-after plan` adds a stop for you after `plan`
+- **The harness settles the loop, not a person.** In EGM you resolve findings and approve the design. Here the planner must fix or dispute every blocking finding with evidence, the harness refuses a dispute of anything a check decides, and a finding raised twice with no new evidence stops the run for you
 - **It applies past the plan.** `outcome-review` and `code-review` judge the build the same way, with no memory of the builder's conversation
 
 ![The plan lane runs for 20 minutes, then the plan-comprehension and plan-readiness lanes each run a short review; plan answers, and the reviewers rule again, three rounds in all](https://raw.githubusercontent.com/losandes/pi-crust/main/cookbooks/images/elephant-goldfish-model.png)
@@ -215,7 +215,9 @@ Opening an Activity Run shows what the agent was thinking, turn by turn, and eve
 
 *Issue #218 already carried a plan, so `ship-plan` skipped planning and got right to implementation.*
 
-**Gate the decisions that are expensive to get wrong.** `--approve-after` is opt-in and the run exits rather than blocking, so a gate costs you nothing until you answer it. Two escalations happen without being asked for: a consequential unresolved question, and a second regression to the same stage.
+**Decide when a run waits for you.** `crust resume <run-id> --decision approve` keeps going; `crust resume <run-id> --decision answer "<text>"` keeps going using your context; `crust resume <run-id> --decision end` ends the run as not accepted. A delivery wait instead accepts plain `crust resume <run-id>` to retry delivery, or `end` to stop.
+
+`resume`, `message`, `ask` and `amend` accept trailing words or `--file <path>`, never both. Resume text and amendments are appended to the attributed steering record every later Activity reads. `crust message <run-id> "<text>"` reaches only the agent working now and is refused when none is live.
 
 **Ask the agent that did the work.** `crust join <run-id> <activity>` opens that Activity's own pi session interactively, with its whole conversation loaded — every turn, tool call and revision round it ran. Instead of reverse-engineering a decision from the diff or the trace, ask the planner why it chose that approach, ask the reviewer what it would need to see to approve, or ask the builder to explain a change before you accept it. It joins the latest run of that Activity, and refuses while the run is still going.
 

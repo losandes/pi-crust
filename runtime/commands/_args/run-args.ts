@@ -75,14 +75,6 @@ export const runArgSpec = {
       .optional()
       .transform((values) => values?.[0]),
   },
-  approveAfter: {
-    kind: 'value',
-    flag: '--approve-after',
-    usage: '--approve-after a,b',
-    description:
-      'stop for you after those Activities; the run exits rather than blocking',
-    schema: z.string().optional(),
-  },
   commit: {
     kind: 'value',
     flag: '--commit',

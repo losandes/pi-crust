@@ -127,7 +127,7 @@ for (const argv of [
         expect(result.stderr).toContain('crust help')
       }
       if (argv[0] === 'approve') {
-        expect(result.stderr).toContain('is not inside a Git repository')
+        expect(result.stderr).toContain('unknown command')
       }
       if (argv[0] === 'ship') expect(result.stderr).toContain('crust ship:')
       if (['run', 'ship', 'sessions'].includes(argv[0] ?? '')) {

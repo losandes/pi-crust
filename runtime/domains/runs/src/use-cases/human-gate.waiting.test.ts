@@ -6,7 +6,7 @@ import { QUESTION, work } from './human-gate-fixture.test'
 for (const status of ['success', 'fail'] as const) {
   test(
     [
-      `given #117 AC1: a ${status} envelope with blocking questions and requested approval`,
+      `given #117 AC1: a ${status} envelope with blocking questions`,
       'when the human gate evaluates mixed answerable and unanswerable questions',
       'it should escalate only the blocking questions rather than treat unfinished work as an approval',
     ].join(', '),
@@ -35,7 +35,7 @@ for (const status of ['success', 'fail'] as const) {
       const actual = gateReason({
         activity: 'build',
         envelope,
-        approveAfter: ['build'],
+        approvedAskers: [],
         hasSuccessor: true,
         trust: TRUST_DEFAULT,
       })

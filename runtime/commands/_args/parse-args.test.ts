@@ -66,6 +66,16 @@ const args = defineArgs({
   },
 })
 const successes = [
+  { argv: ['--', 'abc'], expected: { runId: 'abc', detach: false } },
+  {
+    argv: ['abc', 'build', '--', '--detach', '-text', '--'],
+    expected: {
+      runId: 'abc',
+      activity: 'build',
+      text: '--detach -text --',
+      detach: false,
+    },
+  },
   { argv: ['abc'], expected: { runId: 'abc', detach: false } },
   {
     argv: ['abc', '--note', 'fix'],
@@ -164,7 +174,6 @@ const failures = [
   { argv: ['abc', '--hid'], message: 'unknown flag: --hid' },
   { argv: ['abc', '--zz=value'], message: 'unknown flag: --zz' },
   { argv: ['-', 'abc'], message: 'unknown flag: - — did you mean --note?' },
-  { argv: ['--', 'abc'], message: 'unknown flag: -- — did you mean --note?' },
   { argv: ['-x', 'abc'], message: 'unknown flag: -x' },
 ]
 for (const { argv, message } of failures)

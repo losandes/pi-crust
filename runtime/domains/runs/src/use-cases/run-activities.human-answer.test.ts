@@ -1,16 +1,13 @@
 import { expect, test } from 'bun:test'
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import {
-  activityRunParams,
-  contextEnvelopeSchema,
-  EXIT,
-} from '../../../../lib/contracts'
+import { activityRunParams, EXIT } from '../../../../lib/contracts'
 import type { TTerminalActivity } from '../../../activities'
 import { runnableActivities } from '../../../activities'
-import { decideRun } from '../../../runs'
+import { appendSteering } from '../../../agents'
+import { developerNote } from '../../../handoff'
 import { readRunState } from '../../../trace'
-import { answerPath, decisionPath } from './human-gate'
+import { decisionPath } from './human-gate'
 import {
   contextFor,
   gateFixture,
@@ -40,7 +37,7 @@ for (const names of [['build'], ['verify', 'build']]) {
         evidence: 'src/retention.ts:12',
       }
       let replacedAtRestart: string | undefined
-      const { ports, requests } = portsFor((model, attempt) => {
+      const { ports, requests, renders } = portsFor((model, attempt) => {
         if (model === 'fixture/build' && attempt === 1) {
           return work({
             status: 'fail',
@@ -78,9 +75,6 @@ for (const names of [['build'], ['verify', 'build']]) {
         readFileSync(decisionPath(run.contextHandoffDir), 'utf8'),
       ).toContain(QUESTION.question)
       const answer = 'The authorised retention window is 90 days.'
-      const file = join(fixture.dir, 'answers.md')
-      writeFileSync(file, `\n${answer}\n\n`)
-      const config = fixture.configPath()
       let delivered = false
       const terminal: TTerminalActivity = {
         name: 'gh-pull-request',
@@ -105,15 +99,16 @@ for (const names of [['build'], ['verify', 'build']]) {
       }
 
       // when
-      const recorded = await decideRun({
-        verb: 'answer',
-        runId: run.runId,
-        note: '',
-        file: file,
-        db: run.tracer.dbPath,
-        config: config,
-        detach: false,
-      })
+      const recorded = EXIT.SUCCESS
+      appendSteering(
+        run.contextHandoffDir,
+        developerNote({
+          label: 'answer',
+          note: answer,
+          from: run.engineer,
+          at: '2026-01-01T00:00:00Z',
+        }),
+      )
       const resumed = fixture.resume()
       const ctx = await runActivities({
         run: resumed,
@@ -130,9 +125,9 @@ for (const names of [['build'], ['verify', 'build']]) {
 
       // then
       expect(recorded).toBe(EXIT.SUCCESS)
-      expect(readFileSync(answerPath(run.contextHandoffDir), 'utf8')).toBe(
-        `${answer}\n`,
-      )
+      expect(
+        readFileSync(join(run.contextHandoffDir, 'steering.md'), 'utf8'),
+      ).toContain(answer)
       expect(resumed.resume.has('build')).toBe(false)
       expect(resumed.resume.has('verify')).toBe(names.includes('verify'))
       expect(requests().map((one) => one.model)).toEqual([
@@ -140,17 +135,10 @@ for (const names of [['build'], ['verify', 'build']]) {
         'fixture/build',
       ])
       expect(replacedAtRestart).toBe('superseded')
-      const variables = JSON.parse(requests().at(-1)?.prompt ?? '{}')
-      const input = contextEnvelopeSchema.parse(
-        JSON.parse(variables.previous_envelope ?? '{}'),
-      )
-      expect(input.facts).toEqual([
-        known,
-        {
-          fact: answer,
-          evidence: `answered by ${resumed.engineer} in ${answerPath(resumed.contextHandoffDir)}`,
-        },
-      ])
+      expect(requests().at(-1)?.prompt).toContain(answer)
+      expect(
+        JSON.parse(renders().at(-1)?.previous_envelope ?? '{}').facts,
+      ).toEqual([known])
       expect(
         run.tracer.activityRunsFor(run.runId).map((one) => one.status),
       ).toEqual([
@@ -242,76 +230,6 @@ for (const trust of [90, 100]) {
 
 test(
   [
-    'given #117 AC4: completed work waiting only for requested approval',
-    'when it is approved and resumed with the same approval flag',
-    'it should replay the approved work rather than mark it unfinished or ask again',
-  ].join(', '),
-  async () => {
-    // given
-    using fixture = gateFixture()
-    const { run } = fixture
-    const { ports, requests } = portsFor(() => work())
-    let waiting: TWaiting | undefined
-    await runActivities({
-      run,
-      activities: runnableActivities(['build', 'verify'], run.cfg, {}, ports),
-      start: contextFor(run),
-      approveAfter: ['build'],
-      onWaiting: (stopped) => {
-        waiting = stopped
-      },
-    })
-    expect(waiting?.reason).toEqual({ kind: 'requested', activity: 'build' })
-    finishWaiting(run, waiting?.path ?? '')
-
-    // when
-    const recorded = await decideRun({
-      verb: 'approve',
-      runId: run.runId,
-      note: '',
-      file: '',
-      db: run.tracer.dbPath,
-      config: fixture.configPath(),
-      detach: false,
-    })
-    const resumed = fixture.resume()
-    let gatedAgain = false
-    await runActivities({
-      run: resumed,
-      activities: runnableActivities(
-        ['build', 'verify'],
-        resumed.cfg,
-        {},
-        ports,
-      ),
-      start: { ...contextFor(resumed), ...replayEnvelopeHistory(resumed) },
-      approveAfter: ['build'],
-      onWaiting: () => {
-        gatedAgain = true
-      },
-    })
-    const exit = finish(resumed)
-
-    // then
-    expect(recorded).toBe(EXIT.SUCCESS)
-    expect(resumed.resume.has('build')).toBe(true)
-    expect(requests().map((one) => one.model)).toEqual([
-      'fixture/build',
-      'fixture/verify',
-    ])
-    expect(
-      run.tracer.activityRunsFor(run.runId).map((one) => one.status),
-    ).toEqual(['success', 'success'])
-    expect(run.tracer.eventsNamed(run.runId, 'human_gate_open')).toEqual([
-      expect.objectContaining({ kind: 'requested' }),
-    ])
-    expect(gatedAgain).toBe(false)
-    expect(exit).toBe(EXIT.SUCCESS)
-  },
-)
-
-test(
-  [
     'given #117 AC2/AC4: an answered waiting stage that encounters a different failure',
     'when the stage reruns without a blocking question',
     'it should supersede the waiting attempt but still fail with the new error',
@@ -336,17 +254,15 @@ test(
     })
     expect(waiting?.reason.kind).toBe('escalated')
     finishWaiting(run, waiting?.path ?? '')
-    const file = join(fixture.dir, 'answers.md')
-    writeFileSync(file, 'Use the 90-day window.\n')
-    await decideRun({
-      verb: 'answer',
-      runId: run.runId,
-      note: '',
-      file: file,
-      db: run.tracer.dbPath,
-      config: fixture.configPath(),
-      detach: false,
-    })
+    appendSteering(
+      run.contextHandoffDir,
+      developerNote({
+        label: 'answer',
+        note: 'Use the 90-day window.',
+        from: run.engineer,
+        at: '2026-01-01T00:00:00Z',
+      }),
+    )
     const resumed = fixture.resume()
 
     // when

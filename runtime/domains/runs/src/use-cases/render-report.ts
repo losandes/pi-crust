@@ -7,6 +7,7 @@ import {
 import { box, paint } from '../../../../lib/terminal'
 import { renderImportReport } from '../../../imports'
 import { crustArgv, RUN_RECIPE, shellLine } from './command-line'
+import { decisionOptions } from './human-gate'
 import { resumeArgv, type TInvocation } from './invocation'
 import { displayLabel } from './run-label'
 
@@ -26,10 +27,8 @@ export const gateLines = (gate: TGateOutcome): readonly string[] => [
  * The command that picks this run back up, in the words the developer types.
  *
  * Read from what the run RECORDED, not reconstructed from the session row.
- * The row holds the entry point's own name and nothing else, so a line built
- * from it drops `--lifecycle sdlc`, `--approve-after plan` and every other
- * flag the run was started with — and the resulting command either refuses
- * for want of a chain or quietly runs a different one.
+ * The session row cannot reconstruct the flags; replay the recorded argv
+ * rather than guessing which chain to run.
  */
 export const resumeCommand = (
   state: TRunState,
@@ -49,6 +48,7 @@ export const resumeCommand = (
 export const renderReport = (
   state: TRunState,
   invocation: TInvocation | undefined = undefined,
+  kind = '',
 ): string => {
   const header = [
     `${paint('run_id:', 'bold')} ${state.run_id}`,
@@ -84,20 +84,23 @@ export const renderReport = (
    * `resume_from` alone would print the green line over a `status: fail`
    * header — the same disagreement `--resume` used to make with this report.
    */
-  const tail = state.resumable
-    ? state.resume_from === undefined
-      ? [
-          `  ${resumeCommand(state, invocation)}`,
-          paint(
-            'the run did not finish, even though every activity run it recorded was green',
-            'yellow',
-          ),
-        ]
-      : [
-          `${paint('resume from:', 'bold')} ${state.resume_from}`,
-          `  ${resumeCommand(state, invocation)}`,
-        ]
-    : [paint('every activity run succeeded — nothing to resume', 'green')]
+  const tail =
+    state.status === 'waiting'
+      ? decisionOptions(state.run_id, kind)
+      : state.resumable
+        ? state.resume_from === undefined
+          ? [
+              `  ${resumeCommand(state, invocation)}`,
+              paint(
+                'the run did not finish, even though every activity run it recorded was green',
+                'yellow',
+              ),
+            ]
+          : [
+              `${paint('resume from:', 'bold')} ${state.resume_from}`,
+              `  ${resumeCommand(state, invocation)}`,
+            ]
+        : [paint('every activity run succeeded — nothing to resume', 'green')]
   /*
    * What the run saw and could not attribute, reported here as well as in the
    * terminal that ran it. A developer asking a finished run what happened is

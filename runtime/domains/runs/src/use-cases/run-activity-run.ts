@@ -25,7 +25,7 @@ import {
   snapshotHandoff,
   unlockArtifacts,
 } from '../../../handoff'
-import { decisionOptions, resumeInvocation } from './human-gate'
+import { decisionOptions } from './human-gate'
 import { supersedeReplacedAttempts } from './supersede-replaced-attempts'
 
 const openActivityRun = (
@@ -321,30 +321,12 @@ export type TFinishParams = Readonly<{
  */
 export const finishWaiting = (run: TRun, requestPath: string): number => {
   run.tracer.sessionWaiting(run.runId)
-  /*
-   * Everything a person needs, in the terminal they are already looking at.
-   *
-   * The decision request on disk said all of this, but a developer watching a
-   * run does not know that file exists until they open it, and "or reject /
-   * answer" told them a verb without telling them what it costs or how to
-   * continue afterwards. The resume line matters most: it carries the flags
-   * this run was launched with, which are not stored anywhere.
-   */
-  const resume = resumeInvocation(process.argv, run.runId)
+  // The terminal and the decision page offer the same commands for this wait.
   const kind = run.tracer.eventsNamed(run.runId, 'human_gate_open').at(-1)?.kind
   run.console.instructions([
     `run ${run.runId} is waiting for you — ${requestPath}`,
     '',
-    ...(kind === 'delivery'
-      ? [
-          'No answer is needed. Resolve what the error names, then resume:',
-          `    ${resume}`,
-        ]
-      : decisionOptions(
-          run.runId,
-          resume,
-          typeof kind === 'string' ? kind : undefined,
-        )),
+    ...decisionOptions(run.runId, typeof kind === 'string' ? kind : ''),
   ])
   return EXIT.WAITING
 }

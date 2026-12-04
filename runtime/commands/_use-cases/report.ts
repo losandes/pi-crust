@@ -10,7 +10,7 @@ import {
   renderReport,
   sessionDirOf,
 } from '../../domains/runs'
-import { readRunState } from '../../domains/trace'
+import { readRunState, resolveWaits } from '../../domains/trace'
 import { repoRoot, resolveDataPaths } from '../../domains/workspace'
 import { DEFAULT_DB, EXIT } from '../../lib/contracts'
 import { dbPathFromEnv } from '../../lib/system'
@@ -125,6 +125,7 @@ export const reportCommand = (name: 'report' | 'report-json') => {
                       ? record.invocation
                       : undefined
                   })(),
+                  resolveWaits(dbPath, state.run_id).at(-1)?.kind ?? '',
                 ),
           )
           if (state.status === 'stopped') return EXIT.STOPPED

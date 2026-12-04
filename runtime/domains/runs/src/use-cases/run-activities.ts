@@ -27,14 +27,12 @@ import type {
   TUpstream,
 } from '../../../../lib/contracts'
 import {
-  activityGates,
   activityRunParams,
   activitySuccession,
   regressionOf,
   TRUST_DEFAULT,
   violationsOf,
   WARNING_EVENT,
-  wantsStageGate,
   warningPayload,
 } from '../../../../lib/contracts'
 import type { TRegressionRecord } from '../../../gates'
@@ -55,12 +53,9 @@ import type { TReturnKind } from './going-back'
 import { recordNoReturn, recordReturn } from './going-back'
 import type { TGateReason } from './human-gate'
 import {
-  answerAsFact,
   blockingQuestions,
   gateReason,
-  resumeInvocation,
   selfAnswered,
-  withDecisionAnswer,
   writeDecisionRequest,
 } from './human-gate'
 import type { TMoments, TMomentVerdict } from './moment-tasks'
@@ -176,9 +171,7 @@ const runStep = (
    * than by the window it landed in.
    */
   const given: TActivityContext = {
-    ...withDecisionAnswer(answerAsFact(run.contextHandoffDir, run.engineer))(
-      ctx,
-    ),
+    ...ctx,
     cohort:
       unit.strategy === 'concurrent'
         ? unit.activities
@@ -362,6 +355,7 @@ const settleGates = (
     ledger: TAttemptLedger
     trust: number
     hasSuccessor: boolean
+    approvedAskers: readonly string[]
     moments?: TMoments
   }>,
 ): Promise<readonly TRan[]> => {
@@ -371,7 +365,7 @@ const settleGates = (
     const waiting = gateReason({
       activity: entry.activity.name,
       envelope,
-      approveAfter: [],
+      approvedAskers: params.approvedAskers,
       hasSuccessor,
       trust,
     })
@@ -599,7 +593,7 @@ export type TRunUnitsParams = Readonly<{
   run: TRun
   units: readonly TUnit[]
   start: TActivityContext
-  approveAfter?: readonly string[]
+  approvedAskers?: readonly string[]
   onWaiting?: (waiting: TWaiting) => void
   /** Work following this nested fold, such as the reviser's reviewers. */
   hasSuccessor?: boolean
@@ -626,14 +620,13 @@ export const runUnits = (
 ): Promise<TActivityContext> => {
   const { run, units, start } = params
   const carriedInitially = new Set(start.upstream.map((one) => one.activity))
-  const approveAfter = params.approveAfter ?? []
+  const approvedAskers = params.approvedAskers ?? []
   const onWaiting = params.onWaiting ?? (() => undefined)
   const trust = params.trust ?? run.trust ?? TRUST_DEFAULT
   const ledger = params.ledger ?? attemptLedger()
   const names = units.flatMap((unit) =>
     unit.activities.map((activity) => activity.name),
   )
-  const gatedActivities = activityGates(approveAfter)
   const pending = new Map<
     string,
     Readonly<{ cause: string; violations: readonly string[] }>
@@ -774,7 +767,7 @@ export const runUnits = (
         gateReason({
           activity: activity.name,
           envelope: entry.result.previous,
-          approveAfter: [],
+          approvedAskers,
           hasSuccessor: at + 1 < units.length || params.hasSuccessor === true,
           trust,
         })?.kind !== 'escalated'
@@ -815,6 +808,7 @@ export const runUnits = (
         ran: [retried],
         ledger,
         trust,
+        approvedAskers,
         hasSuccessor: at + 1 < units.length || params.hasSuccessor === true,
         moments,
       })
@@ -953,6 +947,7 @@ export const runUnits = (
       }),
       ledger,
       trust,
+      approvedAskers,
       hasSuccessor,
       ...(params.moments === undefined ? {} : { moments: params.moments }),
     })
@@ -1040,15 +1035,6 @@ export const runUnits = (
      * approve, resume, replay, gate, approve, forever. Observed exactly that
      * way on the first live test of resuming from a gate.
      */
-    /*
-     * A stage gate is spelled `stage:<name>` and only fires on the Unit that
-     * ends the Stage. In a serial Stage that is its last Activity, so
-     * `--approve-after stage:design` stops after the Stage rather than after
-     * the first thing in it; in a concurrent Stage there is only one Unit,
-     * which is the same place.
-     */
-    const stageGated =
-      unit.endsStage && wantsStageGate(approveAfter, unit.stage)
     const gates = ran.flatMap((one) => {
       const replayed = isReplayedActivityRunId(
         run.runId,
@@ -1058,9 +1044,7 @@ export const runUnits = (
       const reason = gateReason({
         activity: one.activity.name,
         envelope: one.result.previous,
-        approveAfter: stageGated
-          ? [...gatedActivities, one.activity.name]
-          : gatedActivities,
+        approvedAskers,
         hasSuccessor,
         trust,
       })
@@ -1086,17 +1070,9 @@ export const runUnits = (
           settleStatus(run, handleIdOf(run, one.activity.instance), 'waiting')
         }
       }
-      const path = writeDecisionRequest(
-        run.contextHandoffDir,
-        gate,
-        run.runId,
-        resumeInvocation(process.argv, run.runId),
-      )
+      const path = writeDecisionRequest(run.contextHandoffDir, gate, run.runId)
       run.console.note(
-        gate.kind === 'escalated'
-          ? `waiting for you: '${gate.activity}' escalated ${gate.questions.length} ` +
-              `question(s) it may not settle at this trust level — ${path}`
-          : `waiting for you: approval requested after '${gate.activity}' — ${path}`,
+        `waiting for you: '${gate.activity}' escalated ${gate.questions.length} question(s) it may not settle at this trust level — ${path}`,
       )
       run.tracer.event({
         run_id: run.runId,
@@ -1257,7 +1233,7 @@ export const runActivities = (
     run: TRun
     activities: readonly TActivity[]
     start: TActivityContext
-    approveAfter?: readonly string[]
+    approvedAskers?: readonly string[]
     onWaiting?: (waiting: TWaiting) => void
     hasSuccessor?: boolean
     trust?: number

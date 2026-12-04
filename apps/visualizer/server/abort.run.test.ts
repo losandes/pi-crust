@@ -20,10 +20,11 @@ for (const repeat of [false, true]) {
       await fixture.wait(() => fixture.log('prompts.log').length === 1)
       const db = new PiCrustDb(fixture.dbPath)
       try {
-        const abort = abortRun(liveAbortPorts(db))
+        const abort = abortRun(liveAbortPorts(db, undefined, fixture.env))
         const start = Date.now()
         // when
         const verdict = await abort(fixture.runId, 'tester')
+        expect(verdict).toMatchObject({ outcome: 'stopped' })
         await fixture.exited
         const result = repeat ? await abort(fixture.runId, 'tester') : verdict
         // then

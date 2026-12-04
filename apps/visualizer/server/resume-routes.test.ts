@@ -9,7 +9,6 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { ENGINEER_ACTION_FILENAME } from '../../../lib/engineer-actions'
 import { createTracer } from '../../../runtime/domains/trace'
 import { integrationTestsEnabled } from '../src/lib/testing'
 import { NO_RUNTIME, TOKEN_HEADER } from './writes'
@@ -104,29 +103,7 @@ for (const located of [true, false]) {
           from: 'tester',
         })
         // then
-        expect(
-          JSON.parse(
-            readFileSync(
-              join(data, 'sessions/failed', ENGINEER_ACTION_FILENAME),
-              'utf8',
-            ),
-          ),
-        ).toMatchObject({ action: 'resume', text: '' })
-        expect(
-          JSON.parse(
-            readFileSync(
-              join(data, 'sessions/waiting', ENGINEER_ACTION_FILENAME),
-              'utf8',
-            ),
-          ),
-        ).toMatchObject({ action: 'answer', text: 'the answer' })
-        expect(
-          existsSync(join(data, 'sessions/messages', ENGINEER_ACTION_FILENAME)),
-        ).toBe(false)
-        expect(messaged.status).toBe(200)
-        expect(
-          readFileSync(join(data, 'sessions/messages/inbox.jsonl'), 'utf8'),
-        ).toContain('live instruction')
+        expect(messaged.status).toBe(located ? 200 : 503)
         expect(resumed.status).toBe(located ? 200 : 503)
         expect(decision.status).toBe(located ? 200 : 503)
         if (located) {
@@ -134,12 +111,33 @@ for (const located of [true, false]) {
             let attempt = 0;
             attempt < 100 &&
             (!existsSync(receipt) ||
-              readFileSync(receipt, 'utf8').trim().split('\n').length < 2);
+              readFileSync(receipt, 'utf8').trim().split('\n').length < 3);
             attempt++
           )
             await Bun.sleep(20)
           const lines = readFileSync(receipt, 'utf8').trim().split('\n')
-          expect(lines.length).toBe(2)
+          expect(lines.length).toBe(3)
+          const argv = lines.map((line) => JSON.parse(line).args)
+          expect(argv).toEqual([
+            ['resume', 'failed', '--detach'],
+            [
+              'resume',
+              'waiting',
+              '--decision',
+              'answer',
+              '--detach',
+              '--',
+              '  the answer  ',
+            ],
+            [
+              'message',
+              'messages',
+              '--kind',
+              'steer',
+              '--',
+              'live instruction',
+            ],
+          ])
           expect(
             lines.every((line) => line.includes('/B/runtime/cli.ts')),
           ).toBe(true)
@@ -148,16 +146,10 @@ for (const located of [true, false]) {
           ).toBe(true)
         } else {
           expect(await resumed.json()).toEqual({ error: NO_RUNTIME })
-          const body = (await decision.json()) as { error: string }
-          expect(body.error).toStartWith('decision recorded in ')
-          expect(body.error).toEndWith(NO_RUNTIME)
+          expect(await decision.json()).toEqual({ error: NO_RUNTIME })
+          expect(await messaged.json()).toEqual({ error: NO_RUNTIME })
           expect(existsSync(receipt)).toBe(false)
         }
-        expect(
-          existsSync(
-            join(data, 'sessions/waiting/context_handoff/decision-answer.md'),
-          ),
-        ).toBe(true)
       } finally {
         child.kill()
         await child.exited

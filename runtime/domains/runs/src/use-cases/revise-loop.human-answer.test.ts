@@ -1,12 +1,12 @@
 import { expect, test } from 'bun:test'
-import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { contextEnvelopeSchema, EXIT } from '../../../../lib/contracts'
+import { EXIT } from '../../../../lib/contracts'
 import { writeText } from '../../../../lib/system'
+import { appendSteering } from '../../../agents'
 import { readLedger } from '../../../gates'
+import { developerNote } from '../../../handoff'
 import { readRunState } from '../../../trace'
 import { engineerName } from '../../../workspace'
-import { answerPath } from './human-gate'
 import {
   gateFixture,
   portsFor,
@@ -71,7 +71,7 @@ for (const status of ['success', 'fail'] as const) {
         activities: undefined,
         lifecycle: undefined,
         models: undefined,
-        approveAfter: undefined,
+
         commit: 'false',
         stream: false,
         trustLevel: '50',
@@ -112,7 +112,15 @@ for (const status of ['success', 'fail'] as const) {
       expect(roundsBeforeAnswer).toBe(2)
       expect(readRunState(run.tracer.dbPath, run.runId)?.status).toBe('waiting')
       const answer = 'The engineer authorises a retention window of 90 days.'
-      writeFileSync(answerPath(run.contextHandoffDir), `${answer}\n`)
+      appendSteering(
+        run.contextHandoffDir,
+        developerNote({
+          label: 'answer',
+          note: answer,
+          from: engineer,
+          at: '2026-01-01T00:00:00Z',
+        }),
+      )
 
       // when
       const exit = await execute(true)
@@ -134,19 +142,10 @@ for (const status of ['success', 'fail'] as const) {
         .at(-1)
       // The rendered variables come first; the round's findings are appended
       // after them as the review findings block.
-      const [rendered = '{}', feedback = ''] = (restarted?.prompt ?? '').split(
-        '\n\n## Blocking findings from review',
-      )
+      const feedback = restarted?.prompt ?? ''
       expect(restarted?.prompt).not.toContain('## What failed last time')
-      const variables = JSON.parse(rendered)
-      const input = contextEnvelopeSchema.parse(
-        JSON.parse(variables.previous_envelope ?? '{}'),
-      )
       const state = readRunState(run.tracer.dbPath, run.runId)
-      expect(input.facts).toContainEqual({
-        fact: answer,
-        evidence: `answered by ${engineer} in ${answerPath(run.contextHandoffDir)}`,
-      })
+      expect(restarted?.prompt).toContain(answer)
       expect(feedback).toContain(
         '- Document how the retention window is authorised',
       )

@@ -45,7 +45,7 @@ for (const attachment of ['attached', 'detached'] as const)
         join(f.dir, 'invocation.json'),
         JSON.stringify({
           command: 'gh-issue',
-          argv: ['two word prompt', '-id=old', '-r', '--approve-after', 'plan'],
+          argv: ['two word prompt', '-id=old', '-r', '--trust-level', '30'],
           cwd: f.root,
         }),
       )
@@ -62,8 +62,8 @@ for (const attachment of ['attached', 'detached'] as const)
         argv: [
           'gh-issue',
           'two word prompt',
-          '--approve-after',
-          'plan',
+          '--trust-level',
+          '30',
           '--run-id',
           'run-id',
           '--resume',

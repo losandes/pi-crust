@@ -170,6 +170,14 @@ export {
   allAccepted,
   DEFAULT_ACTIVITY_OPTIONS,
 } from './src/runnable-activity'
+export type { TDecision, TSteeringLabel } from './src/steering'
+export {
+  DECISION_LABELS,
+  DECISIONS,
+  decisionsFor,
+  STEERING_EVENT,
+  STEERING_LABELS,
+} from './src/steering'
 export { hasQuotedTaskVariable, TASK_VARIABLE } from './src/task-command'
 export type { TEventInput, TEventPayload, TTracer } from './src/trace'
 export {
@@ -181,7 +189,6 @@ export {
   trustStance,
 } from './src/trust'
 export type { TUnit } from './src/unit'
-export { activityGates, wantsStageGate } from './src/unit'
 export type { TTreeWarning } from './src/warning'
 export {
   outstandingUncommitted,

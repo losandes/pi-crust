@@ -169,7 +169,7 @@ const setup = (
         activities: undefined,
         lifecycle: undefined,
         models: undefined,
-        approveAfter: undefined,
+
         commit: undefined,
         stream: false,
         trustLevel: undefined,
@@ -388,14 +388,18 @@ test.skipIf(SKIP_INTEGRATION)(
     // given
     using f = setup({ rejected: true, failing: true })
     expect(await f.execute()).toBe(EXIT.WAITING)
-    writeFileSync(
-      join(f.handoff, 'decision-answer.json'),
-      JSON.stringify({
-        verb: 'approve',
-        at: new Date(Date.now() + 1000).toISOString(),
+    f.run.tracer.event({
+      run_id: f.runId,
+      type: 'log',
+      name: 'developer_note',
+      payload: {
+        label: 'approve',
+        at: new Date().toISOString(),
         from: 'tester',
-      }),
-    )
+        note: '',
+        recorded: '',
+      },
+    })
     const calls = f.requests().length
     // when
     const blocked = await f.execute(true)

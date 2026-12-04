@@ -326,21 +326,17 @@ writes = ["{handoff}/review.md"]
 
 ## Stopping the run for a person
 
-`--approve-after` takes Activity names, and Stage names prefixed with `stage:`:
+A run stops for a person when an Activity escalates a question, an operator asks before running its chosen chain, the work needs human acceptance, or delivery is refused. The trust level controls which questions an Activity may settle itself.
 
 ```bash
-crust run "..." --lifecycle ship --approve-after plan,stage:accept
+crust resume <run-id> --decision approve
+crust resume <run-id> --decision answer "<text>"
+crust resume <run-id> --decision end
 ```
 
-| Named          | Stage strategy | The run pauses                              |
-| -------------- | -------------- | ------------------------------------------- |
-| an Activity    | serial         | as soon as that Activity completes          |
-| an Activity    | concurrent     | after every Activity in the Stage completes |
-| `stage:<name>` | either         | after every Activity in the Stage completes |
+Approve keeps going; answer keeps going using this context; end stops. At a delivery wait, plain `crust resume <run-id>` retries delivery and `--decision end` ends the run; approve and answer are refused there. Every decision is recorded in the trace, and any decision text is appended to `steering.md` for later Activities. Text can instead come from `--file <path>`; supplying both words and a file is refused.
 
-An Activity gate inside a concurrent Stage cannot stop its siblings — they are already running, and an agent killed mid-write leaves the tree in a state nobody declared. The gate is recorded when the Activity finishes and enforced at the Stage boundary, naming the Activity that raised it.
-
-The prefix exists because Activities and Stages share a namespace. A bare `accept` would be ambiguous the first time somebody names a Stage after an Activity it contains.
+An escalation inside a concurrent Stage cannot stop its siblings mid-write. The gate is recorded after the Unit finishes, naming the Activity that raised it. Approving reruns the asking Activity with its questions still open; answering reruns it with the attributed answer in its prompt.
 
 ## Extensions
 
@@ -422,7 +418,7 @@ none    every question stops the run, trivial ones included
 low     every consequential question stops it
 medium  it decides what it can defend and reports it; a question it could not
         answer, or an action reaching beyond this run, stops it
-high    nothing stops it unless you asked with --approve-after
+high    questions do not stop it; acceptance and delivery can still wait
 ```
 
 The axis is the run's blast radius, not the importance of the subject. Two things stop a medium run and only two: an empty `provisional_answer`, which means the stage had no answer it could defend and proceeding would be invention; and `beyond_this_run: true`, which means acting would reach outside what discarding the run's output would undo — a push, a deploy, a migration against real data, spend.

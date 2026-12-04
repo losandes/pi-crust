@@ -20,6 +20,7 @@ export type TCommandMeta = Readonly<{
   name: string
   group: TGroup
   summary: string
+  usage?: string
   examples: readonly string[]
   env: readonly TDocLine[]
   repository: boolean

@@ -4,7 +4,6 @@ export {
   mutateSessionStopped,
   STOPPED_ACTIVITY_REASON,
 } from './src/data/mutate-session-stopped'
-
 export {
   recordBranchSteer,
   recordOverwriteSteer,
@@ -27,6 +26,11 @@ export {
   resolveWaitingRuns,
   type TWaitingRun,
 } from './src/data/resolve-waiting-runs'
+export {
+  resolveWaits,
+  type TWait,
+  type TWaitDecision,
+} from './src/data/resolve-waits'
 export { createTracer } from './src/data/trace-db'
 export { runHasLiveProcess } from './src/data/trace-reader'
 export type { TObserveEnv } from './src/data/visualizer'

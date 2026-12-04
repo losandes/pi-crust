@@ -1,5 +1,12 @@
 import { z } from 'zod'
 import type { TFlagArgSpec, TPositionalArgSpec } from './arg-specs'
+export const textArg = {
+  kind: 'positional',
+  variadic: true,
+  usage: '<text>',
+  description: 'the text, as words; or give --file',
+  schema: z.string().optional(),
+} as const satisfies TPositionalArgSpec
 export const runIdArg = {
   kind: 'positional',
   usage: '<run-id>',
@@ -38,12 +45,5 @@ export const dbArg = {
   flag: '--db',
   usage: '--db <path>',
   description: 'crust.db to read; overrides CRUST_DB',
-  schema: z.string().optional(),
-} as const satisfies TFlagArgSpec
-export const noteArg = {
-  kind: 'value',
-  flag: '--note',
-  usage: '--note "..."',
-  description: 'text for the decision',
   schema: z.string().optional(),
 } as const satisfies TFlagArgSpec

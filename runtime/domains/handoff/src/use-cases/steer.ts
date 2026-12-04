@@ -14,7 +14,10 @@
  * when you have not.
  */
 
-import type { TActivityRunState } from '../../../../lib/contracts'
+import type {
+  TActivityRunState,
+  TSteeringLabel,
+} from '../../../../lib/contracts'
 import { latestByName } from '../../../trace'
 /**
  * How a branch inherits the conversations it is branching from.
@@ -129,10 +132,10 @@ export const steeringBlock = (steering: string): string =>
         '',
         '## Steering from the developer',
         '',
-        'A person sent this run back to an earlier activity, or picked it back up',
-        'with a standing instruction. Either way, it applies to you, and it',
-        'overrides what an earlier pass of this activity concluded wherever the',
-        'two conflict.',
+        'What the developer has told this run, oldest first. Each entry says what it',
+        'was — a note, an answer, an approval, an end or an amend — who sent it and',
+        'when. It applies to you, and it overrides what an earlier pass of this',
+        'activity concluded wherever the two conflict.',
         '',
         steering.trim(),
       ].join('\n')
@@ -157,8 +160,21 @@ export const activityRunsToCarry = (
  * A note from a person picking a run back up — not a send-back, so it gets
  * its own heading rather than steeringEntry's "sent back to" sentence.
  */
-export const developerNote = (note: string, at: string): string =>
-  [`## Instruction from the developer at ${at}`, '', note.trim(), ''].join('\n')
+export const developerNote = (
+  entry: Readonly<{
+    label: TSteeringLabel
+    from: string
+    at: string
+    note: string
+  }>,
+): string =>
+  [
+    `## ${entry.label} — ${entry.from}, ${entry.at.replace(/\.\d+Z$/, 'Z')}`,
+    '',
+    entry.note.trim(),
+    '',
+    '',
+  ].join('\n')
 
 /**
  * What `execute-agent.ts` traces at the moment a non-empty steering block is

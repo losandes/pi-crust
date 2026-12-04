@@ -32,7 +32,7 @@ test.skipIf(SKIP_INTEGRATION)(
     mkdirSync(handoff, { recursive: true })
     writeFileSync(
       join(runtime, 'cli.ts'),
-      'process.stdout.write("stub ran\\n")\n',
+      `import { appendFileSync } from 'node:fs'; const args = process.argv.slice(2); appendFileSync(${JSON.stringify(join(root, 'argv.jsonl'))}, JSON.stringify(args) + '\\n'); process.stdout.write(args.includes('refuse') ? 'command refused' : 'stub ran'); if (args.includes('refuse')) process.exit(2)`,
     )
     const invocation = join(session, 'invocation.json')
     writeFileSync(
@@ -183,7 +183,6 @@ test.skipIf(SKIP_INTEGRATION)(
         ['/resume', { note: 'continue' }],
         ['/archive', {}],
         ['/activities/scout/consult', { question: 'why?' }],
-        ['/activities/scout/steer', { target: 'overwrite', note: 'again' }],
       ] as const) {
         await request(`/api/sessions/run${path}`, 401, 'POST', valid, false)
         await request(`/api/sessions/%2F${path}`, 400, 'POST', valid)
@@ -191,7 +190,7 @@ test.skipIf(SKIP_INTEGRATION)(
         await request(`/api/sessions/run${path}`, 200, 'POST', valid)
       }
       await request('/api/sessions/run/messages', 400, 'POST', {})
-      await request('/api/sessions/run/messages', 400, 'POST', {
+      await request('/api/sessions/run/messages', 200, 'POST', {
         kind: 'follow_up',
         message: '',
       })
@@ -206,7 +205,7 @@ test.skipIf(SKIP_INTEGRATION)(
         reason: 'the run is not running — its status is fail',
       })
       await request('/api/sessions/run/decision', 400, 'POST', {})
-      await request('/api/sessions/run/decision', 400, 'POST', {
+      await request('/api/sessions/run/decision', 200, 'POST', {
         action: 'answer',
       })
       await request('/api/sessions/run/decision', 200, 'POST', {
@@ -227,15 +226,7 @@ test.skipIf(SKIP_INTEGRATION)(
         mode: 'amend',
         question: 'fix it',
       })
-      await request('/api/sessions/run/activities/scout/steer', 400, 'POST', {})
-      await request('/api/sessions/run/activities/scout/steer', 400, 'POST', {
-        target: 'overwrite',
-      })
-      await request('/api/sessions/run/activities/scout/steer', 200, 'POST', {
-        target: 'branch',
-        note: 'branch',
-      })
-      for (const suffix of ['consult', 'steer']) {
+      for (const suffix of ['consult']) {
         await request(
           `/api/sessions/orphan/activities/scout/${suffix}`,
           503,
@@ -272,7 +263,6 @@ test.skipIf(SKIP_INTEGRATION)(
         ['/api/sessions/run/resume', 200],
         ['/api/runs', 400],
         ['/api/sessions/run/activities/scout/consult', 400],
-        ['/api/sessions/run/activities/scout/steer', 400],
         ['/api/sessions/run/archive', 200],
       ] as const) {
         const malformed = await fetch(`${origin}${path}`, {
@@ -290,14 +280,16 @@ test.skipIf(SKIP_INTEGRATION)(
       mkdirSync(join(handoff, 'decision-request.md'))
       await request('/api/sessions/run/decision-request', 500)
       rmSync(join(handoff, 'decision-request.md'), { recursive: true })
+      await request('/api/sessions/run/resume', 409, 'POST', { note: 'refuse' })
       rmSync(invocation)
-      await request('/api/sessions/run/resume', 503, 'POST', {})
-      await request('/api/sessions/run/decision', 503, 'POST', {
-        action: 'reject',
+      await request('/api/sessions/run/resume', 200, 'POST', {})
+      await request('/api/sessions/run/decision', 200, 'POST', {
+        action: 'end',
         text: 'no',
       })
       // biome-ignore lint/plugin/no-object-mutation: exercise the explicit runtime refusal without launching a real command
       process.env.CRUST_HOME = join(root, 'missing-package')
+      await request('/api/sessions/run/resume', 503, 'POST', {})
       await request('/api/runs', 503, 'POST', {
         workspace_root: root,
         lifecycle: 'sdlc',
@@ -306,14 +298,50 @@ test.skipIf(SKIP_INTEGRATION)(
       await request('/api/sessions/run/activities/scout/consult', 503, 'POST', {
         question: 'why?',
       })
-      await request('/api/sessions/run/activities/scout/steer', 503, 'POST', {
-        target: 'overwrite',
-        note: 'again',
-      })
       // then
-      expect(readFileSync(join(session, 'inbox.jsonl'), 'utf8')).toContain(
+      const argv = readFileSync(join(root, 'argv.jsonl'), 'utf8')
+        .trim()
+        .split('\n')
+        .map((line) => JSON.parse(line))
+      expect(argv).toContainEqual([
+        'message',
+        'run',
+        '--kind',
+        'steer',
+        '--',
         'continue',
-      )
+      ])
+      expect(argv).toContainEqual([
+        'message',
+        'run',
+        '--kind',
+        'follow-up',
+        '--',
+        '',
+      ])
+      expect(argv).toContainEqual([
+        'resume',
+        'run',
+        '--decision',
+        'approve',
+        '--detach',
+      ])
+      expect(argv).toContainEqual([
+        'resume',
+        'run',
+        '--decision',
+        'answer',
+        '--detach',
+        '--',
+        'Proceed.',
+      ])
+      expect(argv).toContainEqual([
+        'resume',
+        'run',
+        '--detach',
+        '--',
+        'continue',
+      ])
     } finally {
       await uiServer?.stop()
       await server.stop()

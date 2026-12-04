@@ -24,7 +24,6 @@ export const runRequest =
         activities: args.activities,
         lifecycle: args.lifecycle,
         models: args.models,
-        approveAfter: args.approveAfter,
         commit: args.commit,
         stream: args.stream,
         trustLevel: args.trustLevel,

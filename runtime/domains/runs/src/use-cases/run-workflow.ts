@@ -52,20 +52,18 @@ import {
   unitsFrom,
 } from '../../../planning'
 import { recordRunStart } from '../../../policy'
-import { readRunState, runLink, visualizerIsUp } from '../../../trace'
+import {
+  readRunState,
+  resolveWaits,
+  runLink,
+  visualizerIsUp,
+} from '../../../trace'
 import { repoRoot, resolveDataPaths } from '../../../workspace'
-import { resolveDecisionAnswer } from '../data/resolve-decision-answer'
 import type { TAttemptLedger } from './attempts'
 import { attemptLedger } from './attempts'
 import { recordNoReturn } from './going-back'
 import type { TGateReason } from './human-gate'
-import {
-  acceptanceDecision,
-  parseApproveAfter,
-  resumeInvocation,
-  selfAnsweredIn,
-  writeDecisionRequest,
-} from './human-gate'
+import { selfAnsweredIn, writeDecisionRequest } from './human-gate'
 import { applyModelOverrides } from './model-overrides'
 import { chainMoments } from './moment-tasks'
 import { parseModelOverrides } from './parse-model-overrides'
@@ -77,7 +75,7 @@ import { recordRequest } from './run-activities'
 import { counts, finish, finishWaiting } from './run-activity-run'
 import { runImport } from './run-import'
 import { runReviewSegments } from './run-review-segments'
-import { runTerminal } from './run-terminal'
+import { cancelTerminal, endedReason, runTerminal } from './run-terminal'
 import { startSession } from './start-session'
 import type { TWorkflowArgs } from './workflow-args'
 export const NOT_ACCEPTED =
@@ -143,7 +141,7 @@ const settlePlannedChain = async (
   planned: readonly string[],
   options: Readonly<Partial<TActivityOptions>>,
   ctx: TActivityContext,
-  args: TWorkflowArgs,
+  _args: TWorkflowArgs,
   trust: number,
   ledger: TAttemptLedger,
   /** see `runWorkflow`'s own parameter of the same name */
@@ -151,6 +149,7 @@ const settlePlannedChain = async (
   /** see `runWorkflow`'s own parameter of the same name */
   resolveModel?: TResolveModel,
   onTasksBlocked?: (blocked: TTasksBlocked) => void,
+  approvedAskers: readonly string[] = [],
 ): Promise<TReviseLoopResult | undefined> => {
   const activities = runnableActivities(planned, run.cfg, options, agentPorts)
   validateAgents(
@@ -186,12 +185,7 @@ const settlePlannedChain = async (
       activity: 'operator',
       activities: planned,
     }
-    const path = writeDecisionRequest(
-      run.contextHandoffDir,
-      reason,
-      run.runId,
-      resumeInvocation(process.argv, run.runId),
-    )
+    const path = writeDecisionRequest(run.contextHandoffDir, reason, run.runId)
     run.console.note(
       `waiting for you: the operator chose a chain it has not run — ${path}`,
     )
@@ -226,7 +220,7 @@ const settlePlannedChain = async (
       endsStage: true,
     })),
     start: ctx,
-    approveAfter: parseApproveAfter(args.approveAfter),
+    approvedAskers,
     onWaiting: (waiting) => {
       stopped = waiting
     },
@@ -440,6 +434,19 @@ export const runWorkflow = async (
         ),
     )
 
+    const waits = args.resume ? resolveWaits(run.tracer.dbPath, run.runId) : []
+    const lastWait = waits.at(-1)
+    const lastDecision = lastWait?.decisions.at(-1)
+    if (lastDecision?.decision === 'end') {
+      const reason = endedReason(lastDecision.from)
+      if (terminal !== undefined) cancelTerminal(run, terminal, reason)
+      return finish(run, { accepted: false, reason })
+    }
+    const approvedAskers =
+      lastWait?.kind === 'escalated' && lastDecision?.decision === 'approve'
+        ? [lastWait.activity]
+        : []
+
     const imported = importing
       ? await runImport()({
           run,
@@ -489,42 +496,30 @@ export const runWorkflow = async (
       }
       return finish(run, { accepted: false, reason })
     }
-    // A later delivery gate must not hide the acceptance this answer settles.
-    const acceptanceGate =
-      args.resume && terminal !== undefined
-        ? run.tracer
-            .eventsNamed(run.runId, 'human_gate_open')
-            .findLast((event) => event.kind === 'acceptance')
-        : undefined
-    const resolvedAnswer =
-      acceptanceGate === undefined
+    const acceptanceWait =
+      terminal === undefined
         ? undefined
-        : resolveDecisionAnswer(run.contextHandoffDir)
-    if (resolvedAnswer?.status === 'error') {
-      run.console.note(
-        `could not read decision-answer.json: ${resolvedAnswer.error.message} — acceptance still needs an answer`,
+        : waits.findLast((wait) => wait.kind === 'acceptance')
+    if (acceptanceWait !== undefined && terminal !== undefined) {
+      const decision = acceptanceWait.decisions.findLast(
+        (entry) => entry.decision === 'approve' || entry.decision === 'answer',
       )
-    }
-    const decision = acceptanceDecision(
-      acceptanceGate,
-      resolvedAnswer?.status === 'ok' ? resolvedAnswer.data : undefined,
-    )
-    if (decision !== undefined && terminal !== undefined) {
-      const answer = decision.answer
-      const accepted = answer !== undefined && answer.verb !== 'reject'
-      if (accepted) {
+      const accepted = decision !== undefined
+      const reason = acceptanceWait.detail
+      if (decision !== undefined) {
         run.tracer.event({
           run_id: run.runId,
           activity_run_id: '',
           type: 'log',
           name: 'human_accepted',
-          payload: { ...answer, reason: decision.gate.detail },
+          payload: {
+            decision: decision.decision,
+            from: decision.from,
+            at: decision.at,
+            reason,
+          },
         })
       }
-      const reason =
-        answer?.verb === 'reject'
-          ? `the person rejected the run — ${answer.from}`
-          : decision.gate.detail
       if (accepted) {
         const verdict = await chainMoments(run).deliver(start)
         if (verdict.kind === 'fail') {
@@ -545,7 +540,6 @@ export const runWorkflow = async (
         ctx: start,
         accepted,
         reason,
-        ...(answer?.verb === 'reject' ? { rejectedBy: answer.from } : {}),
       })
       return outcome.kind === 'waiting'
         ? finishWaiting(run, outcome.request)
@@ -571,7 +565,7 @@ export const runWorkflow = async (
       fallbackReason: NOT_ACCEPTED,
       ...(agentPorts === undefined ? {} : { agentPorts }),
       start,
-      approveAfter: parseApproveAfter(args.approveAfter),
+      approvedAskers,
       onWaiting: (stopped) => {
         waiting = stopped
       },
@@ -613,6 +607,7 @@ export const runWorkflow = async (
             agentPorts,
             resolveModel,
             onTasksBlocked,
+            approvedAskers,
           )
     const plannedBlock = blockedReason()
     if (plannedBlock !== undefined) return finishBlocked(plannedBlock)

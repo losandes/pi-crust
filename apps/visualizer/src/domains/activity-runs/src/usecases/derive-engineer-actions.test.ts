@@ -45,6 +45,8 @@ const descriptions = {
   resume: 'resumed the run',
   abort: 'aborted the run',
   steer: 'sent the run back to plan',
+  end: 'ended the run',
+  message: 'sent a message to the working agent',
   amend: 'asked plan to amend its document',
 }
 for (const [action, description] of Object.entries(descriptions)) {

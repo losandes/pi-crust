@@ -301,7 +301,7 @@ const fixtureWith = (chain: TChain, rejections: number, action?: TAction) => {
     activities: undefined,
     lifecycle: undefined,
     models: undefined,
-    approveAfter: undefined,
+
     stream: false,
     handoff: undefined,
     name: undefined,

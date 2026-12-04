@@ -72,7 +72,7 @@ export const runReviewSegments = async (
         ctx,
         fallbackReason,
         ledger,
-        approveAfter: driver.approveAfter ?? [],
+        approvedAskers: driver.approvedAskers ?? [],
         ...(driver.onWaiting === undefined
           ? {}
           : { onWaiting: driver.onWaiting }),

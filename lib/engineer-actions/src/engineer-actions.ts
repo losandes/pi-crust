@@ -19,9 +19,10 @@ export const ENGINEER_ACTION_KINDS = [
   'approve',
   'reject',
   'answer',
+  'end',
   'resume',
-  'steer',
   'amend',
+  'message',
 ] as const
 export type TEngineerActionKind = (typeof ENGINEER_ACTION_KINDS)[number]
 export const pendingEngineerActionSchema = z.object({

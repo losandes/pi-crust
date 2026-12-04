@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { z } from 'zod'
 import { writePendingEngineerAction } from '../../../lib/engineer-actions'
 import {
@@ -6,34 +7,49 @@ import {
 } from '../../../lib/run-directories'
 import { loadConfig } from '../../domains/config'
 import { resumeRecordedRun, type TResume } from '../../domains/runs'
-import { readRunState } from '../../domains/trace'
-import { resolveLookupPaths } from '../../domains/workspace'
+import { readRunState, resolveWaits } from '../../domains/trace'
+import { engineerName, resolveLookupPaths } from '../../domains/workspace'
+import { DECISION_LABELS, decisionsFor } from '../../lib/contracts'
 import { nowIso } from '../../lib/system'
 import { defineArgs } from '../_args/arg-specs'
-import { defineCommand } from '../_args/command'
-import { detachArg, noteArg, runIdArg } from '../_args/shared-args'
+import {
+  defineCommand,
+  reportUsage,
+  type TRunnableCommand,
+} from '../_args/command'
+import { detachArg, fileArg, runIdArg, textArg } from '../_args/shared-args'
 import { processNote } from '../_use-cases/process-note'
 import { resolveConfigPath } from '../_use-cases/resolve-config-path'
-export const resumeCommand = (deps: Readonly<{ resume: TResume }>) => {
-  const command = defineCommand({
+import { resolveText } from '../_use-cases/resolve-text'
+export const resumeCommand = (
+  deps: Readonly<{ resume: TResume; engineer: () => string }>,
+) => {
+  const command: TRunnableCommand = defineCommand({
     ...({
       name: 'resume',
       group: 'steering a run',
       summary:
-        'pick a stopped run back up, optionally with a note every activity from here reads',
-      examples: [
-        'crust resume 9d67c31f --note "I fixed the failing migration"',
-      ],
+        'pick a stopped run back up — the text is a standing note every later activity reads, or the text of a decision on a waiting run',
+      usage:
+        '<run-id> [<text> | --file <path>] [--decision approve|answer|end] [--detach]',
+      examples: ['crust resume 9d67c31f "I fixed the failing migration"'],
       env: [],
       repository: true,
     } as const),
     args: defineArgs({
       runId: runIdArg,
-      note: {
-        ...noteArg,
-        description:
-          "a standing instruction every activity from here reads, through the run's own steering.md — not a message to a live agent",
-        schema: z.string().min(1).optional(),
+      text: textArg,
+      file: fileArg,
+      decision: {
+        kind: 'value',
+        flag: '--decision',
+        usage: '--decision approve|answer|end',
+        description: 'continue or end a waiting run',
+        schema: z
+          .enum(DECISION_LABELS, {
+            message: '--decision must be approve, answer or end',
+          })
+          .optional(),
       },
       detach: detachArg,
     }),
@@ -48,21 +64,63 @@ export const resumeCommand = (deps: Readonly<{ resume: TResume }>) => {
         dbPath,
         sessionsDir: sessionsDirIn(dataDir),
       })(args.runId)
-      if (readRunState(dbPath, args.runId) === undefined) {
+      const state = readRunState(dbPath, args.runId)
+      if (state === undefined) {
         ports.say(`no run ${args.runId} in ${dbPath}`)
         return 1
       }
-      const note =
-        args.note === undefined
-          ? ''
-          : processNote({ dbPath, say: ports.say })({
-              runId: args.runId,
-              runDir,
-              note: args.note,
-              from: ports.env.USER ?? 'a developer',
-            }).text
+      const text = resolveText({ read: (path) => readFileSync(path, 'utf8') })({
+        text: args.text,
+        file: args.file,
+      })
+      if (text.status === 'error')
+        return reportUsage(ports, command)(text.error.messages)
+      const refuse = (message: string): number =>
+        reportUsage(ports, command)([message])
+      if (args.decision === 'reject')
+        return refuse('--decision reject is not available yet')
+      if (state.status !== 'waiting' && args.decision !== undefined)
+        return refuse(
+          `run ${args.runId} is ${state.status}, not waiting for a decision — resume it without --decision`,
+        )
+      const kind =
+        state.status === 'waiting'
+          ? (resolveWaits(dbPath, args.runId).at(-1)?.kind ?? '')
+          : ''
+      const choices = decisionsFor(kind)
+      if (
+        state.status === 'waiting' &&
+        args.decision === undefined &&
+        kind !== 'delivery'
+      ) {
+        const names =
+          choices.length === 1
+            ? choices[0]
+            : `${choices.slice(0, -1).join(', ')} or ${choices.at(-1)}`
+        return refuse(
+          `run ${args.runId} is waiting at ${kind} — give --decision ${names}`,
+        )
+      }
+      if (args.decision !== undefined && !choices.includes(args.decision))
+        return refuse(
+          `--decision ${args.decision} is not available at a ${kind} wait — ${kind === 'delivery' ? 'resume without --decision to retry delivery, or give --decision end' : 'give --decision end'}`,
+        )
+      if (args.decision === 'answer' && text.data === '')
+        return refuse(
+          '--decision answer needs text — give it as words or with --file <path>',
+        )
+      const note = processNote({
+        dbPath,
+        say: ports.say,
+        from: deps.engineer(),
+      })({
+        runId: args.runId,
+        runDir,
+        note: text.data,
+        label: args.decision ?? 'note',
+      }).text
       writePendingEngineerAction(runDir)({
-        action: 'resume',
+        action: args.decision ?? 'resume',
         text: note,
         activity: '',
         at: nowIso(),
@@ -76,4 +134,7 @@ export const resumeCommand = (deps: Readonly<{ resume: TResume }>) => {
   })
   return command
 }
-export default resumeCommand({ resume: resumeRecordedRun })
+export default resumeCommand({
+  resume: resumeRecordedRun,
+  engineer: engineerName,
+})

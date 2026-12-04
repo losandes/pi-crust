@@ -15,13 +15,58 @@ import {
   type TAskPorts,
 } from './please-wizard'
 
+for (const kind of ['escalated', 'delivery', ''])
+  test(
+    [
+      'given a waiting run',
+      `when choosing its continuation at ${kind}`,
+      'it should offer only the commands for that wait',
+    ].join(', '),
+    async () => {
+      // given
+      let offered: readonly string[] = []
+      const ports = {
+        ...portsFor('approve'),
+        askOne: (
+          _title: string,
+          options: readonly Readonly<{ value: string }>[],
+        ) => {
+          offered = options.map((option) => option.value)
+          return Promise.resolve(
+            kind === 'delivery' ? 'retry' : kind === '' ? 'end' : 'approve',
+          )
+        },
+      }
+      // when
+      const actual = await planResume(ports)('run1', kind)
+      // then
+      expect(offered).toEqual(
+        kind === 'escalated'
+          ? ['approve', 'answer', 'end']
+          : kind === 'delivery'
+            ? ['retry', 'end']
+            : ['end'],
+      )
+      expect(actual).toEqual([
+        'crust',
+        'resume',
+        'run1',
+        ...(kind === 'delivery'
+          ? []
+          : ['--decision', kind === '' ? 'end' : 'approve']),
+      ])
+    },
+  )
+
 const portsFor = (situation: string): TAskPorts => ({
   askOne: (title) =>
     Promise.resolve(
       title.includes('waiting.')
         ? situation === 'verb-cancel'
           ? undefined
-          : situation
+          : situation.startsWith('note-')
+            ? 'answer'
+            : situation
         : title.startsWith('how much')
           ? situation === 'trust-cancel'
             ? undefined
@@ -30,17 +75,13 @@ const portsFor = (situation: string): TAskPorts => ({
             ? situation === 'commit-cancel'
               ? undefined
               : 'yes'
-            : title.startsWith('stop and')
-              ? situation === 'approval-cancel'
+            : title.startsWith('show its')
+              ? situation === 'stream-cancel'
                 ? undefined
-                : ''
-              : title.startsWith('show its')
-                ? situation === 'stream-cancel'
-                  ? undefined
-                  : 'yes'
-                : situation === 'choose-cancel'
-                  ? undefined
-                  : 'run1',
+                : 'yes'
+              : situation === 'choose-cancel'
+                ? undefined
+                : 'run1',
     ),
   askText: () =>
     Promise.resolve(
@@ -84,7 +125,6 @@ for (const situation of [
   'prompt-empty',
   'trust-cancel',
   'commit-cancel',
-  'approval-cancel',
   'stream-cancel',
   'success',
   'operator',
@@ -125,7 +165,7 @@ for (const situation of [
 for (const situation of [
   'approve',
   'answer',
-  'reject',
+  'end',
   'verb-cancel',
   'note-empty',
   'note-cancel',
@@ -141,10 +181,13 @@ for (const situation of [
       silenceTerminal()
       try {
         // when
-        const actual = await planResume(portsFor(situation))('run1')
+        const actual = await planResume(portsFor(situation))(
+          'run1',
+          'escalated',
+        )
 
         // then
-        if (['approve', 'answer', 'reject'].includes(situation)) {
+        if (['approve', 'answer', 'end'].includes(situation)) {
           expect(actual).toContain('run1')
           expect(actual).toContain(situation)
         } else expect(actual).toBeUndefined()

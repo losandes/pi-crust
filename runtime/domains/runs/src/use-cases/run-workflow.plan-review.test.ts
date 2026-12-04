@@ -131,7 +131,7 @@ const fixtureWith = (
       activities: undefined,
       lifecycle: undefined,
       models: undefined,
-      approveAfter: undefined,
+
       stream: false,
       handoff: undefined,
       name: undefined,
@@ -274,35 +274,6 @@ test(
     expect(actual).toBeDefined()
     expect(fixture.calls()).not.toContain('build')
     expect(fixture.calls().filter((name) => name === 'plan')).toHaveLength(3)
-  },
-)
-
-test(
-  [
-    'given a human approval gate at the plan-review Stage boundary',
-    'when the reviewers finish with later work still pending',
-    'it should wait before opening a revise loop or starting build',
-  ].join(', '),
-  async () => {
-    // given
-    using fixture = fixtureWith(response(() => false))
-
-    // when
-    const actual = await runWorkflow(
-      { ...fixture.args, approveAfter: 'stage:review-plan' },
-      STAGES,
-      fixture.ports,
-      () => ({ provider: 'fixture', modelId: 'model' }),
-      async () => false,
-    )
-
-    // then
-    expect(actual).toBe(EXIT.WAITING)
-    expect(fixture.calls()).toEqual([
-      'plan',
-      'plan-comprehension',
-      'plan-readiness',
-    ])
   },
 )
 

@@ -106,20 +106,10 @@ const cases = [
     },
   },
   {
-    argv: [
-      'x',
-      '--scope',
-      'HEAD~2',
-      '--approve-after',
-      'plan',
-      '--trust-level',
-      'high',
-      '--stream',
-    ],
+    argv: ['x', '--scope', 'HEAD~2', '--trust-level', 'high', '--stream'],
     expected: {
       prompt: 'x',
       scope: 'HEAD~2',
-      approveAfter: 'plan',
       trustLevel: 'high',
       resume: false,
       stream: true,

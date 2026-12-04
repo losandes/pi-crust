@@ -29,7 +29,7 @@ for (const planner of ['', 'operator']) {
   )
 }
 
-for (const verb of ['approve', 'answer', 'reject'] as const) {
+for (const verb of ['approve', 'answer', 'end'] as const) {
   test(
     [
       `given a waiting run and ${verb}`,
@@ -38,11 +38,11 @@ for (const verb of ['approve', 'answer', 'reject'] as const) {
     ].join(', '),
     () => {
       // given
-      const request = { verb, runId: 'a1b2c3d4', note: '' }
+      const request = { decision: verb, runId: 'a1b2c3d4', text: '' }
       // when
       const actual = dispatchArgv(resumeArgvFor(request))
       // then
-      expect(actual).toEqual([verb, 'a1b2c3d4'])
+      expect(actual).toEqual(['resume', 'a1b2c3d4', '--decision', verb])
     },
   )
 }
@@ -60,7 +60,6 @@ const request = (over: Partial<Parameters<typeof runArgv>[0]> = {}) =>
     // emitting --trust-level the day the default moves.
     trustLevel: TRUST_DEFAULT,
     commit: true,
-    approveAfter: '',
     stream: false,
     ...over,
   })
@@ -129,7 +128,7 @@ test(
 test(
   [
     'given use-cases/compose-request::runArgv',
-    'when trust, committing, an approval point and streaming are all set',
+    'when trust, committing, and streaming are all set',
     'it should carry every one of them',
   ].join(' '),
   () => {
@@ -137,7 +136,6 @@ test(
     const answers = {
       trustLevel: 100,
       commit: false,
-      approveAfter: 'plan',
       stream: true,
     }
 
@@ -147,7 +145,6 @@ test(
     // then
     expect(argv.join(' ')).toContain('--trust-level 100')
     expect(argv.join(' ')).toContain('--commit false')
-    expect(argv.join(' ')).toContain('--approve-after plan')
     expect(argv).toContain('--stream')
   },
 )
@@ -160,35 +157,41 @@ test(
   ].join(' '),
   () => {
     // given
-    const answer = { runId: 'a1b2c3d4', verb: 'approve' as const, note: '' }
+    const answer = { runId: 'a1b2c3d4', decision: 'approve' as const, text: '' }
 
     // when
     const argv = resumeArgvFor(answer)
 
     // then
-    expect(argv).toEqual(['crust', 'approve', 'a1b2c3d4'])
+    expect(argv).toEqual([
+      'crust',
+      'resume',
+      'a1b2c3d4',
+      '--decision',
+      'approve',
+    ])
   },
 )
 
 test(
   [
     'given use-cases/compose-request::resumeArgvFor',
-    'when rejecting with a reason',
+    'when answering with context',
     'it should pass the reason as a note',
   ].join(' '),
   () => {
     // given
     const answer = {
       runId: 'a1b2c3d4',
-      verb: 'reject' as const,
-      note: 'wrong module',
+      decision: 'answer' as const,
+      text: 'wrong module',
     }
 
     // when
     const argv = resumeArgvFor(answer)
 
     // then
-    expect(argv.slice(-2)).toEqual(['--note', 'wrong module'])
+    expect(argv.slice(-2)).toEqual(['--', 'wrong module'])
   },
 )
 

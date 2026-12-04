@@ -474,7 +474,7 @@ test.skipIf(SKIP_INTEGRATION)(
           activities: undefined,
           lifecycle: undefined,
           models: undefined,
-          approveAfter: undefined,
+
           commit: undefined,
           stream: false,
           trustLevel: undefined,

@@ -1,4 +1,3 @@
-import { Database } from 'bun:sqlite'
 import { expect, test } from 'bun:test'
 import type { spawn } from 'node:child_process'
 import { EventEmitter } from 'node:events'
@@ -12,23 +11,17 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { ENGINEER_ACTION_FILENAME } from '../../../lib/engineer-actions'
-import { earlierVersionReason } from '../../../runtime/domains/runs/src/use-cases/invocation'
 import {
   crustRuntime,
   isInboxKind,
   isSafeSegment,
   NO_RUNTIME,
-  pendEngineerAction,
-  postMessage,
-  recordDecision,
   refuseUnlessAuthorised,
-  resumeRun,
+  runCrust,
   runWorkingTree,
   sessionDir,
   startConsult,
   startRun,
-  startSteer,
   startupFailure,
   TOKEN_HEADER,
 } from './writes.ts'
@@ -112,86 +105,104 @@ const packageTree = (): string => {
   return home
 }
 
-test(
-  [
-    'given a session directory',
-    'when pending an engineer action',
-    'it should store the shared pending contract in that session',
-  ].join(', '),
-  () => {
-    // given
-    const root = stampedTree()
-    const action = {
-      action: 'answer' as const,
-      text: 'my answer',
-      activity: '',
-      at: new Date().toISOString(),
-    }
-    try {
+for (const mode of [
+  'success',
+  'refused',
+  'signal',
+  'error',
+  'throw',
+  'missing',
+] as const)
+  test(
+    [
+      'given a command invocation',
+      `when runCrust sees ${mode}`,
+      'it should collect output and preserve the exit verdict without detaching',
+    ].join(', '),
+    async () => {
+      // given
+      using f = treeFixture()
+      const root = f.track(stampedTree())
+      const home = f.track(packageTree())
+      const lifecycle = new EventEmitter()
+      const child = {
+        stdout: new EventEmitter(),
+        stderr: new EventEmitter(),
+        on: lifecycle.on.bind(lifecycle),
+      }
+      let called:
+        | Readonly<{
+            command: string
+            argv: readonly string[]
+            options: Readonly<Record<string, unknown>>
+          }>
+        | undefined
+      const spawnChild = ((
+        command: string,
+        argv: readonly string[],
+        options: Readonly<Record<string, unknown>>,
+      ) => {
+        called = { command, argv, options }
+        if (mode === 'throw') throw new Error('spawn failed')
+        return child
+      }) as unknown as typeof spawn
+      const argv = [
+        'resume',
+        'one',
+        '--decision',
+        'answer',
+        '--detach',
+        '--',
+        '-context',
+      ]
       // when
-      const actual = pendEngineerAction(dbOf(root), 'run1', action)
+      const pending = runCrust(
+        dbOf(root),
+        root,
+        argv,
+        f.withHome(mode === 'missing' ? root : home),
+        spawnChild,
+      )
+      if (!['throw', 'missing'].includes(mode)) {
+        child.stdout.emit('data', Buffer.from('out'))
+        child.stderr.emit('data', Buffer.from('err'))
+        if (mode === 'error') lifecycle.emit('error', new Error('spawn failed'))
+        else
+          lifecycle.emit(
+            'close',
+            mode === 'success' ? 0 : mode === 'signal' ? undefined : 2,
+          )
+      }
+      const result = await pending
       // then
-      expect(actual.status).toBe('ok')
-      expect(
-        JSON.parse(
-          readFileSync(
-            join(sessionDir(dbOf(root), 'run1'), ENGINEER_ACTION_FILENAME),
-            'utf8',
-          ),
-        ),
-      ).toEqual(action)
-    } finally {
-      rmSync(root, { recursive: true, force: true })
-    }
-  },
-)
+      expect(result).toEqual(
+        mode === 'missing'
+          ? { ok: false, code: -1, output: NO_RUNTIME }
+          : ['throw', 'error'].includes(mode)
+            ? { ok: false, code: -1, output: 'spawn failed' }
+            : {
+                ok: mode === 'success',
+                code: mode === 'success' ? 0 : mode === 'signal' ? -1 : 2,
+                output: 'outerr',
+              },
+      )
+      if (mode !== 'missing') {
+        expect(called?.command).toBe(process.execPath)
+        expect(called?.argv).toEqual([join(home, 'runtime', 'cli.ts'), ...argv])
+        expect(called?.options).toMatchObject({
+          cwd: root,
+          stdio: ['ignore', 'pipe', 'pipe'],
+          env: {
+            CRUST_DB: dbOf(root),
+            CRUST_DATA_DIR: join(root, '.pi-crust', 'data'),
+          },
+        })
+      }
+    },
+  )
 
 const dbOf = (root: string): string =>
   join(root, '.pi-crust', 'data', 'crust.db')
-
-/**
- * Parses `inbox.jsonl` exactly as `runtime/domains/agents/src/data/inbox.ts::readInbox`
- * does: skip a blank line, drop anything whose `kind` is not one this
- * run understands. There is no import across this boundary (see the
- * `resumeRun`/`developerNote` pin below for why), so this side pins the
- * wire format it writes with the same tolerance the runtime reader applies.
- */
-const readInboxLikeTheRuntimeDoes = (
-  path: string,
-): readonly Readonly<{ kind: string; message: string; from: string }>[] => {
-  if (!existsSync(path)) return []
-  return readFileSync(path, 'utf8')
-    .split('\n')
-    .filter((line) => line.trim() !== '')
-    .flatMap((line) => {
-      const parsed = JSON.parse(line) as Partial<{
-        kind: unknown
-        message: unknown
-        from: unknown
-      }>
-      if (!['steer', 'follow_up', 'abort'].includes(parsed.kind as string))
-        return []
-      return [
-        {
-          kind: parsed.kind as string,
-          message: typeof parsed.message === 'string' ? parsed.message : '',
-          from: typeof parsed.from === 'string' ? parsed.from : 'unknown',
-        },
-      ]
-    })
-}
-
-/** The one table `resumeRun`'s note-recording touches, as a real trace db has it. */
-const withEventsTable = (dbPath: string): string => {
-  mkdirSync(join(dbPath, '..'), { recursive: true })
-  const db = new Database(dbPath, { create: true })
-  db.run(
-    'CREATE TABLE IF NOT EXISTS events (event_id TEXT PRIMARY KEY, run_id TEXT, ' +
-      'activity_run_id TEXT, type TEXT, name TEXT, payload_json TEXT, started_at TEXT)',
-  )
-  db.close()
-  return dbPath
-}
 
 /**
  * Temporary trees, removed between tests.
@@ -295,36 +306,6 @@ test(
 
 test(
   [
-    'given server/writes::startSteer',
-    'when the runtime cannot be found',
-    'it should refuse and say so, rather than report a steer that never ran',
-  ].join(', '),
-  () => {
-    using _fixture = treeFixture()
-    // given — a pid proves a process started, not that it found its module
-    const root = _fixture.track(stampedTree())
-
-    // when
-    const actual = startSteer(
-      dbOf(root),
-      root,
-      'a1b2c3d4',
-      'plan',
-      'overwrite',
-      'x',
-      undefined,
-      _fixture.withHome(),
-    )
-
-    // then
-    expect(actual.started).toBe(false)
-    expect(actual.pid).toBeUndefined()
-    expect(actual.reason).toBe(NO_RUNTIME)
-  },
-)
-
-test(
-  [
     'given server/writes::startRun',
     'when the runtime cannot be found',
     'it should hand back no run id, so nothing is told to watch for one',
@@ -347,351 +328,6 @@ test(
     // then
     expect(actual.run_id).toBe('')
     expect(actual.reason).toBe(NO_RUNTIME)
-  },
-)
-
-test(
-  [
-    'given server/writes::startSteer',
-    'when the target is branch and a minted id is given',
-    'it should return that id in branch_run_id',
-  ].join(', '),
-  () => {
-    using _fixture = treeFixture()
-    // given — the server mints the id because a branch detaches, and the
-    // response cannot wait to learn what the child decided
-    const root = _fixture.track(stampedTree())
-
-    // when
-    const actual = startSteer(
-      dbOf(root),
-      root,
-      'a1b2c3d4',
-      'plan',
-      'branch',
-      'try again',
-      'deadbeef',
-      _fixture.withHome(),
-    )
-
-    // then — the runtime is not found in this stamp, but the id is still echoed
-    expect(actual.branch_run_id).toBe('deadbeef')
-  },
-)
-
-test(
-  [
-    'given server/writes::startSteer',
-    'when the target is overwrite',
-    'it should carry no branch_run_id at all',
-  ].join(', '),
-  () => {
-    using _fixture = treeFixture()
-    // given
-    const root = _fixture.track(stampedTree())
-
-    // when
-    const actual = startSteer(
-      dbOf(root),
-      root,
-      'a1b2c3d4',
-      'plan',
-      'overwrite',
-      'x',
-      'deadbeef',
-      _fixture.withHome(),
-    )
-
-    // then
-    expect(actual.branch_run_id).toBe('')
-  },
-)
-
-test(
-  [
-    'given server/writes::postMessage',
-    "when a steer message is posted through the web app's write endpoint",
-    "it should be deliverable by the runtime's own inboxSince, the mechanism execute-agent.ts polls to steer a running agent",
-  ].join(', '),
-  () => {
-    using _fixture = treeFixture()
-    // given — this is the one shared surface a web app and a running pi
-    // process both have: no socket, no import across the skill boundary,
-    // just the file both sides append to and read in the same shape.
-    const root = _fixture.track(stampedTree())
-
-    // when
-    postMessage(
-      dbOf(root),
-      'a1b2c3d4',
-      'steer',
-      'stop and check the registry',
-      'alice',
-    )
-    const path = join(sessionDir(dbOf(root), 'a1b2c3d4'), 'inbox.jsonl')
-    const actual = readInboxLikeTheRuntimeDoes(path)
-
-    // then — a message typed into the dialog that the runtime cannot parse
-    // is a message that was never received, which is the exact regression
-    // this proves does not recur
-    expect(actual).toHaveLength(1)
-    expect(actual[0]).toMatchObject({
-      kind: 'steer',
-      message: 'stop and check the registry',
-      from: 'alice',
-    })
-  },
-)
-
-test(
-  [
-    'given server/writes::postMessage',
-    'when a follow_up is posted after a steer',
-    'it should keep both, in the order they were sent',
-  ].join(', '),
-  () => {
-    using _fixture = treeFixture()
-    // given
-    const root = _fixture.track(stampedTree())
-
-    // when
-    postMessage(
-      dbOf(root),
-      'a1b2c3d4',
-      'steer',
-      'use the existing table',
-      'alice',
-    )
-    postMessage(
-      dbOf(root),
-      'a1b2c3d4',
-      'follow_up',
-      'then write it up',
-      'alice',
-    )
-    const path = join(sessionDir(dbOf(root), 'a1b2c3d4'), 'inbox.jsonl')
-    const actual = readInboxLikeTheRuntimeDoes(path)
-
-    // then
-    expect(actual.map((entry) => entry.kind)).toEqual(['steer', 'follow_up'])
-    expect(actual.map((entry) => entry.message)).toEqual([
-      'use the existing table',
-      'then write it up',
-    ])
-  },
-)
-
-test(
-  [
-    'given server/writes::resumeRun',
-    'when a note is given and steering.md already has earlier content',
-    'it should append the note and leave what was there',
-  ].join(', '),
-  () => {
-    using _fixture = treeFixture()
-    // given
-    const root = _fixture.track(stampedTree())
-    const handoffDir = join(
-      root,
-      '.pi-crust',
-      'data',
-      'sessions',
-      'a1b2c3d4',
-      'context_handoff',
-    )
-    mkdirSync(handoffDir, { recursive: true })
-    writeFileSync(
-      join(handoffDir, 'steering.md'),
-      '## earlier entry\n\nfrom before\n',
-    )
-    withEventsTable(dbOf(root))
-
-    // when
-    const actual = resumeRun(
-      dbOf(root),
-      'a1b2c3d4',
-      'I fixed the migration',
-      'tester',
-      _fixture.withHome(),
-    )
-
-    // then
-    const text = readFileSync(join(handoffDir, 'steering.md'), 'utf8')
-    expect(text).toContain('from before')
-    expect(text).toContain('## Instruction from the developer at')
-    expect(text).toContain('I fixed the migration')
-    expect(actual.note_recorded).toBe(join(handoffDir, 'steering.md'))
-  },
-)
-
-test(
-  [
-    'given server/writes::resumeRun',
-    'when no note is given',
-    'it should write no steering.md at all',
-  ].join(', '),
-  () => {
-    using _fixture = treeFixture()
-    // given
-    const root = _fixture.track(stampedTree())
-    const handoffDir = join(
-      root,
-      '.pi-crust',
-      'data',
-      'sessions',
-      'a1b2c3d4',
-      'context_handoff',
-    )
-
-    // when
-    const actual = resumeRun(
-      dbOf(root),
-      'a1b2c3d4',
-      '',
-      'tester',
-      _fixture.withHome(),
-    )
-
-    // then
-    expect(existsSync(join(handoffDir, 'steering.md'))).toBe(false)
-    expect(actual.note_recorded).toBe('')
-  },
-)
-
-test(
-  [
-    'given server/writes::resumeRun',
-    'the steering-entry heading it writes',
-    'must match runtime/domains/handoff/src/use-cases/steer.ts::developerNote exactly',
-  ].join(', '),
-  () => {
-    using _fixture = treeFixture()
-    // given — there is no import across this boundary: this server resolves
-    // whatever workspace it is pointed at, and runtime/ ships with the
-    // package rather than with the stamp, so both sides duplicate the
-    // format and each pins it with a test. This is this side's pin.
-    const root = _fixture.track(stampedTree())
-    const handoffDir = join(
-      root,
-      '.pi-crust',
-      'data',
-      'sessions',
-      'a1b2c3d4',
-      'context_handoff',
-    )
-    withEventsTable(dbOf(root))
-
-    // when
-    resumeRun(
-      dbOf(root),
-      'a1b2c3d4',
-      'smoke test note',
-      'tester',
-      _fixture.withHome(),
-    )
-
-    // then
-    const text = readFileSync(join(handoffDir, 'steering.md'), 'utf8')
-    expect(text).toMatch(
-      /^## Instruction from the developer at .+\n\nsmoke test note\n/,
-    )
-  },
-)
-
-test(
-  [
-    'given server/writes::startSteer',
-    'when the target is overwrite and the runtime is found',
-    'it should spawn steer.ts with the overwrite argv, cwd, CRUST_DB and detached (1.3.3)',
-  ].join(', '),
-  () => {
-    using _fixture = treeFixture()
-    // given
-    const home = _fixture.track(packageTree())
-    const root = _fixture.track(stampedTree())
-    const spy = spawnSpy()
-    const { spawnChild } = spy
-
-    // when
-    const actual = startSteer(
-      dbOf(root),
-      root,
-      'a1b2c3d4',
-      'plan',
-      'overwrite',
-      'try again',
-      undefined,
-      _fixture.withHome(home),
-      spawnChild,
-    )
-
-    // then
-    expect(actual.started).toBe(true)
-    expect(spy.calls).toHaveLength(1)
-    expect(spy.calls[0]?.command).toBe(process.execPath)
-    expect(spy.calls[0]?.args).toEqual([
-      join(home, 'runtime/cli.ts'),
-      'steer',
-      'a1b2c3d4',
-      'plan',
-      '--overwrite',
-      'try again',
-    ])
-    expect(spy.calls[0]?.options.cwd).toBe(root)
-    expect(spy.calls[0]?.options.detached).toBe(true)
-    expect(envOf(spy.calls[0]).CRUST_DB).toBe(dbOf(root))
-
-    // and — the stdout/stderr listeners this function wires up actually forward to the log
-    spy.calls[0]?.child.stdout.emit('data', 'stdout line\n')
-    spy.calls[0]?.child.stderr.emit('data', 'stderr line\n')
-    const logged = readFileSync(actual.log, 'utf8')
-    expect(logged).toContain('stdout line')
-    expect(logged).toContain('stderr line')
-  },
-)
-
-test(
-  [
-    'given server/writes::startSteer',
-    'when the target is branch',
-    'it should spawn with --branch, --seeding fork and the branch id (1.3.4)',
-  ].join(', '),
-  () => {
-    using _fixture = treeFixture()
-    // given
-    const home = _fixture.track(packageTree())
-    const root = _fixture.track(stampedTree())
-    const spy = spawnSpy()
-    const { spawnChild } = spy
-
-    // when
-    const actual = startSteer(
-      dbOf(root),
-      root,
-      'a1b2c3d4',
-      'plan',
-      'branch',
-      'try again',
-      'deadbeef',
-      _fixture.withHome(home),
-      spawnChild,
-    )
-
-    // then
-    expect(actual.started).toBe(true)
-    expect(actual.branch_run_id).toBe('deadbeef')
-    expect(spy.calls[0]?.args).toEqual([
-      join(home, 'runtime/cli.ts'),
-      'steer',
-      'a1b2c3d4',
-      'plan',
-      '--branch',
-      '--seeding',
-      'fork',
-      '--branch-id',
-      'deadbeef',
-      'try again',
-    ])
   },
 )
 
@@ -737,68 +373,6 @@ test(
     spy.calls[0]?.child.stdout.emit('data', 'stdout line\n')
     spy.calls[0]?.child.stderr.emit('data', 'stderr line\n')
     const logged = readFileSync(actual.log, 'utf8')
-    expect(logged).toContain('stdout line')
-    expect(logged).toContain('stderr line')
-  },
-)
-
-test(
-  [
-    'given server/writes::resumeRun',
-    'when invocation.json records the original argv',
-    'it should re-spawn that script with the run id and --resume, carrying CRUST_DB (1.3.3)',
-  ].join(', '),
-  () => {
-    using _fixture = treeFixture()
-    // given
-    const root = _fixture.track(stampedTree())
-    const dir = sessionDir(dbOf(root), 'a1b2c3d4')
-    mkdirSync(dir, { recursive: true })
-    writeFileSync(
-      join(dir, 'invocation.json'),
-      JSON.stringify({
-        command: 'run',
-        argv: ['--lifecycle', 'sdlc'],
-        cwd: root,
-      }),
-    )
-    const spy = spawnSpy()
-    const { spawnChild } = spy
-    const home = _fixture.track(packageTree())
-    const env = { ..._fixture.withHome(home), CRUST_DB: dbOf(root) }
-
-    // when
-    const actual = resumeRun(
-      dbOf(root),
-      'a1b2c3d4',
-      '',
-      'the web app',
-      env,
-      spawnChild,
-    )
-
-    // then
-    expect(actual.resumed).toBe(true)
-    expect(spy.calls[0]?.command).toBe(process.execPath)
-    expect(spy.calls[0]?.args).toEqual([
-      join(home, 'runtime/cli.ts'),
-      'run',
-      '--lifecycle',
-      'sdlc',
-      '--run-id',
-      'a1b2c3d4',
-      '--resume',
-    ])
-    expect(spy.calls[0]?.options.cwd).toBe(root)
-    expect(spy.calls[0]?.options.detached).toBe(true)
-    expect(envOf(spy.calls[0]).CRUST_DB).toBe(dbOf(root))
-
-    spy.calls[0]?.child.stdout.emit('data', 'stdout line\n')
-    spy.calls[0]?.child.stderr.emit('data', 'stderr line\n')
-    const logged = readFileSync(
-      join(sessionDir(dbOf(root), 'a1b2c3d4'), 'spawn.log'),
-      'utf8',
-    )
     expect(logged).toContain('stdout line')
     expect(logged).toContain('stderr line')
   },
@@ -1109,77 +683,6 @@ test(
 
 test(
   [
-    'given server/writes::recordDecision',
-    'when the action is approve with no text',
-    'it should write just the approval line',
-  ].join(', '),
-  () => {
-    using _fixture = treeFixture()
-    // given
-    const root = _fixture.track(stampedTree())
-
-    // when
-    const path = recordDecision(dbOf(root), 'a1b2c3d4', 'approve', '', 'alice')
-
-    // then
-    expect(readFileSync(path, 'utf8')).toBe('Approved by alice.\n')
-  },
-)
-
-test(
-  [
-    'given server/writes::recordDecision',
-    'when the action is reject with text',
-    'it should write the rejection and the reason',
-  ].join(', '),
-  () => {
-    using _fixture = treeFixture()
-    // given
-    const root = _fixture.track(stampedTree())
-
-    // when
-    const path = recordDecision(
-      dbOf(root),
-      'a1b2c3d4',
-      'reject',
-      'needs more tests',
-      'alice',
-    )
-
-    // then
-    expect(readFileSync(path, 'utf8')).toBe(
-      'Rejected by alice.\n\nneeds more tests\n',
-    )
-  },
-)
-
-test(
-  [
-    'given server/writes::recordDecision',
-    'when the action is answer',
-    'it should write the text verbatim',
-  ].join(', '),
-  () => {
-    using _fixture = treeFixture()
-    // given
-    const root = _fixture.track(stampedTree())
-
-    // when
-    const path = recordDecision(
-      dbOf(root),
-      'a1b2c3d4',
-      'answer',
-      'yes, proceed',
-      'alice',
-    )
-
-    // then
-    expect(readFileSync(path, 'utf8')).toBe('yes, proceed\n')
-  },
-)
-
-test(
-  [
     'given server/writes::startConsult',
     'when the runtime cannot be found',
     'it should refuse and say so (1.3.5)',
@@ -1203,66 +706,6 @@ test(
     // then
     expect(actual.started).toBe(false)
     expect(actual.reason).toBe(NO_RUNTIME)
-  },
-)
-
-test(
-  [
-    'given server/writes::resumeRun',
-    'when there is no invocation.json for the run',
-    'it should refuse with a reason naming the run',
-  ].join(', '),
-  () => {
-    using _fixture = treeFixture()
-    // given
-    const root = _fixture.track(stampedTree())
-
-    // when
-    const actual = resumeRun(
-      dbOf(root),
-      'a1b2c3d4',
-      '',
-      'tester',
-      _fixture.withHome(),
-    )
-
-    // then
-    expect(actual.resumed).toBe(false)
-    expect(actual.reason).toBe(
-      'no invocation.json for a1b2c3d4 — resume it by hand',
-    )
-  },
-)
-
-test(
-  [
-    'given server/writes::resumeRun',
-    'when the recorded argv has no script at index 1',
-    'it should refuse as unusable',
-  ].join(', '),
-  () => {
-    using _fixture = treeFixture()
-    // given
-    const root = _fixture.track(stampedTree())
-    const dir = sessionDir(dbOf(root), 'a1b2c3d4')
-    mkdirSync(dir, { recursive: true })
-    writeFileSync(
-      join(dir, 'invocation.json'),
-      JSON.stringify({ argv: ['bun'] }),
-    )
-
-    // when
-    const actual = resumeRun(
-      dbOf(root),
-      'a1b2c3d4',
-      '',
-      'tester',
-      _fixture.withHome(),
-    )
-
-    // then
-    expect(actual.resumed).toBe(false)
-    expect(actual.reason).toBe(earlierVersionReason('a1b2c3d4'))
   },
 )
 
@@ -1290,74 +733,6 @@ for (const mode of ['recorded', 'fallback', 'gone', 'invalid'] as const) {
       expect(actual).toBe(
         mode === 'recorded' || mode === 'fallback' ? root : undefined,
       )
-    },
-  )
-}
-for (const mode of [
-  'override',
-  'missing',
-  'no-entry',
-  'no-cwd',
-  'script',
-] as const) {
-  test(
-    [
-      `given a recorded run with ${mode}`,
-      'when the viewer resumes it',
-      'it should select the installation before spawning and carry the trace directory',
-    ].join(', '),
-    () => {
-      using _fixture = treeFixture()
-      // given
-      const root = _fixture.track(stampedTree())
-      const home = _fixture.track(packageTree())
-      const session = sessionDir(dbOf(root), 'resume196')
-      mkdirSync(session, { recursive: true })
-      mkdirSync(join(home, 'runtime/commands'))
-      if (mode !== 'no-entry')
-        writeFileSync(join(home, 'runtime/commands/run.ts'), '')
-      const script =
-        mode === 'script'
-          ? '/external/script.ts'
-          : '/old/runtime/commands/run.ts'
-      writeFileSync(
-        join(session, 'invocation.json'),
-        JSON.stringify({
-          ...(mode === 'no-entry' || mode === 'script'
-            ? { argv: ['bun', script, 'request'] }
-            : { command: 'run', argv: ['request'] }),
-          ...(mode === 'no-cwd' ? {} : { cwd: root }),
-        }),
-      )
-      const env = {
-        HOME: root,
-        CRUST_HOME: mode === 'missing' ? root : home,
-      }
-      const spy = spawnSpy()
-      // when
-      const result = resumeRun(
-        dbOf(root),
-        'resume196',
-        '',
-        'tester',
-        env,
-        spy.spawnChild,
-      )
-      // then
-      const starts = !['missing', 'no-entry', 'no-cwd', 'script'].includes(mode)
-      expect(result.resumed).toBe(starts)
-      expect(spy.calls.length).toBe(starts ? 1 : 0)
-      if (starts) {
-        expect(spy.calls[0]?.args[0]).toBe(join(home, 'runtime/cli.ts'))
-        expect(spy.calls[0]?.options.cwd).toBe(root)
-        expect(envOf(spy.calls[0]).CRUST_DATA_DIR).toBe(
-          join(root, '.pi-crust/data'),
-        )
-        expect(envOf(spy.calls[0]).CRUST_DB).toBe(dbOf(root))
-      }
-      if (mode === 'missing') expect(result.reason).toBe(NO_RUNTIME)
-      if (['no-entry', 'no-cwd', 'script'].includes(mode))
-        expect(result.reason).toBe(earlierVersionReason('resume196'))
     },
   )
 }
@@ -1393,14 +768,10 @@ for (const path of [
         mkdirSync(dir, { recursive: true })
         writeFileSync(join(dir, 'spawn.log'), 'startup reason')
         // when
-        const answer = recordDecision(dbPath, id, 'approve', '', 'tester')
-        postMessage(dbPath, id, 'steer', 'continue', 'tester')
+        const actual = sessionDir(dbPath, id)
         // then
         expect(sessionDir(dbPath, id)).toBe(dir)
-        expect(answer).toBe(join(dir, 'context_handoff', 'decision-answer.md'))
-        expect(readFileSync(join(dir, 'inbox.jsonl'), 'utf8')).toContain(
-          'continue',
-        )
+        expect(actual).toBe(dir)
         expect(startupFailure(dbPath, id)).toBe('startup reason')
       } finally {
         rmSync(root, { recursive: true, force: true })

@@ -64,7 +64,7 @@ export type TArtifact = Readonly<{
  * has special-cased — but quietly, because they are already rendered in the
  * gate pane and are not what anybody means by "what did this activity produce".
  */
-const SYSTEM_FILES = /^(decision-request|decision-answer|answers-.*)\.md$/
+const SYSTEM_FILES = /^(decision-request|answers-.*)\.md$/
 
 /** `…/sessions/<run>/context_handoff/design.md` → `context_handoff/design.md`. */
 export const relativeToSession = (

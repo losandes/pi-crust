@@ -9,7 +9,12 @@ test(
   ].join(', '),
   () => {
     // given
-    const text = developerNote('proceed', 'now')
+    const text = developerNote({
+      label: 'note',
+      note: 'proceed',
+      from: 'developer',
+      at: 'now',
+    })
     // when
     const actual = steeringBlock(text)
     // then

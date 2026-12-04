@@ -1,12 +1,6 @@
 import { post, scope, type TWriteResult } from '@/lib/api-client'
 
-/**
- * Pick a finished run back up, exactly as it was launched.
- *
- * The server re-reads the invocation the run recorded, so every flag it
- * started with survives — resuming without `--approve-after plan` would
- * silently drop the gate the developer asked for.
- */
+/** Resume through the same command as the terminal, preserving its recorded invocation. */
 export const sendResume = (
   runId: string,
   workspace?: string,
