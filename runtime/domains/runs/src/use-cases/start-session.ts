@@ -58,6 +58,7 @@ export const sessionLifecycle = (lifecycle: string | undefined): string =>
   lifecycle === undefined || lifecycle === '' ? workflowName() : lifecycle
 
 export type TSessionOptions = Readonly<{
+  carried?: readonly string[]
   /** skip activityRuns already recorded successful for this run_id */
   resume?: boolean
   /** echo agent narration to the terminal as it arrives (`--stream`) */
@@ -215,9 +216,10 @@ export const startSession = (
       : undefined
   const stoppedAt =
     options.resume && runId ? readRunState(db, runId)?.ended_at : undefined
-  const resume = options.resume
-    ? completedActivityRuns(db, runId)
-    : new Set<string>()
+  const resume = new Set([
+    ...(options.resume ? completedActivityRuns(db, runId) : []),
+    ...(options.carried ?? []),
+  ])
   const id = runId || freshSessionId(() => newId(8), runIdTaken(store))
   const claimed = claimRunDirectory(store)(id, repositoryPathAt(workspaceRoot))
   if (claimed.status === 'error') throw new Error(claimed.error.message)
@@ -305,8 +307,9 @@ export const startSession = (
   }
   if (resume.size > 0) {
     run.console.note(
-      `resuming: ${resume.size} activityRun(s) already successful — ` +
-        `${[...resume].join(', ')}`,
+      options.resume
+        ? `resuming: ${resume.size} activityRun(s) already successful — ${[...resume].join(', ')}`
+        : `replaying from the imported run: ${[...resume].join(', ')}`,
     )
   }
   return run

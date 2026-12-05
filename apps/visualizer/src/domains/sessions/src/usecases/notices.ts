@@ -10,6 +10,8 @@
 import type { EventRow } from '@/domains/events'
 
 export type TRunNotice =
+  | Readonly<{ kind: 'imported_from'; runId: string }>
+  | Readonly<{ kind: 'imported_by'; runId: string }>
   | Readonly<{ kind: 'note'; text: string; from: string; at: string }>
   | Readonly<{
       kind: 'branched_from'
@@ -49,8 +51,13 @@ const str = (value: unknown): string => (typeof value === 'string' ? value : '')
  */
 export const runNoticesOf = (
   events: readonly EventRow[],
-): readonly TRunNotice[] =>
-  events
+  links: Readonly<{ importedFrom: string; importedBy: readonly string[] }>,
+): readonly TRunNotice[] => [
+  ...(links.importedFrom === ''
+    ? []
+    : [{ kind: 'imported_from' as const, runId: links.importedFrom }]),
+  ...links.importedBy.map((runId) => ({ kind: 'imported_by' as const, runId })),
+  ...events
     .flatMap((event): readonly TRunNotice[] => {
       const payload = payloadOf(event)
       if (event.type === 'log' && event.name === 'developer_note') {
@@ -80,4 +87,7 @@ export const runNoticesOf = (
       }
       return []
     })
-    .toSorted((a, b) => a.at.localeCompare(b.at))
+    .toSorted((a, b) =>
+      ('at' in a ? a.at : '').localeCompare('at' in b ? b.at : ''),
+    ),
+]

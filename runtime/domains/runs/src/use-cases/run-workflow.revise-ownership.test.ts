@@ -291,6 +291,7 @@ const fixtureWith = (chain: TChain, rejections: number, action?: TAction) => {
     content: () => ({ status: 'ok', data: {} }),
   }
   const args = {
+    imports: [],
     prompt: 'implement the request',
     config,
     commit: 'false',

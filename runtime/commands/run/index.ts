@@ -1,18 +1,23 @@
 import { runWorkflow } from '../../domains/runs'
 import { defineArgs } from '../_args/arg-specs'
-import { defineCommand } from '../_args/command'
+import {
+  defineCommand,
+  reportUsage,
+  type TRunnableCommand,
+} from '../_args/command'
 import { runArgSpec } from '../_args/run-args'
 import { runPlanned, runRequest } from '../_use-cases/run-request'
 export const runCommand = (
   deps: Readonly<{ runWorkflow: typeof runWorkflow }>,
 ) => {
-  const command = defineCommand({
+  const command: TRunnableCommand = defineCommand({
     ...({
       name: 'run',
       group: 'running work',
       summary: 'run a Lifecycle, or any chain of Activities',
       examples: [
         'crust run "add a /health endpoint" --lifecycle ship',
+        'crust run --import 9d67c31f --lifecycle ship-outcome',
         'crust run "add a /health endpoint" --activities plan,build,outcome-review+code-review',
         'crust run "the original request" --lifecycle ship --run-id 9d67c31f --resume',
         'crust run "..." --lifecycle ship --handoff specs/{session_id}',
@@ -30,10 +35,13 @@ export const runCommand = (
     handler: (ports) => (args) =>
       Promise.resolve(
         (() => {
+          const request = runRequest(ports)(args)
+          if (request.status === 'error')
+            return reportUsage(ports, command)(request.error.messages)
           return runPlanned({
             runWorkflow: deps.runWorkflow,
             warn: ports.warn,
-          })(runRequest(ports)(args))
+          })(request.data)
         })(),
       ),
   })

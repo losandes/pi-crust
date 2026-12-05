@@ -116,16 +116,14 @@ export type {
 } from './src/lifecycle'
 export {
   activityOrder,
-  importIn,
+  LIFECYCLE_NAMES_IMPORT,
   lifecycleConfigSchema,
   lifecycleFaults,
   lifecycleNamed,
-  misplacedImport,
   misplacedTerminal,
   stageFromWritten,
   stagePlan,
   terminalIn,
-  withoutImport,
   withoutTerminal,
   writtenStageFaults,
   writtenStageSchema,

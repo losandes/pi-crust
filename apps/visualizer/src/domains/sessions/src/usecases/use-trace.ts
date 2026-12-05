@@ -30,6 +30,8 @@ const SIDE_TABLE_TYPES = new Set([
 ])
 
 export type TTrace = Readonly<{
+  importedFrom: string
+  importedBy: readonly string[]
   session: Session | undefined
   /** This run's handoff directory, resolved absolute by the server. */
   handoffDir: string | undefined
@@ -67,6 +69,8 @@ export const createUseTrace =
     const intervalMs = usePollInterval()
     const [trace, setTrace] = useState<TTrace>({
       session: undefined,
+      importedFrom: '',
+      importedBy: [],
       handoffDir: undefined,
       activityRuns: [],
       agents: [],
@@ -152,6 +156,8 @@ export const createUseTrace =
             cursor = tickCursor
             setTrace((previous) => ({
               session: detail.session,
+              importedFrom: detail.imported_from,
+              importedBy: detail.imported_by,
               handoffDir: detail.handoff_dir,
               activityRuns: detail.activityRuns.toSorted(byStart),
               agents: detail.agents,

@@ -85,7 +85,7 @@ export const activityFaults = (
 
   const importing = isImportName(activity.name)
     ? [
-        "activity 'import': that name is the engine's import step, not an Activity — a Lifecycle names it first to import referenced work, and configuration cannot define it",
+        "activity 'import': that name is reserved for the engine's import — name earlier work with --import; configuration cannot define it",
       ]
     : []
   return [...importing, ...planner, ...terminal, ...output, ...input]
@@ -106,7 +106,7 @@ const aliasFaults = (
     return activity.aliases.flatMap((alias, aliasIndex) => {
       if (isImportName(alias)) {
         return [
-          `activity '${activity.name}': alias 'import' is the engine's import step — configuration cannot make an Activity answer to it`,
+          `activity '${activity.name}': alias 'import' is reserved for the engine's import — name earlier work with --import; configuration cannot make an Activity answer to it`,
         ]
       }
       const namesActivity = activities.find((one) => one.name === alias)

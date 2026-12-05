@@ -63,6 +63,7 @@ for (const status of ['success', 'fail'] as const) {
         return review({ approved: true, blocking: [], findings: [] })
       })
       const args = {
+        imports: [],
         prompt: 'Implement the retention policy',
         config: fixture.configPath(),
         runId: run.runId,

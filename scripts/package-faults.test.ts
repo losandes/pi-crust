@@ -293,8 +293,8 @@ test(
         status: 2,
         env: {},
         contains: [
-          'missing "<prompt or path/to/prompt.md>"',
-          `usage: crust ${name} "`,
+          'a request or an import is required',
+          `usage: crust ${name} [`,
         ],
       })
     }

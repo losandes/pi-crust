@@ -63,13 +63,15 @@ test(
       // given
       const payload = importOutputSchema.parse({
         status: 'success',
-        source: {
-          kind: 'github-issue',
-          written: '#150',
-          address: 'issue-address',
-          read_at: 'read-time',
-          updated_at: 'issue-updated',
-        },
+        sources: [
+          {
+            kind: 'github-issue',
+            written: '#150',
+            address: 'issue-address',
+            read_at: 'read-time',
+            updated_at: 'issue-updated',
+          },
+        ],
         documents: [
           {
             activity: 'plan',
@@ -140,7 +142,10 @@ test(
             valid: false,
             payload: {
               ...payload,
-              source: { ...payload.source, written: 'invalid' },
+              sources: payload.sources.map((source) => ({
+                ...source,
+                written: 'invalid',
+              })),
             },
           },
         ],

@@ -10,6 +10,7 @@ import { runPlanned, runRequest } from './run-request'
 
 for (const mode of [
   'inline',
+  'path',
   'file',
   'typed',
   'outside',
@@ -30,7 +31,11 @@ for (const mode of [
       const file = join(f.root, 'request.md')
       writeFileSync(file, 'file contents')
       const parsed = parseArgs(defineArgs(runArgSpec))([
-        mode === 'file' ? file : 'inline prompt',
+        ...(mode === 'file'
+          ? ['--file', file]
+          : mode === 'path'
+            ? [file]
+            : ['inline prompt']),
         ...(mode === 'typed' ? ['--config', 'typed.toml'] : []),
         ...(mode === 'base' || mode === 'scope' ? ['--base', 'old'] : []),
         ...(mode === 'scope' ? ['--scope', 'new'] : []),
@@ -57,12 +62,18 @@ for (const mode of [
         env: mode === 'environment' ? { CRUST_CONFIG: 'environment.toml' } : {},
       }
       // when
-      const actual = runRequest(ports)(parsed.data)
+      const result = runRequest(ports)(parsed.data)
+      if (result.status === 'error')
+        throw new Error(result.error.messages.join(', '))
+      const actual = result.data
       // then
       expect(actual.prompt).toBe(
-        mode === 'file' ? 'file contents' : 'inline prompt',
+        mode === 'file'
+          ? 'file contents'
+          : mode === 'path'
+            ? file
+            : 'inline prompt',
       )
-      expect(actual.promptPath).toBe(mode === 'file' ? file : undefined)
       expect(actual.config).toBe(
         mode === 'typed'
           ? 'typed.toml'
@@ -106,7 +117,9 @@ for (const invalid of [false, true])
         ...(invalid ? ['--lifecycle', 'absent'] : ['--activities', 'work']),
       ])
       if (parsed.status === 'error') throw new Error('fixture')
-      const request = runRequest(f.ports)(parsed.data)
+      const result = runRequest(f.ports)(parsed.data)
+      if (result.status === 'error') throw new Error('fixture')
+      const request = result.data
       let calls: unknown[] = []
       let warned: readonly string[] = []
       // when
@@ -128,3 +141,58 @@ for (const invalid of [false, true])
       } else expect((calls[0] as readonly unknown[])[0]).toBe(request)
     },
   )
+
+for (const scenario of [
+  { argv: [], error: 'a request or an import is required' },
+  { argv: ['words', '--file', 'missing.md'], error: 'not both' },
+  { argv: ['--file', '/no-such-request-file'], error: 'cannot read --file' },
+  { argv: ['--import', 'no.txt'], error: 'Accepted forms:' },
+  { argv: ['--import', '0000beef'], error: 'no run has that id' },
+  {
+    argv: ['--resume', '--import', 'deadbeef', '--import', 'cafebabe'],
+    error: 'names two earlier runs',
+  },
+  { argv: ['--import', '#212', '--import', 'review.md'], error: '' },
+  {
+    argv: ['--resume', '--import', 'deadbeef', '--import', 'deadbeef'],
+    error: '',
+  },
+]) {
+  test(
+    [
+      'given optional text and imports',
+      `when resolving ${scenario.argv.join(' ')}`,
+      'it should validate before a workflow starts',
+    ].join(', '),
+    () => {
+      // given
+      using f = configurationFixture()
+      const parsed = parseArgs(defineArgs(runArgSpec))([
+        ...scenario.argv,
+        '--config',
+        f.config,
+      ])
+      if (parsed.status === 'error') throw new Error('fixture')
+      // when
+      const actual = runRequest({
+        ...f.ports,
+        env: {
+          CRUST_DATA_DIR: join(f.root, 'data'),
+          CRUST_DB: join(f.root, 'crust.db'),
+        },
+      })(parsed.data)
+      // then
+      if (scenario.error === '') {
+        expect(actual.status).toBe('ok')
+        if (actual.status === 'ok') {
+          expect(actual.data.prompt).toBe('')
+          expect(actual.data.imports).toHaveLength(2)
+        }
+      } else {
+        expect(actual.status).toBe('error')
+        if (actual.status === 'error')
+          expect(actual.error.messages.join(' ')).toContain(scenario.error)
+      }
+    },
+  )
+}

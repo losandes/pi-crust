@@ -27,6 +27,8 @@ import {
   ArtifactList,
   activityRunArtifacts,
   DocumentViewer,
+  ImportSources,
+  importRecordOf,
   runArtifacts,
   type TArtifact,
   useHandoff,
@@ -302,6 +304,7 @@ export const ActivityRunDetail = ({
       ),
     [envelopes, activityRun.activity_run_id],
   )
+  const imported = importRecordOf(activityRunOutputs)
 
   /*
    * The agent's configuration, carried on its activity-run's `agent_start` event.
@@ -572,6 +575,9 @@ export const ActivityRunDetail = ({
           warnings={warningsFor(events, activityRun.activity_run_id)}
         />
         <DecisionLedger ledger={ledger} />
+        {imported !== undefined && (
+          <ImportSources record={imported} workspace={workspace} />
+        )}
         {artifacts.length > 0 && (
           <section className={styles.documents}>
             <h5 className={styles.documentsHead}>documents</h5>

@@ -105,6 +105,7 @@ for (const kind of ['escalated', 'plan'] as const)
       const execute = (resume: boolean) =>
         runWorkflow(
           {
+            imports: [],
             prompt: 'Implement policy',
             config,
             runId: f.run.runId,
@@ -240,6 +241,7 @@ for (const approved of [true, false])
       // when
       const actual = await runWorkflow(
         {
+          imports: [],
           prompt: 'Implement issue #119',
           config: f.config,
           runId: f.runId,

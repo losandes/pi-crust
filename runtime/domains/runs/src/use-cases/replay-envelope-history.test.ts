@@ -466,6 +466,7 @@ test.skipIf(SKIP_INTEGRATION)(
       // when
       const actual = await runWorkflow(
         {
+          imports: [],
           prompt: 'plan the work',
           config,
           runId: run.runId,

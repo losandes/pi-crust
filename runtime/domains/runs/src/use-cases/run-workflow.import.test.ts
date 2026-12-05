@@ -1,3 +1,4 @@
+import { Database } from 'bun:sqlite'
 import { expect, test } from 'bun:test'
 import { execFileSync } from 'node:child_process'
 import {
@@ -16,6 +17,7 @@ import {
   sessionsDirIn,
 } from '../../../../../lib/run-directories'
 import type { TStage } from '../../../../lib/contracts'
+import { activityRunParams, planOutputSchema } from '../../../../lib/contracts'
 import { configText, tomlText } from '../../../../testing/config-document'
 import { SKIP_INTEGRATION } from '../../../../testing/integration'
 import { shippedConfig } from '../../../../testing/shipped-layer'
@@ -27,11 +29,11 @@ import type { TAgentPorts } from '../../../activities'
 import { emptyUsage } from '../../../agents'
 import { loadConfig } from '../../../config'
 import { loadLifecycles } from '../../../planning'
-import { readRunState } from '../../../trace'
+import { createTracer, readRunState } from '../../../trace'
 import { runWorkflow } from './run-workflow'
 
 const stages: readonly TStage[] = [
-  { name: 'deliver', strategy: 'serial', activities: ['import', 'build'] },
+  { name: 'deliver', strategy: 'serial', activities: ['build'] },
 ]
 const fixture = () => {
   const dir = mkdtempSync(join(tmpdir(), 'crust-workflow-import-'))
@@ -104,7 +106,8 @@ const fixture = () => {
     }),
   )
   const args: Parameters<typeof runWorkflow>[0] = {
-    prompt: 'source.md',
+    prompt: '',
+    imports: [{ kind: 'document', written: 'source.md', path: 'source.md' }],
     config,
     runId: 'aa150001',
     base: undefined,
@@ -187,32 +190,55 @@ const fixture = () => {
   }
 }
 
-test.skipIf(SKIP_INTEGRATION)(
-  [
-    'given SC6 an imported plan',
-    'when the builder starts',
-    'it should receive the import as previous and upstream work',
-  ].join(', '),
-  async () => {
-    // given
-    using given = fixture()
-    // when
-    const actual = await given.run()
-    // then
-    expect(actual).toBe(0)
-    expect(readFileSync(join(given.handoff, 'plan.md'), 'utf8')).toBe(
-      'first plan\n',
-    )
-    expect(given.received[0]?.previous_envelope).toContain('plan.md')
-    expect(given.received[0]?.previous_envelopes).toContain('## from import')
-    expect(
-      given
-        .state()
-        ?.envelopes.find((envelope) => envelope.output_type === 'ImportOutput')
-        ?.agent,
-    ).toBe('import')
-  },
-)
+for (const lifecycle of ['ship', undefined]) {
+  test.skipIf(SKIP_INTEGRATION)(
+    [
+      `given SC1 an imported plan on ${lifecycle ?? '--activities'}`,
+      'when the builder starts',
+      'it should receive the import as previous and upstream work',
+    ].join(', '),
+    async () => {
+      // given
+      using given = fixture()
+      // when
+      const actual = await given.run(
+        stages,
+        { lifecycle },
+        {
+          ...given.ports,
+          render: (path, variables) => {
+            expect(
+              given.state()?.activityRuns.find((row) => row.name === 'import')
+                ?.status,
+            ).toBe('success')
+            return given.ports.render(path, variables)
+          },
+        },
+      )
+      // then
+      expect(actual).toBe(0)
+      const rows = given.state()?.activityRuns ?? []
+      const imported = rows.filter((row) => row.name === 'import')
+      expect(imported).toHaveLength(1)
+      expect(imported[0]?.seq).toBeLessThan(
+        rows.find((row) => row.name === 'build')?.seq ?? 0,
+      )
+      expect(given.state()?.request).toBe('')
+      expect(readFileSync(join(given.handoff, 'plan.md'), 'utf8')).toBe(
+        'first plan\n',
+      )
+      expect(given.received[0]?.previous_envelope).toContain('plan.md')
+      expect(given.received[0]?.previous_envelopes).toContain('## from import')
+      expect(
+        given
+          .state()
+          ?.envelopes.find(
+            (envelope) => envelope.output_type === 'ImportOutput',
+          )?.agent,
+      ).toBe('import')
+    },
+  )
+}
 
 for (const request of ['missing.md', 'source.md other.md']) {
   test.skipIf(SKIP_INTEGRATION)(
@@ -225,10 +251,14 @@ for (const request of ['missing.md', 'source.md other.md']) {
       // given
       using given = fixture()
       // when, then
-      await expect(given.run(stages, { prompt: request })).rejects.toThrow(
-        request === 'missing.md'
-          ? 'does not exist'
-          : 'the request names 2 sources',
+      await expect(
+        given.run(stages, {
+          imports: request
+            .split(' ')
+            .map((path) => ({ kind: 'document', written: path, path })),
+        }),
+      ).rejects.toThrow(
+        request === 'missing.md' ? 'does not exist' : 'does not exist',
       )
       expect(given.received).toHaveLength(0)
       expect(
@@ -299,11 +329,11 @@ test.skipIf(SKIP_INTEGRATION)(
   },
 )
 
-for (const importing of [false, true]) {
+for (const lifecycle of ['ship-outcome', undefined]) {
   test.skipIf(SKIP_INTEGRATION)(
     [
-      'given SC11 no referenced work',
-      `when import is ${importing ? 'enabled' : 'disabled'}`,
+      'given SC4 request text mentioning an issue and a document',
+      `when running ${lifecycle ?? '--activities'} without imports`,
       'it should hand the builder no upstream work',
     ].join(', '),
     async () => {
@@ -315,17 +345,17 @@ for (const importing of [false, true]) {
           {
             name: 'build',
             strategy: 'serial',
-            activities: importing ? ['import', 'build'] : ['build'],
+            activities: ['build'],
           },
         ],
-        { prompt: 'build a feature' },
+        { prompt: 'Implement #212 source.md', imports: [], lifecycle },
       )
       // then
       expect(actual).toBe(0)
       expect(given.received[0]?.previous_envelope).toBe('(none)')
       expect(
         given.state()?.activityRuns.filter((row) => row.name === 'import'),
-      ).toHaveLength(importing ? 1 : 0)
+      ).toHaveLength(0)
       expect(existsSync(join(given.handoff, 'imported-work.md'))).toBe(false)
     },
   )
@@ -351,20 +381,22 @@ test.skipIf(SKIP_INTEGRATION)(
       given
         .state()
         ?.envelopes.find((envelope) => envelope.output_type === 'ImportOutput')
-        ?.payload.source,
-    ).toMatchObject({
-      kind: 'document',
-      differs_from_head: true,
-      sha256: expect.stringMatching(/^[a-f0-9]{64}$/),
-      head: expect.stringMatching(/^[a-f0-9]{40}$/),
-    })
+        ?.payload.sources,
+    ).toMatchObject([
+      {
+        kind: 'document',
+        differs_from_head: true,
+        sha256: expect.stringMatching(/^[a-f0-9]{64}$/),
+        head: expect.stringMatching(/^[a-f0-9]{40}$/),
+      },
+    ])
   },
 )
 
 test.skipIf(SKIP_INTEGRATION)(
   [
-    'given SC12 a Lifecycle enabled by hand',
-    'when loading only the documented import edit',
+    'given a configured Lifecycle and an explicit document import',
+    'when loading its ordinary Activity stages',
     'it should deliver the imported plan to the builder',
   ].join(', '),
   async () => {
@@ -378,7 +410,7 @@ test.skipIf(SKIP_INTEGRATION)(
         ...repository,
         lifecycles: {
           'ship-plan': {
-            stages: [{ name: 'deliver', serial: ['import', 'build'] }],
+            stages: [{ name: 'deliver', serial: ['build'] }],
           },
         },
       }),
@@ -390,3 +422,135 @@ test.skipIf(SKIP_INTEGRATION)(
     expect(given.received[0]?.previous_envelope).toContain('plan.md')
   },
 )
+
+for (const status of ['success', 'fail', 'waiting', 'running'] as const) {
+  test.skipIf(SKIP_INTEGRATION)(
+    [
+      'given a source run with successful plan and failed build',
+      `when importing source status ${status} and later resuming without it`,
+      'it should carry documents replay plan and never reread a succeeded import',
+    ].join(', '),
+    async () => {
+      // given
+      using given = fixture()
+      const dbPath = join(given.dir, 'data/crust.db')
+      const sourceDir = join(given.dir, 'data/sessions/deadbeef')
+      const handoff = join(sourceDir, 'context_handoff')
+      mkdirSync(handoff, { recursive: true })
+      mkdirSync(join(sourceDir, 'envelope-history/plan'), { recursive: true })
+      mkdirSync(join(sourceDir, 'plan'), { recursive: true })
+      writeFileSync(join(handoff, 'plan.md'), 'source plan bytes')
+      writeFileSync(join(handoff, 'steering.md'), 'standing instructions')
+      const envelope = planOutputSchema.parse({
+        status: 'success',
+        summary: 'carried plan',
+        facts: [],
+        decisions: [],
+        assumptions: [],
+        unresolved: [],
+        risks: [],
+        objective_met: { met: true, evidence: 'fixture' },
+        regress_to: { activity: '', because: '' },
+      })
+      const recorded = JSON.stringify({
+        output_type: 'PlanOutput',
+        ...envelope,
+      })
+      writeFileSync(
+        join(sourceDir, 'envelope-history/plan/envelope.json'),
+        recorded,
+      )
+      writeFileSync(join(sourceDir, 'plan/envelope.json'), recorded)
+      const tracer = createTracer(dbPath, join(sourceDir, 'events.jsonl'))
+      tracer.sessionStart('deadbeef', 'tester', 'ship')
+      const plan = {
+        activity_run_id: 'source-plan',
+        run_id: 'deadbeef',
+        seq: 1,
+        params: activityRunParams({
+          name: 'plan',
+          kind: 'agent',
+          owner: 'plan',
+          description: 'Plan the work',
+        }),
+        status: 'success' as const,
+        error: undefined,
+        started_at: 'now',
+        ended_at: 'then',
+      }
+      tracer.activityRunUpsert(plan)
+      tracer.envelopeRow(
+        plan,
+        'plan',
+        'PlanOutput',
+        JSON.stringify(envelope),
+        true,
+      )
+      tracer.activityRunUpsert({
+        ...plan,
+        activity_run_id: 'source-build',
+        seq: 2,
+        params: activityRunParams({
+          name: 'build',
+          kind: 'agent',
+          owner: 'build',
+          description: 'Build the work',
+        }),
+        status: 'fail',
+      })
+      tracer.close()
+      const writer = new Database(dbPath)
+      writer.run('UPDATE sessions SET status = ? WHERE run_id = ?', [
+        status,
+        'deadbeef',
+      ])
+      writer.close()
+      const before = readRunState(dbPath, 'deadbeef')
+      const chain: readonly TStage[] = [
+        { name: 'work', strategy: 'serial', activities: ['plan', 'build'] },
+      ]
+      const imports = [
+        { kind: 'run' as const, written: 'deadbeef', runId: 'deadbeef' },
+        { kind: 'document' as const, written: 'source.md', path: 'source.md' },
+      ]
+      // The document is unmarked so it does not collide with the run's plan.
+      writeFileSync(given.source, 'additional notes')
+      // when
+      await expect(
+        given.run(
+          chain,
+          { imports },
+          {
+            ...given.ports,
+            run: () => Promise.reject(new Error('builder failed')),
+          },
+        ),
+      ).rejects.toThrow('builder failed')
+      // then
+      expect(readFileSync(join(given.handoff, 'plan.md'), 'utf8')).toBe(
+        'source plan bytes',
+      )
+      expect(readFileSync(join(given.handoff, 'steering.md'), 'utf8')).toBe(
+        'standing instructions',
+      )
+      expect(given.received[0]?.previous_envelopes).toContain('carried plan')
+      expect(
+        given.state()?.activityRuns.filter((row) => row.name === 'plan'),
+      ).toHaveLength(1)
+      expect(readRunState(dbPath, 'deadbeef')).toEqual(before)
+      const clean = new Database(dbPath)
+      for (const table of ['events', 'envelopes', 'activity_runs', 'sessions'])
+        clean.run(`DELETE FROM ${table} WHERE run_id = ?`, ['deadbeef'])
+      clean.close()
+      rmSync(sourceDir, { recursive: true, force: true })
+      rmSync(given.source)
+      expect(await given.run(chain, { imports, resume: true })).toBe(0)
+      expect(given.received.at(-1)?.previous_envelopes).toContain(
+        'carried plan',
+      )
+      expect(
+        given.state()?.activityRuns.filter((row) => row.name === 'import'),
+      ).toHaveLength(1)
+    },
+  )
+}

@@ -7,15 +7,25 @@ import {
 } from '../../domains/runs/src/use-cases/invocation'
 import { RUN_NAME_MAX } from '../../domains/runs/src/use-cases/run-label'
 import type { TArgSpecs, TArgs } from './arg-specs'
-import { configArg } from './shared-args'
+import { configArg, fileArg } from './shared-args'
 export const REMOVED_FLAG_MESSAGE =
   '--steps was removed. Use --activities; a concurrent Stage is written a+b.'
 export const runArgSpec = {
   prompt: {
     kind: 'positional',
-    usage: '"<prompt or path/to/prompt.md>"',
-    description: 'inline text or a path to a prompt file',
-    schema: z.string().min(1, 'a prompt is required'),
+    usage: '<request>',
+    description: 'the request, as one quoted argument; or give --file',
+    schema: z.string().optional(),
+  },
+  file: fileArg,
+  imports: {
+    kind: 'value',
+    flag: '--import',
+    repeatable: true,
+    usage: '--import <source>',
+    description:
+      'earlier work: an issue, markdown document or run id; repeat for several sources',
+    schema: z.array(z.string()).default([]),
   },
   config: configArg,
   runId: {

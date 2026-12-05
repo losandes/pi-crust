@@ -43,8 +43,9 @@ export const issue = (
   pull_request: false,
 })
 export const params: TImportParams = {
-  request: '#150',
-  promptPath: undefined,
+  sources: [
+    { kind: 'github-issue', written: '#150', repository: '', number: 150 },
+  ],
   cwd: '/work',
   repoRoot: '/work',
   handoffDir: '/work/handoff',
@@ -60,6 +61,8 @@ export const memory = (
   const writes = new Set<string>()
   const removes = new Set<string>()
   const ports: TImportPorts = {
+    run: () => fail(new Error('unknown run')),
+    seedRun: () => succeed(undefined),
     repository: () => succeed('losandes/pi-crust'),
     issue: () => succeed(issue(body, comments)),
     document: (path) =>

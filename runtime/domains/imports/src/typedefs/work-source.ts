@@ -8,6 +8,13 @@ export type TWorkReference =
       number: number
     }>
   | Readonly<{ kind: 'document'; written: string; path: string }>
+  | Readonly<{ kind: 'run'; written: string; runId: string }>
+
+export type TRunSource = Readonly<{
+  run_id: string
+  files: readonly string[]
+  carried: readonly string[]
+}>
 
 export type TIssueComment = Readonly<{
   author: string
@@ -32,6 +39,8 @@ export type TDocumentSource = Readonly<{
   differs_from_head: boolean
 }>
 export type TImportPorts = Readonly<{
+  run: (runId: string) => TSettlement<TRunSource>
+  seedRun: (runId: string) => TSettlement<void>
   repository: (cwd: string) => TSettlement<string>
   issue: (
     repository: string,

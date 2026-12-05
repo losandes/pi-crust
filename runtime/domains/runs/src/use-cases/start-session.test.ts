@@ -1026,3 +1026,35 @@ test.skipIf(SKIP_PLACEMENT_INTEGRATION)(
     expect(registered).toBeUndefined()
   },
 )
+
+test(
+  [
+    'given successful Activities carried from an imported run',
+    'when claiming resume names',
+    'it should claim each carried name once and no other name',
+  ].join(', '),
+  () => {
+    // given
+    using _terminal = captureTerminal()
+    const cfg = scratchConfig()
+    const run = startSession(
+      cfg,
+      undefined,
+      { carried: ['plan', 'identify'] },
+      () => undefined,
+    )
+    try {
+      // when, then
+      expect(run.claimResume('plan')).toBe(true)
+      expect(run.claimResume('plan')).toBe(false)
+      expect(run.claimResume('identify')).toBe(true)
+      expect(run.claimResume('build')).toBe(false)
+    } finally {
+      run.tracer.close()
+      rmSync(resolve(cfg.defaults.data_dir, '..'), {
+        recursive: true,
+        force: true,
+      })
+    }
+  },
+)

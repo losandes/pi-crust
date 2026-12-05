@@ -1587,3 +1587,47 @@ test(
     }
   },
 )
+
+for (const migrated of [false, true]) {
+  test(
+    [
+      'given stored run import provenance',
+      `when reading a database with column=${migrated}`,
+      'it should default absent links and list importing runs oldest first',
+    ].join(', '),
+    () => {
+      // given
+      using fixture = databaseFixture(fixtureDbPath())
+      for (const run_id of ['source', 'destination', 'later'])
+        insertSession(fixture.path, { run_id })
+      const writer = new Database(fixture.path)
+      if (!migrated)
+        writer.exec('ALTER TABLE sessions DROP COLUMN imported_from')
+      if (migrated) {
+        writer.run(
+          'UPDATE sessions SET imported_from = ?, started_at = ? WHERE run_id = ?',
+          ['source', '2026-01-02', 'later'],
+        )
+        writer.run(
+          'UPDATE sessions SET imported_from = ?, started_at = ? WHERE run_id = ?',
+          ['source', '2026-01-01', 'destination'],
+        )
+      }
+      writer.close()
+      const reader = new PiCrustDb(fixture.path)
+      try {
+        // when
+        const destination = reader.sessionDetail('destination')
+        const source = reader.sessionDetail('source')
+        // then
+        expect(destination?.imported_from).toBe(migrated ? 'source' : '')
+        expect(source?.imported_from).toBe('')
+        expect(source?.imported_by).toEqual(
+          migrated ? ['destination', 'later'] : [],
+        )
+      } finally {
+        reader.close()
+      }
+    },
+  )
+}

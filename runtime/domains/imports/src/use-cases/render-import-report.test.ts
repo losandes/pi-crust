@@ -54,15 +54,23 @@ test(
     // given
     const record = importOutputSchema.parse({
       status: 'success',
-      source: {
-        kind: 'document',
-        written: 'source.md',
-        address: '/source.md',
-        read_at: 'now',
-        sha256: 'digest',
-        head: 'commit',
-        differs_from_head: true,
-      },
+      sources: [
+        {
+          kind: 'document',
+          written: 'source.md',
+          address: '/source.md',
+          read_at: 'now',
+          sha256: 'digest',
+          head: 'commit',
+          differs_from_head: true,
+        },
+        {
+          kind: 'run',
+          written: 'deadbeef',
+          address: 'deadbeef',
+          run_id: 'deadbeef',
+        },
+      ],
       documents: [
         {
           activity: 'plan',
@@ -81,6 +89,7 @@ test(
     const actual = renderImportReport(record).join('\n')
     // then
     for (const field of [
+      'deadbeef',
       'digest',
       'commit',
       'differs from HEAD: true',

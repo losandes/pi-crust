@@ -3,12 +3,11 @@ import {
   activityConfigSchema,
   crustConfigSchema,
   IMPORT_NAME,
-  importIn,
   importOutputSchema,
   isImportName,
+  LIFECYCLE_NAMES_IMPORT,
   lifecycleConfigSchema,
   lifecycleFaults,
-  withoutImport,
 } from '../../../../lib/contracts'
 import { parseActivities } from '../../../planning'
 import { registryFaults, resolveActivities } from './activity-registry'
@@ -19,109 +18,28 @@ const activity = activityConfigSchema.parse({
   output: 'buildOutput',
   prompts: '.',
 })
-for (const { chain, concurrent, count, message } of [
-  { chain: ['import', 'build'], concurrent: false, count: 0, message: '' },
-  {
-    chain: ['build', 'import'],
-    concurrent: false,
-    count: 1,
-    message:
-      "'import' is the engine's import step and is named in stage 'deliver' — it may only be the first entry of the first stage, because it runs before any Activity does.",
-  },
-  {
-    chain: ['import', 'build'],
-    concurrent: true,
-    count: 1,
-    message:
-      "'import' cannot run in a concurrent stage ('deliver') — it runs before any Activity does. It must be the first entry of a serial first stage.",
-  },
-]) {
+for (const value of ['import,build', 'build,import', 'import+build']) {
   test(
     [
-      'given an import placement',
-      `when ${chain.join(',')} is ${concurrent ? 'concurrent' : 'serial'}`,
-      'it should validate the position with its fixed message',
+      'given a chain naming the engine import',
+      `when parsing ${value}`,
+      'it should point to --import instead',
     ].join(', '),
     () => {
       // given
       const lifecycle = lifecycleConfigSchema.parse({
-        name: 'delivery',
-        stages: [
-          {
-            name: 'deliver',
-            strategy: concurrent ? 'concurrent' : 'serial',
-            activities: chain,
-          },
-        ],
+        name: 'test',
+        stages: [{ name: 'work', activities: ['import', 'build'] }],
       })
       // when
       const faults = lifecycleFaults(lifecycle)
       // then
-      expect(faults).toHaveLength(count)
-      if (count > 0) expect(faults[0]?.message).toBe(message)
-      expect(importIn(lifecycle.stages)).toBe(true)
-      expect(withoutImport(lifecycle.stages)[0]?.activities).toEqual(['build'])
-    },
-  )
-}
-
-test(
-  [
-    'given an import-only stage followed by work',
-    'when removing engine steps',
-    'it should drop the emptied stage',
-  ].join(', '),
-  () => {
-    // given
-    const lifecycle = lifecycleConfigSchema.parse({
-      name: 'delivery',
-      stages: [
-        { name: 'load', activities: ['import'] },
-        { name: 'build', activities: ['build'] },
-      ],
-    })
-    // when
-    const actual = withoutImport(lifecycle.stages)
-    // then
-    expect(actual.map((stage) => stage.name)).toEqual(['build'])
-    expect(isImportName(IMPORT_NAME)).toBe(true)
-    expect(isImportName('build')).toBe(false)
-    expect(importIn(actual)).toBe(false)
-    expect(
-      lifecycleFaults(
-        lifecycleConfigSchema.parse({
-          name: 'late',
-          stages: [
-            { name: 'build', activities: ['build'] },
-            { name: 'late', activities: ['import'] },
-          ],
-        }),
-      )[0]?.message,
-    ).toContain("stage 'late'")
-  },
-)
-
-for (const [value, valid] of [
-  ['import,build', true],
-  ['build,import', false],
-  ['import+build', false],
-] as const) {
-  test(
-    [
-      'given command-line engine steps',
-      `when parsing ${value}`,
-      'it should share Lifecycle placement rules',
-    ].join(', '),
-    () => {
-      // given
-      // when
-      // then
-      if (valid)
-        expect(parseActivities(value, [activity])[0]?.activities).toEqual([
-          'import',
-          'build',
-        ])
-      else expect(() => parseActivities(value, [activity])).toThrow("'import'")
+      expect(faults[0]?.message).toBe(LIFECYCLE_NAMES_IMPORT('work'))
+      expect(() => parseActivities(value, [activity])).toThrow(
+        '--import <source>',
+      )
+      expect(isImportName(IMPORT_NAME)).toBe(true)
+      expect(isImportName('build')).toBe(false)
     },
   )
 }
@@ -141,10 +59,10 @@ test(
     const aliases = registryFaults([aliased])
     // then
     expect(names).toContain(
-      "activity 'import': that name is the engine's import step, not an Activity — a Lifecycle names it first to import referenced work, and configuration cannot define it",
+      "activity 'import': that name is reserved for the engine's import — name earlier work with --import; configuration cannot define it",
     )
     expect(aliases).toContain(
-      "activity 'build': alias 'import' is the engine's import step — configuration cannot make an Activity answer to it",
+      "activity 'build': alias 'import' is reserved for the engine's import — name earlier work with --import; configuration cannot make an Activity answer to it",
     )
     expect(
       unknownActivities(['import'], resolveActivities([activity])),
@@ -171,19 +89,23 @@ test(
     // when
     const actual = importOutputSchema.parse({
       status: 'success',
-      source: { kind: 'handoff' },
+      sources: [{ kind: 'run' }],
     })
     // then
-    expect(actual.source).toEqual({
-      kind: 'handoff',
-      written: '',
-      address: '',
-      read_at: '',
-      updated_at: '',
-      sha256: '',
-      head: '',
-      differs_from_head: false,
-    })
+    expect(actual.sources).toEqual([
+      {
+        kind: 'run',
+        written: '',
+        address: '',
+        read_at: '',
+        updated_at: '',
+        sha256: '',
+        head: '',
+        differs_from_head: false,
+        number: 0,
+        run_id: '',
+      },
+    ])
     expect(actual.documents).toEqual([])
     expect(actual.comments).toEqual([])
     expect(actual.unattributed_status).toBe('none')

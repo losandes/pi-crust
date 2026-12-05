@@ -542,3 +542,33 @@ test(
     expect(actual.startsWith('## What changed')).toBe(true)
   },
 )
+
+for (const valid of [true, false]) {
+  test(
+    [
+      'given an issue referenced only by an import',
+      `when linking a valid=${valid} envelope`,
+      'it should link exactly the imported issue from a valid record',
+    ].join(', '),
+    () => {
+      // given
+      const state = aState({
+        envelopes: [
+          envelope({
+            valid,
+            output_type: 'ImportOutput',
+            payload: {
+              status: 'success',
+              sources: [{ kind: 'github-issue', number: 212 }],
+            },
+          }),
+        ],
+      })
+      // when
+      const refs = issueRefs(aFacts({ state }))
+      // then
+      expect(refs).toEqual(valid ? [212] : [])
+      expect(issueLine(refs)).toBe(issueLine(valid ? [212] : []))
+    },
+  )
+}

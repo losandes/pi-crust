@@ -248,3 +248,24 @@ test(
     })
   },
 )
+
+test(
+  [
+    'given standing successes without a branch point',
+    'when selecting what an import carries',
+    'it should replay nothing and carry every standing success',
+  ].join(', '),
+  () => {
+    // given
+    const rows = [...RUN, activityRun(5, 'plan', 'fail')]
+    // when
+    const carried = activityRunsToCarry(rows, undefined)
+    // then
+    expect(activitiesToReplay(rows, undefined)).toEqual([])
+    expect(carried.map((row) => row.name)).toEqual([
+      'scout',
+      'conceptualize',
+      'design',
+    ])
+  },
+)

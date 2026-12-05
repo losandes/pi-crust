@@ -220,6 +220,7 @@ for (const trust of [50, 100]) {
         })
       })
       const args = {
+        imports: [],
         prompt: 'Implement the retention policy',
         config: fixture.configPath(),
         runId: run.runId,

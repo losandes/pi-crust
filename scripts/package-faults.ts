@@ -183,8 +183,8 @@ export const invocations = (
     ...COMMANDS.map((doc) => row(['help', doc.name])),
     ...COMMANDS.filter((doc) => doc.lifecycle !== undefined).map((doc) =>
       row([doc.name], 2, [
-        'missing "<prompt or path/to/prompt.md>"',
-        `usage: crust ${doc.name} "`,
+        'a request or an import is required',
+        `usage: crust ${doc.name} [`,
       ]),
     ),
     ...['default', '--version', 'update', 'list', 'config'].map((name) =>

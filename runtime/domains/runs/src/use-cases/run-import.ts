@@ -1,13 +1,22 @@
+import { sessionsDirIn } from '../../../../../lib/run-directories'
 import {
   activityRunParams,
   IMPORT_NAME,
   importOutput,
+  type TActivityRunState,
   type TImportOutput,
   type TRun,
 } from '../../../../lib/contracts'
 import { fileExists, writeText } from '../../../../lib/system'
 import { envelopeHistoryPath, readHistoryEnvelope } from '../../../activities'
-import { importWork, liveImport, type TImportPorts } from '../../../imports'
+import {
+  importWork,
+  liveImport,
+  type TImportPorts,
+  type TWorkReference,
+} from '../../../imports'
+import { resolveDataPaths } from '../../../workspace'
+import { runSourcePorts } from '../data/run-source'
 import { skipIfDone } from './resume'
 
 export const IMPORT_RUN_PARAMS = activityRunParams({
@@ -15,16 +24,16 @@ export const IMPORT_RUN_PARAMS = activityRunParams({
   kind: 'code',
   owner: 'pi-crust',
   description:
-    'Bring the work the request references into the handoff directory before any Activity runs',
+    'Bring earlier work named with --import into the handoff directory before any Activity runs',
 })
 
 export const runImport =
-  (ports: TImportPorts = liveImport) =>
+  (ports?: TImportPorts) =>
   (
     params: Readonly<{
       run: TRun
-      request: string
-      promptPath: string | undefined
+      sources: readonly TWorkReference[]
+      carry: readonly TActivityRunState[]
       chain: readonly string[]
     }>,
   ): Promise<TImportOutput | undefined> => {
@@ -33,9 +42,22 @@ export const runImport =
       run,
       IMPORT_RUN_PARAMS,
       (handle) => {
-        const result = importWork(ports)({
-          request: params.request,
-          promptPath: params.promptPath,
+        const { dataDir } = resolveDataPaths(run.cfg, run.repoRoot)
+        const resolved = ports ?? {
+          ...liveImport,
+          ...runSourcePorts({
+            run,
+            store: {
+              dbPath: run.tracer.dbPath,
+              sessionsDir: sessionsDirIn(dataDir),
+            },
+            carry: params.carry,
+            ownerActivityRunId: handle.activityRun.activity_run_id,
+            now: liveImport.now,
+          }),
+        }
+        const result = importWork(resolved)({
+          sources: params.sources,
           chain: params.chain,
           cwd: process.cwd(),
           repoRoot: run.repoRoot,
@@ -44,21 +66,9 @@ export const runImport =
           protectedFiles: run.cfg.defaults.protected_files,
         })
         if (result.status === 'error') throw result.error
-        const envelope =
-          result.data === undefined
-            ? undefined
-            : importOutput.schema.parse(result.data)
-        if (envelope === undefined) {
-          handle.log({
-            imported: 0,
-            because:
-              'the request references nothing and the handoff directory holds no work document',
-          })
-          return undefined
-        }
+        const envelope = importOutput.schema.parse(result.data)
         handle.log({
-          source: envelope.source.kind,
-          reference: envelope.source.written,
+          sources: envelope.sources.map((source) => source.written).join(', '),
           imported: envelope.documents.filter(
             (document) => document.status === 'imported',
           ).length,

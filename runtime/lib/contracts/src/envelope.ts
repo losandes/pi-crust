@@ -739,11 +739,7 @@ export const ghIssueOutput = envelopeSpec('GhIssueOutput', ghIssueOutputSchema)
  * contract an Activity can name and never receive.
  */
 
-export const IMPORT_SOURCE_KINDS = [
-  'github-issue',
-  'document',
-  'handoff',
-] as const
+export const IMPORT_SOURCE_KINDS = ['github-issue', 'document', 'run'] as const
 export const UNATTRIBUTED_REASONS = [
   'outside-sections',
   'unknown-label',
@@ -761,6 +757,8 @@ export const importSourceSchema = z.object({
   address: z.string().default(''),
   read_at: z.string().default(''),
   updated_at: z.string().default(''),
+  number: z.number().default(0),
+  run_id: z.string().default(''),
   sha256: z.string().default(''),
   head: z.string().default(''),
   differs_from_head: z.boolean().default(false),
@@ -771,6 +769,7 @@ export const importedVersionSchema = z.object({
   used: z.boolean(),
 })
 export const importedDocumentSchema = z.object({
+  source: z.string().default(''),
   activity: z.string(),
   document: z.string(),
   status: z.enum(['imported', 'present']),
@@ -779,6 +778,7 @@ export const importedDocumentSchema = z.object({
   appended: z.array(z.string()),
 })
 export const importedCommentSchema = z.object({
+  source: z.string().default(''),
   author: z.string(),
   association: z.string(),
   address: z.string(),
@@ -789,12 +789,13 @@ export const importedCommentSchema = z.object({
   reason: z.string(),
 })
 export const unattributedSchema = z.object({
+  source: z.string().default(''),
   address: z.string(),
   label: z.string(),
   reason: z.enum(UNATTRIBUTED_REASONS),
 })
 export const importOutputSchema = envelopeBaseSchema.extend({
-  source: importSourceSchema,
+  sources: z.array(importSourceSchema).default([]),
   documents: z.array(importedDocumentSchema).default([]),
   comments: z.array(importedCommentSchema).default([]),
   unattributed: z.array(unattributedSchema).default([]),

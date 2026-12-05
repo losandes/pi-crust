@@ -201,40 +201,8 @@ export const misplacedTerminal = (
     }),
   )
 
-export const misplacedImport = (
-  lifecycle: TLifecycleConfig,
-): readonly TLifecycleFault[] =>
-  lifecycle.stages.flatMap((stage, stageAt) =>
-    stage.activities.flatMap((name, activityAt) => {
-      if (!isImportName(name)) return []
-      if (stageAt === 0 && stage.strategy === 'concurrent') {
-        return [
-          {
-            lifecycle: lifecycle.name,
-            message: `'import' cannot run in a concurrent stage ('${stage.name}') — it runs before any Activity does. It must be the first entry of a serial first stage.`,
-          },
-        ]
-      }
-      if (stageAt === 0 && activityAt === 0) return []
-      return [
-        {
-          lifecycle: lifecycle.name,
-          message: `'import' is the engine's import step and is named in stage '${stage.name}' — it may only be the first entry of the first stage, because it runs before any Activity does.`,
-        },
-      ]
-    }),
-  )
-
-export const importIn = (stages: readonly TStage[]): boolean =>
-  stages.some((stage) => stage.activities.some(isImportName))
-
-export const withoutImport = (stages: readonly TStage[]): readonly TStage[] =>
-  stages
-    .map((stage) => ({
-      ...stage,
-      activities: stage.activities.filter((name) => !isImportName(name)),
-    }))
-    .filter((stage) => stage.activities.length > 0)
+export const LIFECYCLE_NAMES_IMPORT = (stage: string): string =>
+  `'import' is no longer a Lifecycle step — remove it from stage '${stage}' and start the run with --import <source> instead.`
 
 /** Every structural fault in a Lifecycle, in the order worth fixing them. */
 export const lifecycleFaults = (
@@ -243,7 +211,12 @@ export const lifecycleFaults = (
   ...duplicateStages(lifecycle),
   ...repeatedActivities(lifecycle),
   ...misplacedTerminal(lifecycle),
-  ...misplacedImport(lifecycle),
+  ...lifecycle.stages
+    .filter((stage) => stage.activities.some(isImportName))
+    .map((stage) => ({
+      lifecycle: lifecycle.name,
+      message: LIFECYCLE_NAMES_IMPORT(stage.name),
+    })),
 ]
 
 /**

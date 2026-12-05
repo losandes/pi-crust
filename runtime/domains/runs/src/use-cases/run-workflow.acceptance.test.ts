@@ -136,6 +136,7 @@ export const acceptanceFixture = (
   const execute = (resume = false) =>
     runWorkflow(
       {
+        imports: [],
         prompt: 'Implement issue #119',
         config,
         runId,

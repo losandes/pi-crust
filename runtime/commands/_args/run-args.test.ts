@@ -130,7 +130,7 @@ for (const { argv, expected } of cases)
       // then
       expect(actual).toEqual({
         status: 'ok',
-        data: { models: undefined, ...expected },
+        data: { imports: [], models: undefined, ...expected },
       })
     },
   )
@@ -164,11 +164,6 @@ for (const { short, long } of equivalents)
     },
   )
 const invalid = [
-  {
-    argv: ['--run-id', 'a1b2c3d4'],
-    message: 'missing "<prompt or path/to/prompt.md>"',
-  },
-  { argv: [''], message: 'a prompt is required' },
   {
     argv: ['compose it', '--steps', 'plan,build'],
     message: REMOVED_FLAG_MESSAGE,

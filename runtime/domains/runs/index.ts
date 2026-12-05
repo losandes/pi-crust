@@ -57,8 +57,7 @@ export {
   steerOverwrite,
   type TSteerPorts,
 } from './src/use-cases/steer-run'
-export {
-  type TCliArgs,
-  type TWorkflowArgs,
-  workflowArgs,
+export type {
+  TCliArgs,
+  TWorkflowArgs,
 } from './src/use-cases/workflow-args'

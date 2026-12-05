@@ -161,6 +161,7 @@ const setup = (
   const execute = (resume = false) =>
     runWorkflow(
       {
+        imports: [],
         prompt: 'Implement #193',
         config,
         runId,

@@ -54,6 +54,7 @@ const argsFor = (
   config: string,
   runId: string,
 ): Parameters<typeof runWorkflow>[0] => ({
+  imports: [],
   prompt: 'Implement issue #125',
   config,
   runId,

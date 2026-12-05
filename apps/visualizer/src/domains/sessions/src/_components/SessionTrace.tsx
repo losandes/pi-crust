@@ -692,7 +692,10 @@ export const createSessionTrace =
           selectedExhausted === undefined && (
             <>
               <RunNotices
-                notices={runNoticesOf(events)}
+                notices={runNoticesOf(events, {
+                  importedFrom: trace.importedFrom,
+                  importedBy: trace.importedBy,
+                })}
                 workspace={workspace}
               />
               <DecisionRequest

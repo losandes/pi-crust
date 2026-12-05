@@ -15,6 +15,7 @@ import type {
   TEnvelopeRecord,
   TRunState,
 } from '../../../../lib/contracts'
+import { importOutputSchema } from '../../../../lib/contracts'
 import { latestByName } from '../../../trace'
 /** Everything the renderers need, assembled by `deliver` and by the fallback. */
 export type TBodyFacts = Readonly<{
@@ -56,7 +57,16 @@ export const issueRefs = (facts: TBodyFacts): readonly number[] => {
   ]
   const fromEnvelopes = (facts.state?.envelopes ?? []).flatMap((envelope) => {
     const found = issueNumberFromEnvelope(envelope)
-    return found === undefined ? [] : [found]
+    const imported =
+      envelope.valid && envelope.output_type === 'ImportOutput'
+        ? importOutputSchema.safeParse(envelope.payload)
+        : undefined
+    const sources = imported?.success
+      ? imported.data.sources
+          .filter((source) => source.kind === 'github-issue')
+          .map((source) => source.number)
+      : []
+    return [...(found === undefined ? [] : [found]), ...sources]
   })
   const all = [...fromText, ...fromEnvelopes].filter((n) => n > 0)
   return [...new Set(all)].toSorted((a, b) => a - b)

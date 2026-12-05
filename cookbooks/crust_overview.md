@@ -72,11 +72,11 @@ Agents write handoff documents and return a final JSON envelope. The harness val
 
 ```bash
 crust run "add a /health endpoint" --activities plan
-crust run requests/health.md --lifecycle ship --run-id a1b2c3d4
+crust run --file requests/health.md --lifecycle ship --run-id a1b2c3d4
 crust run "the /health work" --activities outcome-review+code-review
 ```
 
-The prompt is inline text or a file path. `--run-id` is optional on every workflow: given one, the run joins that session (same dirs, same `context_handoff/`, agents resume their existing context windows); omitted, a fresh id is minted and printed.
+Give request text inline or with `--file <path>`. Name earlier work with repeatable `--import <source>`; an import permits an empty request. `--run-id` is optional on every workflow: given one, the run joins that session (same dirs, same `context_handoff/`, agents resume their existing context windows); omitted, a fresh id is minted and printed.
 
 A run that stopped is picked up, not restarted:
 

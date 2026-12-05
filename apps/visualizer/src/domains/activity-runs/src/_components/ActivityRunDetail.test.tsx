@@ -632,3 +632,100 @@ test(
     expect(element(context, 'table').textContent).toContain('$0.2500')
   },
 )
+
+test(
+  [
+    'given an import with issue document and run sources',
+    'when its highlights are opened',
+    'it should list provenance and every file beside the ordinary document cards',
+  ].join(', '),
+  async () => {
+    // given
+    const row = activity('import-run', {
+      name: 'import',
+      kind: 'code',
+      owner: 'pi-crust',
+    })
+    const files = [
+      'identify.md',
+      'plan.md',
+      'steering.md',
+      'imported-unattributed.md',
+    ]
+    const payload = {
+      sources: [
+        { kind: 'github-issue', address: 'issue', number: 212 },
+        { kind: 'document', address: '/notes.md', sha256: 'digest' },
+        { kind: 'run', address: 'deadbeef', run_id: 'deadbeef' },
+      ],
+      documents: [
+        {
+          source: 'issue',
+          document: 'context_handoff/identify.md',
+          status: 'imported',
+          versions: [{ address: 'comment', posted_at: 'now', used: true }],
+          appended: ['answer'],
+        },
+        {
+          source: '/notes.md',
+          document: 'context_handoff/plan.md',
+          status: 'imported',
+        },
+        {
+          source: 'deadbeef',
+          document: 'context_handoff/steering.md',
+          status: 'imported',
+        },
+      ],
+      unattributed_status: 'imported',
+      artifacts: files.map((file) => `context_handoff/${file}`),
+    }
+    const output = {
+      activity_run_id: row.activity_run_id,
+      run_id: row.run_id,
+      valid: 1,
+      agent: 'import',
+      output_type: 'ImportOutput',
+      payload_json: JSON.stringify(payload),
+    } as Envelope
+    await using api = await serveApi({
+      [`GET /api/sessions/${row.run_id}/handoff`]: reply(
+        files.map((file) => ({
+          path: `context_handoff/${file}`,
+          title: file,
+          bytes: 10,
+          modified_at: 'now',
+        })),
+      ),
+    })
+    await using mounted = await mount(
+      propsFor(row, { envelopes: [output], workspace: 'fixture' }),
+      api.url,
+    )
+    // when
+    await click(tab(mounted.container, 'highlights'))
+    await shows(mounted.container, 'identify.md')
+    // then
+    const section = element(mounted.container, '[aria-label="import"]')
+    for (const text of [
+      '#212',
+      'comment',
+      'used',
+      'answer',
+      '/notes.md',
+      'digest',
+      'deadbeef',
+      ...files,
+    ])
+      expect(section.textContent).toContain(text)
+    expect(section.querySelector('a')?.getAttribute('href')).toContain(
+      'deadbeef',
+    )
+    const cards = mounted.container.querySelectorAll('[role="button"]')
+    expect(
+      Array.from(cards)
+        .map((card) => card.textContent)
+        .join(' '),
+    ).toContain('steering.md')
+  },
+)

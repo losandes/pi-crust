@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { fail, succeed } from '../../../../../lib/typedefs'
 import { crustConfigSchema } from '../../../../lib/contracts'
 import { runWithTracer } from '../../../../testing/fake-activity'
+import { SKIP_INTEGRATION } from '../../../../testing/integration'
 import { shippedConfig } from '../../../../testing/shipped-layer'
 import {
   restoreTerminal,
@@ -17,6 +18,8 @@ import { runImport } from './run-import'
 const activities = shippedConfig().activities
 const memory = (): Readonly<{ ports: TImportPorts }> => ({
   ports: {
+    run: () => fail(new Error('unknown run')),
+    seedRun: () => succeed(undefined),
     repository: () => succeed('owner/repo'),
     issue: () =>
       succeed({
@@ -34,6 +37,29 @@ const memory = (): Readonly<{ ports: TImportPorts }> => ({
     now: () => 'read',
   },
 })
+
+test.skipIf(SKIP_INTEGRATION)(
+  [
+    'given a local document and default import ports',
+    'when importing inside the Activity Run',
+    'it should compose live readers and the lazy run-source adapter',
+  ].join(', '),
+  async () => {
+    // given
+    using given = fixture()
+    const path = join(given.dir, 'source.md')
+    writeFileSync(path, '---\n> _Handoff: Plan_\n---\n\nThe live plan\n')
+    // when
+    const actual = await runImport()({
+      run: given.run,
+      sources: [{ kind: 'document', written: path, path }],
+      carry: [],
+      chain: ['build'],
+    })
+    // then
+    expect(actual?.documents[0]?.activity).toBe('plan')
+  },
+)
 
 const fixture = (resume = false) => {
   const dir = mkdtempSync(join(tmpdir(), 'crust-run-import-'))
@@ -68,8 +94,10 @@ test(
     // when
     const actual = await runImport(ports)({
       run: given.run,
-      request: '#150',
-      promptPath: undefined,
+      sources: [
+        { kind: 'github-issue', written: '#150', repository: '', number: 150 },
+      ],
+      carry: [],
       chain: ['build'],
     })
     // then
@@ -100,8 +128,15 @@ test(
     await expect(
       runImport(ports)({
         run: given.run,
-        request: '#150',
-        promptPath: undefined,
+        sources: [
+          {
+            kind: 'github-issue',
+            written: '#150',
+            repository: '',
+            number: 150,
+          },
+        ],
+        carry: [],
         chain: ['build'],
       }),
     ).rejects.toThrow('cannot import #150: denied')
@@ -109,32 +144,6 @@ test(
       status: 'fail',
       error: 'cannot import #150: denied',
     })
-  },
-)
-
-test(
-  [
-    'given no source and no earlier documents',
-    'when importing',
-    'it should record success without an envelope history file',
-  ].join(', '),
-  async () => {
-    // given
-    using given = fixture()
-    const ports = memory().ports
-    // when
-    const actual = await runImport(ports)({
-      run: given.run,
-      request: 'build a feature',
-      promptPath: undefined,
-      chain: ['build'],
-    })
-    // then
-    expect(actual).toBeUndefined()
-    expect(given.run.tracer.activityRunsFor(given.run.runId)[0]?.status).toBe(
-      'success',
-    )
-    expect(Bun.file(envelopeHistoryPath(given.run, 'import')).size).toBe(0)
   },
 )
 
@@ -154,8 +163,15 @@ for (const mode of ['stored', 'absent', 'invalid'] as const) {
           ? undefined
           : await runImport(source.ports)({
               run: { ...given.run, claimResume: () => false },
-              request: '#150',
-              promptPath: undefined,
+              sources: [
+                {
+                  kind: 'github-issue',
+                  written: '#150',
+                  repository: '',
+                  number: 150,
+                },
+              ],
+              carry: [],
               chain: ['build'],
             })
       if (mode === 'invalid')
@@ -164,6 +180,8 @@ for (const mode of ['stored', 'absent', 'invalid'] as const) {
         throw new Error('port called during replay')
       }
       const ports = {
+        run: never,
+        seedRun: never,
         repository: never,
         issue: never,
         document: never,
@@ -175,8 +193,15 @@ for (const mode of ['stored', 'absent', 'invalid'] as const) {
       // when, then
       const actual = runImport(ports)({
         run: given.run,
-        request: '#150',
-        promptPath: undefined,
+        sources: [
+          {
+            kind: 'github-issue',
+            written: '#150',
+            repository: '',
+            number: 150,
+          },
+        ],
+        carry: [],
         chain: ['build'],
       })
       if (mode === 'invalid') await expect(actual).rejects.toThrow()

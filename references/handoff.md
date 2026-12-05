@@ -206,9 +206,11 @@ The map records the model each session was created with. If config drift changes
 
 ## Importing referenced work
 
-A Lifecycle may name the engine step `import` first in its first, serial Stage. It reads the work before any agent runs and supplies an `ImportOutput` envelope listing the handoff documents, their provenance and any comments. The first Activity receives that envelope as `previous_envelope`; later Activities receive it in `previous_envelopes`. `--resume` replays the saved envelope without reading the source again.
+Every run command accepts repeatable `--import <source>`. The engine records one import Activity Run after the request and before the first Activity, on every Lifecycle and ad hoc chain. No import option means no import step or envelope, even when the request mentions an issue or markdown path. `--resume` replays a successful import's saved envelope without reading any source again.
 
-Every GitHub issue reference counts: `#150`, `owner/name#150`, or an issue URL. Every whitespace-delimited path ending in `.md` or `.markdown` also counts, ignoring case and surrounding quotes, backticks, brackets and punctuation. Web addresses ending in `.md` do not count. Repeated references to the same issue or resolved path count once. An issue must belong to the repository `gh` resolves for the run. A relative path in request text resolves against the repository root; when the prompt argument itself is a markdown file, that path resolves against the invoking working directory and the import does not scan its contents for further references.
+Sources are `#150` or a GitHub issue URL, a path ending in `.md` (case-insensitive), or the eight-character lowercase hexadecimal id of an earlier run. Issues must belong to the repository `gh` resolves for the run. Relative document paths resolve against the repository root. Identical resolved sources are imported once. Session UUIDs and `.jsonl` files are refused until session import is available. Request text is separate: a positional stays text, `--file <path>` reads the request, and at least one import permits an empty request.
+
+An earlier run in any status supplies all its handoff documents, including `steering.md`, byte for byte without changing the source run. Standing successful Activities are replayed with their envelopes; Activities that did not succeed execute. Only one earlier run can be imported. Each run links to the other in the visualizer, and the import block lists source provenance and imported files. Carried envelopes remain unchanged, including their original artifact paths.
 
 Handoff documents are recognised by these markers, outside fenced code blocks:
 
@@ -234,32 +236,27 @@ Handoff documents are recognised by these markers, outside fenced code blocks:
 
 To post a plan in a comment as a plan rather than an appended comment, surround it with the `Handoff: Plan` divider and the end marker shown above. Labels resolve by Activity name, alias or handoff-document basename. A section for an annotating Activity, an unknown label, an Activity with no document, or an Activity this run will execute is kept aside rather than attributed. Marker lines and adjacent blank lines are removed; the document's remaining text is not reworded or reordered, and internal line endings are preserved.
 
-Attributed sections become the Activity's established handoff file, such as `identify.md`, `plan.md` or `diagnosis.md`. The latest posted version wins; earlier versions are retained as unattributed material and all versions are recorded. An unmarked description or document becomes `imported-work.md` byte for byte. Text outside sections and anything that cannot be attributed goes to `imported-unattributed.md`, labelled with its source and reason. Existing files are never overwritten. The envelope also lists work documents already present, even when the request names nothing; with no reference and no work present, import succeeds without an envelope or imported file.
+Attributed sections become the Activity's established handoff file, such as `identify.md`, `plan.md` or `diagnosis.md`. The latest posted version wins; earlier versions are retained as unattributed material and all versions are recorded. An unmarked description or document becomes `imported-work.md` byte for byte. Text outside sections and anything that cannot be attributed goes to `imported-unattributed.md`, labelled with its source and reason. Existing files are never overwritten. The envelope also lists work documents already present when an import runs.
 
 Every issue comment is read and recorded with its author, author association, address, posting time and last-edited time. Comments from `OWNER`, `MEMBER` or `COLLABORATOR` authors may supply sections. A trusted comment without sections is appended below an `Issue comment` divider to the first earlier imported document containing a question code it cites, or to the most recently posted earlier document otherwise. Answers below that divider supersede provisional answers to the same question codes. Comments from other associations, blank comments and comments with no eligible target stay in unattributed material, not in the work documents.
 
 `crust report <run-id>` shows the reference as written, the source address and read time, the issue's updated time, every document and version, and every comment's placement. For document sources it also shows the SHA-256 digest, commit at `HEAD` and whether the bytes differed from it. The files and envelope are the version this run implements; Activities should not fetch the source again.
 
-Import stops before any agent runs when the request names multiple distinct sources, the repository or issue cannot be read, an issue belongs to another repository, the reference is a pull request, a document is missing, unreadable, not a file or protected by `protected_files`, or a source carries no usable text and there is no earlier work. The message names the references and reason. Reword an ambiguous request so exactly one source remains, or run a chain without `import`. A failed write stops the import and removes the files it created; if removal also fails, the message lists the paths left behind for the operator to remove before retrying. Neither path alters earlier files.
+Before any file is written, imports that would create the same handoff document stop with both source names and the destination path. `imported-work.md` follows this collision rule. Labelled unattributed blocks from text sources combine in `imported-unattributed.md`; an existing copy, or one brought by a run source, is kept unchanged. Existing files never collide because they are not writes.
 
-The package's `ship-plan` and `ship-outcome` enable import. To add it to a custom Lifecycle, edit the complete `stages` array using [Create a Lifecycle](../cookbooks/create_lifecycle.md):
+Unreadable sources, cross-repository issues, pull requests, protected documents and sources with no usable document or carried Activity stop before any agent starts. Text writes happen first, followed by run seeding. A failed write or seed removes only files this invocation created; a failed cleanup names every path the operator must remove before retrying.
 
-1. Edit `[lifecycles.<name>]` in `~/.pi-crust/config/crust.lifecycles.toml` for this machine, or in `pi-crust.toml` for the repository. The repository wins on a field both set.
-2. Make the first stage serial and put `import` first, for example `{ name = "deliver", serial = ["import", "build"] }`.
-3. Keep every later stage that should remain: a `stages` array replaces the earlier array whole rather than merging stages.
-4. Save and list the catalogue. No install step is needed, and `import` has no Activity entry, model or prompt.
-
-Lifecycles that identify, diagnose or plan for themselves do not need to import earlier work.
+For example, `crust ship-outcome --import '#150'` imports an issue; `crust run --import deadbeef --import notes/review.md --activities plan,build` combines a run and a document when their destinations do not collide. No configuration edit enables importing. An existing Lifecycle that names `import` must remove that entry; configuration updates never rewrite a repository's own declarations.
 
 ## How a activity run is replayed
 
 `--resume` skips a activity run already recorded successful for the session and replays its result instead. Three sources, one per kind:
 
-| Activity Run kind            | Replayed from                                                                  |
-| ---------------------------- | ------------------------------------------------------------------------------ |
-| agent                        | `{sessionDir}/{agent}/envelope.json`, parsed against the Activity's spec       |
-| code                         | the `step_result` payload, except `import`, which replays its envelope history |
-| git (commit, change capture) | the recorded sha, or simply re-captured — a diff is deterministic and free     |
+| Activity Run kind            | Replayed from                                                                                          |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------ |
+| agent                        | `{sessionDir}/{agent}/envelope.json`, parsed against the Activity's spec                               |
+| code                         | the `step_result` payload, except the engine-inserted import, which replays its saved envelope history |
+| git (commit, change capture) | the recorded sha, or simply re-captured — a diff is deterministic and free                             |
 
 Two rules hold this together:
 
