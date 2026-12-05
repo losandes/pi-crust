@@ -113,7 +113,7 @@ const readIssue = (
     ? comments
     : succeed({ ...base, comments: comments.data })
 }
-export const liveImport: TImportPorts = {
+export const liveImport: Omit<TImportPorts, 'run' | 'seedRun'> = {
   repository: (cwd) => {
     const result = gh(
       ['repo', 'view', '--json', 'nameWithOwner', '-q', '.nameWithOwner'],

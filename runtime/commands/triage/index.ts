@@ -36,7 +36,10 @@ export const triageCommand = (
         )([
           '--model applies to `crust run` only — the triage chooses its activities as it goes, so which ones an override reaches cannot be known when the run starts',
         ])
-      const request = runRequest(ports)(args)
+      const resolved = runRequest(ports)(args)
+      if (resolved.status === 'error')
+        return reportUsage(ports, command)(resolved.error.messages)
+      const request = resolved.data
       const runId = request.runId ?? newId(8)
       const code = await deps.runWorkflow(
         { ...request, runId },
@@ -45,7 +48,7 @@ export const triageCommand = (
       const next = findFollowUpCommand({
         repoRoot: repoRoot(),
         env: ports.env,
-      })(loadConfig(request.config), runId, args.prompt)
+      })(loadConfig(request.config), runId, request.prompt)
       if (next !== undefined) {
         ports.say('')
         ports.say(next)

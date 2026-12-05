@@ -42,10 +42,10 @@ export const operatorCommand = (
             )([
               'operator and --activities are competing instructions: one asks the operator to choose the chain, the other names it. Pick one.\n  crust operator "<what you want>"                 # it chooses\n  crust run "<what you want>" --activities a,b     # you choose',
             ])
-          return deps.runWorkflow(
-            runRequest(ports)(args),
-            asSingleStage(['operator']),
-          )
+          const request = runRequest(ports)(args)
+          if (request.status === 'error')
+            return reportUsage(ports, command)(request.error.messages)
+          return deps.runWorkflow(request.data, asSingleStage(['operator']))
         })(),
       ),
   })

@@ -3,15 +3,18 @@ import type { TImportOutput } from '../../../../lib/contracts'
 export const renderImportReport = (
   record: TImportOutput,
 ): readonly string[] => [
-  `import ${record.source.written} — ${record.source.address} (read ${record.source.read_at})`,
-  ...(record.source.kind === 'github-issue'
-    ? [`  issue updated ${record.source.updated_at}`]
-    : []),
-  ...(record.source.kind === 'document'
-    ? [
-        `  SHA-256 ${record.source.sha256}; HEAD ${record.source.head}; differs from HEAD: ${record.source.differs_from_head}`,
-      ]
-    : []),
+  ...record.sources.flatMap((source) => [
+    `import ${source.written} — ${source.address} (read ${source.read_at})`,
+    ...(source.kind === 'github-issue'
+      ? [`  issue updated ${source.updated_at}`]
+      : []),
+    ...(source.kind === 'document'
+      ? [
+          `  SHA-256 ${source.sha256}; HEAD ${source.head}; differs from HEAD: ${source.differs_from_head}`,
+        ]
+      : []),
+    ...(source.kind === 'run' ? [`  run ${source.run_id}`] : []),
+  ]),
   ...record.documents.flatMap((document) => [
     `  ${document.document}: ${document.status}; text from ${document.address}`,
     ...document.versions.map(

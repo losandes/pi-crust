@@ -168,7 +168,7 @@ export const plannerConfigSchema = activityConfigSchema.omit({
 })
 export type TPlannerConfig = Readonly<z.infer<typeof plannerConfigSchema>>
 
-/** The engine's import step: named first in a Lifecycle, run before the fold, never an Activity. */
+/** Reserved for the engine's import, inserted before the fold when --import names earlier work. */
 export const IMPORT_NAME = 'import'
 export const isImportName = (name: string): boolean => name === IMPORT_NAME
 

@@ -29,11 +29,9 @@ import {
   DEFAULT_ACTIVITY_OPTIONS,
   describeTrust,
   IMPORT_NAME,
-  importIn,
   TRUST_PROVISIONAL,
   terminalIn,
   trustLevel,
-  withoutImport,
   withoutTerminal,
 } from '../../../../lib/contracts'
 import { dataDirFromEnv } from '../../../../lib/system'
@@ -65,6 +63,7 @@ import { attemptLedger } from './attempts'
 import { recordNoReturn } from './going-back'
 import type { TGateReason } from './human-gate'
 import { selfAnsweredIn, writeDecisionRequest } from './human-gate'
+import { importedRunCarry } from './imported-run'
 import { applyModelOverrides } from './model-overrides'
 import { chainMoments } from './moment-tasks'
 import { parseModelOverrides } from './parse-model-overrides'
@@ -279,8 +278,8 @@ export const runWorkflow = async (
    * names list, the attempt ledger, reviewGroups) ever sees it.
    */
   const terminalName = terminalIn(plan)
-  const importing = importIn(plan)
-  const foldPlan = withoutImport(withoutTerminal(plan))
+  const importing = args.imports.length > 0
+  const foldPlan = withoutTerminal(plan)
   const names = plannedNames(foldPlan)
   const loaded = loadConfigWithNotes(args.config)
   const options: Readonly<Partial<TActivityOptions>> = {
@@ -338,7 +337,12 @@ export const runWorkflow = async (
     ledgerSeed(cfg, args.runId, args.resume === true),
   )
   const trust = trustLevel(args.trustLevel)
+  const carry = importedRunCarry({
+    readState: (id) =>
+      readRunState(resolveDataPaths(cfg, resolve(repoRoot())).db, id),
+  })(args)
   const run = startSession(cfg, args.runId, {
+    carried: carry.map((row) => row.name),
     resume: args.resume,
     stream: args.stream,
     trust,
@@ -457,13 +461,16 @@ export const runWorkflow = async (
     const imported = importing
       ? await runImport()({
           run,
-          request: args.prompt,
-          promptPath: args.promptPath,
+          sources: args.imports,
+          carry,
           chain: names,
         })
       : undefined
     const units = unitsFrom(foldPlan, activities)
-    const replayed = args.resume ? replayEnvelopeHistory(run, units) : undefined
+    const replayed =
+      args.resume || carry.length > 0
+        ? replayEnvelopeHistory(run, units)
+        : undefined
     const start: TActivityContext = {
       run,
       prompt: args.prompt,

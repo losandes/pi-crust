@@ -891,3 +891,44 @@ test(
     }
   },
 )
+
+for (const legacy of [false, true]) {
+  test(
+    [
+      'given a fresh or earlier trace schema',
+      `when opening legacy=${legacy}`,
+      'it should provide the additive imported_from column without losing sessions',
+    ].join(', '),
+    () => {
+      // given
+      const dir = scratch()
+      const path = join(dir, 'crust.db')
+      if (legacy) {
+        const db = new Database(path)
+        db.exec(SCHEMA.replace('  imported_from TEXT,\n', ''))
+        db.run('INSERT INTO sessions (run_id) VALUES (?)', ['source'])
+        db.close()
+      }
+      // when
+      const tracer = createTracer(path, join(dir, 'events.jsonl'))
+      tracer.close()
+      const reader = new Database(path)
+      try {
+        // then
+        expect(
+          reader
+            .query<{ name: string }, []>('PRAGMA table_info(sessions)')
+            .all()
+            .some((column) => column.name === 'imported_from'),
+        ).toBe(true)
+        if (legacy)
+          expect(reader.query('SELECT run_id FROM sessions').all()).toEqual([
+            { run_id: 'source' },
+          ])
+      } finally {
+        reader.close()
+        rmSync(dir, { recursive: true, force: true })
+      }
+    },
+  )
+}

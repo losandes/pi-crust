@@ -1,10 +1,13 @@
 import { Database } from 'bun:sqlite'
 import { expect, test } from 'bun:test'
 import {
+  chmodSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
+  rmSync,
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -47,6 +50,7 @@ const activityRunRecord = (
 const buildSourceRun = (
   dataDir: string,
   runId: string,
+  planOwner = 'plan',
 ): Readonly<{
   dbPath: string
   carry: readonly string[]
@@ -69,7 +73,10 @@ const buildSourceRun = (
   ]
   for (const [seq, name, status] of activities) {
     const record = activityRunRecord(runId, seq, name, status)
-    tracer.activityRunUpsert(record)
+    tracer.activityRunUpsert({
+      ...record,
+      params: { ...record.params, owner: name === 'plan' ? planOwner : name },
+    })
     tracer.event({
       run_id: runId,
       activity_run_id: record.activity_run_id,
@@ -394,3 +401,175 @@ test(
     expect(row).toEqual({ total_tokens: 0, total_cost: 0 })
   },
 )
+
+for (const mode of ['success', 'transaction', 'copy', 'cleanup'] as const) {
+  test(
+    [
+      'given an existing destination run with files',
+      `when an into seed encounters ${mode}`,
+      'it should preserve existing bytes and own its copy cleanup',
+    ].join(', '),
+    () => {
+      // given
+      const dir = scratch()
+      const { dbPath, sessionDir, carry } = buildSourceRun(
+        dir,
+        'source00',
+        'architect',
+      )
+      const destination = join(dir, 'sessions', 'dest0000')
+      const handoffDir = join(destination, 'custom-handoff')
+      mkdirSync(join(destination, 'scout'), { recursive: true })
+      mkdirSync(join(handoffDir, 'nested'), { recursive: true })
+      writeFileSync(
+        join(destination, 'scout/envelope.json'),
+        'destination envelope',
+      )
+      writeFileSync(
+        join(destination, 'invocation.json'),
+        'destination invocation',
+      )
+      writeFileSync(join(handoffDir, 'scout.md'), 'destination handoff')
+      writeFileSync(join(sessionDir, 'extra.json'), 'session bytes')
+      mkdirSync(join(sessionDir, 'context_handoff/nested'))
+      writeFileSync(
+        join(sessionDir, 'context_handoff/nested/build.md'),
+        'build bytes',
+      )
+      const tracer = createTracer(dbPath, join(destination, 'events.jsonl'))
+      tracer.sessionStart('dest0000', 'tester', 'ship')
+      tracer.event({
+        run_id: 'source00',
+        activity_run_id: 'source00_04_plan',
+        type: 'artifacts',
+        name: 'plan artifacts',
+        payload: { created: ['nested/build.md'] },
+      })
+      tracer.event({
+        run_id: 'source00',
+        activity_run_id: 'source00_04_plan',
+        type: 'artifacts',
+        name: 'architect artifacts',
+        payload: { created: ['nested/build.md'] },
+      })
+      tracer.close()
+      const before = readRunState(dbPath, 'source00')
+      if (mode === 'copy') chmodSync(join(handoffDir, 'nested'), 0o555)
+      let sequence = 10
+
+      // when
+      const invoke = () =>
+        seedBranch({
+          dbPath,
+          sourceSessionDir: sessionDir,
+          branchSessionDir: destination,
+          sourceRunId: 'source00',
+          branchRunId: 'dest0000',
+          carry,
+          seeding: 'fresh',
+          at: '2026-01-01T00:00:00.000Z',
+          into: {
+            handoffDir,
+            ownerActivityRunId: 'import-owner',
+            nextSeq: () => {
+              if (mode === 'cleanup') chmodSync(handoffDir, 0o555)
+              if (mode === 'transaction' || mode === 'cleanup')
+                throw new Error('sequence failed')
+              const value = sequence
+              sequence += 1
+              return value
+            },
+          },
+        })
+
+      // then
+      try {
+        if (mode === 'success') {
+          const result = invoke()
+          expect(result.copied.toSorted()).toEqual(
+            [
+              join(destination, 'extra.json'),
+              join(handoffDir, 'nested/build.md'),
+              join(handoffDir, 'steering.md'),
+            ].toSorted(),
+          )
+          expect(
+            readFileSync(join(handoffDir, 'nested/build.md'), 'utf8'),
+          ).toBe('build bytes')
+          expect(readFileSync(join(handoffDir, 'steering.md'), 'utf8')).toBe(
+            readFileSync(
+              join(sessionDir, 'context_handoff/steering.md'),
+              'utf8',
+            ),
+          )
+          expect(
+            readRunState(dbPath, 'dest0000')?.activityRuns.map(
+              (row) => row.seq,
+            ),
+          ).toEqual([10, 11])
+          const db = new Database(dbPath, { readonly: true })
+          expect(
+            db
+              .query('SELECT imported_from FROM sessions WHERE run_id = ?')
+              .get('dest0000'),
+          ).toEqual({ imported_from: 'source00' })
+          expect(
+            db
+              .query(
+                'SELECT name, payload_json FROM events WHERE run_id = ? AND type = ?',
+              )
+              .all('dest0000', 'artifacts'),
+          ).toEqual(
+            ['plan artifacts', 'architect artifacts'].map((name) => ({
+              name,
+              payload_json: JSON.stringify({
+                created: ['nested/build.md'],
+                observed: false,
+                imported_from: 'source00',
+              }),
+            })),
+          )
+          db.close()
+        } else {
+          expect(invoke).toThrow(
+            mode === 'cleanup'
+              ? `could not remove ${join(handoffDir, 'steering.md')}`
+              : mode === 'transaction'
+                ? 'sequence failed; removed 3 file(s) this seed had copied'
+                : 'could not seed run dest0000 from source00:',
+          )
+          expect(readRunState(dbPath, 'dest0000')?.activityRuns).toEqual([])
+          const db = new Database(dbPath, { readonly: true })
+          expect(
+            db
+              .query('SELECT imported_from FROM sessions WHERE run_id = ?')
+              .get('dest0000'),
+          ).toEqual({ imported_from: null })
+          db.close()
+          expect(existsSync(join(destination, 'extra.json'))).toBe(false)
+          if (mode !== 'cleanup') {
+            expect(readdirSync(handoffDir).toSorted()).toEqual([
+              'nested',
+              'scout.md',
+            ])
+            expect(readdirSync(join(handoffDir, 'nested'))).toEqual([])
+          }
+        }
+        expect(
+          readFileSync(join(destination, 'scout/envelope.json'), 'utf8'),
+        ).toBe('destination envelope')
+        expect(readFileSync(join(destination, 'invocation.json'), 'utf8')).toBe(
+          'destination invocation',
+        )
+        expect(readFileSync(join(handoffDir, 'scout.md'), 'utf8')).toBe(
+          'destination handoff',
+        )
+        expect(readRunState(dbPath, 'source00')).toEqual(before)
+      } finally {
+        chmodSync(handoffDir, 0o755)
+        chmodSync(join(handoffDir, 'nested'), 0o755)
+        rmSync(dir, { recursive: true, force: true })
+      }
+    },
+  )
+}

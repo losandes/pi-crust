@@ -63,6 +63,7 @@ for (const kind of ['escalated', 'plan'] as const)
       const execute = (resume: boolean) =>
         runWorkflow(
           {
+            imports: [],
             prompt: 'Implement policy',
             config,
             runId: f.run.runId,

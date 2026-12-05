@@ -158,10 +158,8 @@ for (const name of ['gh-issue', 'ship', 'ship-plan', 'ship-outcome']) {
       const help = f.invoke(['help', name])
       // then
       expect(missing.status).toBe(2)
-      expect(missing.stderr).toContain(
-        'missing "<prompt or path/to/prompt.md>"',
-      )
-      expect(missing.stderr).toContain(`usage: crust ${name} "`)
+      expect(missing.stderr).toContain('a request or an import is required')
+      expect(missing.stderr).toContain(`usage: crust ${name} [`)
       expect(conflict.status).toBe(2)
       expect(conflict.stderr).toContain('conflicts with this command')
       expect(activities.status).toBe(2)

@@ -31,7 +31,6 @@ import {
   isImportName,
   isPlannerName,
   isTerminalName,
-  misplacedImport,
   misplacedTerminal,
   PLANNER_NAMES,
 } from '../../../../lib/contracts'
@@ -51,6 +50,8 @@ const SERIAL_NAME = (members: readonly string[]): string =>
  * flag rather than at a Lifecycle that does not exist.
  */
 export const ADHOC_LIFECYCLE = '--activities'
+export const CHAIN_NAMES_IMPORT =
+  "'import' cannot be named in a chain — name the earlier work with --import <source> instead."
 
 type TGroup = Readonly<{ names: readonly string[]; concurrent: boolean }>
 
@@ -163,6 +164,8 @@ export const parseActivities = (
         `This repository offers ${offered.join(', ')}`,
     )
   }
+  if (groups.some((group) => group.names.some(isImportName)))
+    throw new Error(CHAIN_NAMES_IMPORT)
   const faults = nameFaults(
     groups.flatMap((group) => group.names),
     offered,
@@ -190,10 +193,7 @@ export const parseActivities = (
    * longhand) where it is a probable mistake in a declared Lifecycle, so
    * `repeatedActivities` must not run against an ad-hoc chain.
    */
-  const placement = [
-    ...misplacedTerminal(asLifecycle),
-    ...misplacedImport(asLifecycle),
-  ]
+  const placement = [...misplacedTerminal(asLifecycle)]
   if (placement.length > 0) {
     throw new Error(placement.map((fault) => fault.message).join('\n'))
   }

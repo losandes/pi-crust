@@ -79,10 +79,10 @@ crust verify                                # change tasks, for what you changed
 With a prompt file and a run id:
 
 ```bash
-crust run requests/health.md --lifecycle ship --run-id a1b2c3d4
+crust run --file requests/health.md --lifecycle ship --run-id a1b2c3d4
 ```
 
-The prompt is inline text or a path to a file. `--run-id` is optional on every workflow: given one, the run joins that session and each agent resumes its existing context window; omitted, a fresh id is minted and printed.
+The request is inline text or the contents of `--file <path>`. A positional path stays text. Use repeatable `--import <source>` for earlier work: an issue, markdown document or earlier run id. Imports need no request text and run before the first Activity on every Lifecycle or ad hoc chain. `--run-id` is optional on every workflow: given one, the run joins that session and each agent resumes its existing context window; omitted, a fresh id is minted and printed.
 
 A run that stopped is picked up rather than restarted. `crust report` names the activity run it stopped at and prints the command that continues it:
 

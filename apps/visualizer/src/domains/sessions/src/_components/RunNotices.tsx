@@ -55,6 +55,16 @@ export const RunNotices = ({
                 <code className="[font-family:revert]">{notice.activity}</code>
               </span>
             </>
+          ) : notice.kind === 'imported_from' ||
+            notice.kind === 'imported_by' ? (
+            <span>
+              {notice.kind === 'imported_from'
+                ? 'imported from'
+                : 'imported by'}{' '}
+              <a href={hrefFor(notice.runId, undefined, workspace)}>
+                {notice.runId}
+              </a>
+            </span>
           ) : (
             <>
               <GitBranch

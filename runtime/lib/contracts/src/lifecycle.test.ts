@@ -2,69 +2,42 @@ import { expect, test } from 'bun:test'
 import { crustConfigSchema } from './config'
 import {
   activityOrder,
-  importIn,
+  LIFECYCLE_NAMES_IMPORT,
   lifecycleConfigSchema,
   lifecycleFaults,
   lifecycleNamed,
-  misplacedImport,
   stageFromWritten,
   stageOf,
   stagePlan,
   terminalIn,
-  withoutImport,
   withoutTerminal,
   writtenStageFaults,
   writtenStageSchema,
 } from './lifecycle'
 
-for (const scenario of [
-  { strategy: 'serial' as const, activities: ['import', 'build'], valid: true },
-  {
-    strategy: 'serial' as const,
-    activities: ['build', 'import'],
-    valid: false,
-  },
-  {
-    strategy: 'concurrent' as const,
-    activities: ['import', 'build'],
-    valid: false,
-  },
-])
+for (const strategy of ['serial', 'concurrent'] as const) {
   test(
     [
-      'given an import in a lifecycle',
-      `when checking ${scenario.strategy} ${scenario.activities.join(',')}`,
-      'it should validate placement and strip the engine step from folded work',
+      'given a Lifecycle naming import',
+      `when validating a ${strategy} Stage`,
+      'it should explain the import option',
     ].join(', '),
     () => {
       // given
-      const stage = {
-        name: 'work',
-        strategy: scenario.strategy,
-        activities: scenario.activities,
-      }
-      const plan = [
-        stage,
-        {
-          name: 'only-import',
-          strategy: 'serial' as const,
-          activities: ['import'],
-        },
-      ]
+      const stage = { name: 'work', strategy, activities: ['import', 'build'] }
       // when
-      const faults = misplacedImport({
+      const faults = lifecycleFaults({
         name: 'test',
         description: '',
         stages: [stage],
       })
-      const folded = withoutImport(plan)
       // then
-      expect(faults).toHaveLength(scenario.valid ? 0 : 1)
-      expect(importIn(plan)).toBe(true)
-      expect(importIn(folded)).toBe(false)
-      expect(folded).toEqual([{ ...stage, activities: ['build'] }])
+      expect(faults).toEqual([
+        { lifecycle: 'test', message: LIFECYCLE_NAMES_IMPORT('work') },
+      ])
     },
   )
+}
 
 const lifecycle = (document: unknown) => lifecycleConfigSchema.parse(document)
 

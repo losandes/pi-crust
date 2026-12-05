@@ -121,6 +121,7 @@ const fixtureWith = (
   return {
     ports,
     args: {
+      imports: [],
       prompt: 'implement the request',
       config,
       commit: 'false',

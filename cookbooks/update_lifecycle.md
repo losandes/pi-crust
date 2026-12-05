@@ -45,7 +45,7 @@ Set a lifecycle table in `~/.pi-crust/config/crust.lifecycles.toml` to use it ac
 | One Activity repeated within a Stage                                              | It would race itself under concurrency.                                    |
 | Concurrent overlapping writes                                                     | The Activities can overwrite each other's work.                            |
 | Judging and writing Activities sharing a concurrent Stage                         | The judge would read unfinished work.                                      |
-| `import` anywhere but first in a serial first Stage                               | Referenced work is imported before Activities run.                         |
+| `import` anywhere in a Lifecycle                                                  | Use `--import <source>` when starting the run instead.                     |
 | A terminal Activity anywhere but last in the last Stage, or in a concurrent Stage | Delivery runs after the rest of the chain settles.                         |
 
 For `import`, follow [Importing referenced work](../references/handoff.md#importing-referenced-work). Check the merged result with `crust list` and the effective stage names with `crust config`; starting a run additionally validates the prompt files it uses.

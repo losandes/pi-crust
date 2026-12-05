@@ -33,6 +33,7 @@ CREATE TABLE IF NOT EXISTS sessions (
   workspace_root TEXT,              -- the working tree this run ran in
   branch        TEXT,               -- the branch it was on when it started
   repository_root TEXT,             -- primary working tree of the repository
+  imported_from TEXT,
   name          TEXT                -- --name, verbatim; display clips, storage does not
 );
 CREATE TABLE IF NOT EXISTS activity_runs (
@@ -133,6 +134,7 @@ export const MIGRATIONS: ReadonlyArray<readonly [string, string, string]> = [
   // specs/todos/FIX-WORKSPACE-AND-VCS-ROOTS.md -- 1.5.2.
   ['sessions', 'vcs_root', 'TEXT'],
   ['sessions', 'repository_root', 'TEXT'],
+  ['sessions', 'imported_from', 'TEXT'],
 ]
 
 /** Additive column migrations, so a db from an older pi-crust still opens. */

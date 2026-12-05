@@ -115,6 +115,7 @@ const workflowFixture = (
   const execute = (resume = false) =>
     runWorkflow(
       {
+        imports: [],
         prompt: 'Implement issue #166',
         config,
         runId,

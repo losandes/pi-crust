@@ -31,7 +31,7 @@ test(
     ]
 
     // when
-    const actual = runNoticesOf(events)
+    const actual = runNoticesOf(events, { importedFrom: '', importedBy: [] })
 
     // then
     expect(actual).toEqual([
@@ -68,7 +68,7 @@ test(
     ]
 
     // when
-    const actual = runNoticesOf(events)
+    const actual = runNoticesOf(events, { importedFrom: '', importedBy: [] })
 
     // then
     expect(actual).toEqual([
@@ -107,7 +107,7 @@ test(
     ]
 
     // when
-    const actual = runNoticesOf(events)
+    const actual = runNoticesOf(events, { importedFrom: '', importedBy: [] })
 
     // then
     expect(actual).toEqual([
@@ -141,7 +141,7 @@ test(
     ]
 
     // when
-    const actual = runNoticesOf(events)
+    const actual = runNoticesOf(events, { importedFrom: '', importedBy: [] })
 
     // then
     expect(actual).toEqual([])
@@ -170,9 +170,13 @@ test(
       }),
     ]
 
-    // when + then
-    expect(() => runNoticesOf(events)).not.toThrow()
-    expect(runNoticesOf(events)).toEqual([])
+    // when, then
+    expect(() =>
+      runNoticesOf(events, { importedFrom: '', importedBy: [] }),
+    ).not.toThrow()
+    expect(runNoticesOf(events, { importedFrom: '', importedBy: [] })).toEqual(
+      [],
+    )
   },
 )
 
@@ -205,9 +209,29 @@ test(
     ]
 
     // when
-    const actual = runNoticesOf(events)
+    const actual = runNoticesOf(events, { importedFrom: '', importedBy: [] })
 
     // then
     expect(actual.map((n) => n.kind)).toEqual(['branched_from', 'note'])
+  },
+)
+
+test(
+  [
+    'given imported run links and no events',
+    'when producing run notices',
+    'it should put forward and reverse links in supplied order',
+  ].join(', '),
+  () => {
+    // given
+    const links = { importedFrom: 'source', importedBy: ['first', 'second'] }
+    // when
+    const actual = runNoticesOf([], links)
+    // then
+    expect(actual).toEqual([
+      { kind: 'imported_from', runId: 'source' },
+      { kind: 'imported_by', runId: 'first' },
+      { kind: 'imported_by', runId: 'second' },
+    ])
   },
 )

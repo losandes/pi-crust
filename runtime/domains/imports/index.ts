@@ -4,11 +4,16 @@ export type {
   TImportPorts,
   TIssueComment,
   TIssueSource,
+  TRunSource,
   TWorkReference,
 } from './src/typedefs/work-source'
-export { findWorkReferences } from './src/use-cases/find-work-references'
+export { classifyImportSource } from './src/use-cases/classify-import-source'
 export type { TImportParams } from './src/use-cases/import-work'
 export { importWork } from './src/use-cases/import-work'
+export type {
+  TMergedImport,
+  TPlannedSource,
+} from './src/use-cases/merge-import-plans'
 export type { TImportPlan, TImportPlanInput } from './src/use-cases/plan-import'
 export {
   planImport,

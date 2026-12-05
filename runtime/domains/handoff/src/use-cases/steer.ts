@@ -60,8 +60,9 @@ export type TSteer = Readonly<{
  */
 export const activitiesToReplay = (
   activityRuns: readonly TActivityRunState[],
-  activity: string,
+  activity: string | undefined,
 ): readonly string[] => {
+  if (activity === undefined) return []
   const target = activityRuns
     .filter((activityRun) => activityRun.name === activity)
     .at(-1)
@@ -147,7 +148,7 @@ export const steeringBlock = (steering: string): string =>
  */
 export const activityRunsToCarry = (
   activityRuns: readonly TActivityRunState[],
-  activity: string,
+  activity: string | undefined,
 ): readonly TActivityRunState[] => {
   const replaying = new Set(activitiesToReplay(activityRuns, activity))
   return latestByName(activityRuns).filter(

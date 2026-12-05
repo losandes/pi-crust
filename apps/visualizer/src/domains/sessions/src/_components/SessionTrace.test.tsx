@@ -566,6 +566,8 @@ const taskEvent = (
   ended_at: at(end),
 })
 const fixture = (status: SessionStatus = 'running'): TTrace => ({
+  importedFrom: '',
+  importedBy: [],
   session: {
     run_id: 'run',
     lifecycle: 'build',
@@ -1362,3 +1364,32 @@ for (const state of ['empty', 'loading', 'error'] as const) {
     },
   )
 }
+
+test(
+  [
+    'given a run imported from and by other runs',
+    'when its overview is rendered',
+    'it should link both directions',
+  ].join(', '),
+  async () => {
+    // given
+    const trace = {
+      ...fixture(),
+      importedFrom: 'deadbeef',
+      importedBy: ['cafebabe'],
+    }
+    // when
+    await withTrace(trace, (container) => {
+      // then
+      expect(container.textContent).toContain('imported from')
+      expect(container.textContent).toContain('imported by')
+      const links = Array.from(container.querySelectorAll('a'))
+      expect(
+        links.find((link) => link.textContent === 'deadbeef')?.href,
+      ).toContain('deadbeef')
+      expect(
+        links.find((link) => link.textContent === 'cafebabe')?.href,
+      ).toContain('cafebabe')
+    })
+  },
+)

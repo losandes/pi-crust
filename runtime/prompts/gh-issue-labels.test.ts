@@ -79,6 +79,8 @@ test(
         address,
         read_at: '',
         updated_at: '',
+        number: 1,
+        run_id: '',
         sha256: '',
         head: '',
         differs_from_head: false,
@@ -88,6 +90,7 @@ test(
     // then
     expect(actual.record?.documents).toEqual([
       {
+        source: address,
         activity: 'plan',
         document: '.handoff/plan.md',
         status: 'imported',
@@ -97,7 +100,7 @@ test(
       },
     ])
     expect(actual.record?.unattributed).toEqual([
-      { address, label: 'plan.md', reason: 'unknown-label' },
+      { source: address, address, label: 'plan.md', reason: 'unknown-label' },
     ])
   },
 )

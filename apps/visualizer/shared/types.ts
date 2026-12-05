@@ -307,6 +307,8 @@ export interface SessionUsage {
 }
 
 export interface SessionDetail {
+  imported_from: string
+  imported_by: string[]
   session: Session
   /**
    * This run's handoff directory, resolved absolute. Server-computed from

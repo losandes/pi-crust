@@ -14,13 +14,22 @@
  * replay from.
  */
 
-import { cpSync, existsSync } from 'node:fs'
-import { basename, join, relative } from 'node:path'
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  rmdirSync,
+  unlinkSync,
+} from 'node:fs'
+import { basename, dirname, join, relative, resolve } from 'node:path'
+import { z } from 'zod'
 import {
   openDatabase,
   type TDatabase,
   type TSqlParam,
 } from '../../../../../lib/sqlite'
+import { safeParseSettlement } from '../../../../../lib/typedefs'
 import { newId, writeText } from '../../../../lib/system'
 import type { TSeeding } from '../../../handoff'
 import {
@@ -40,6 +49,11 @@ export type TBranchSeed = Readonly<{
   carry: readonly string[]
   seeding: TSeeding
   at: string
+  into?: Readonly<{
+    handoffDir: string
+    nextSeq: () => number
+    ownerActivityRunId: string
+  }>
 }>
 
 export type TBranchSeeded = Readonly<{
@@ -48,6 +62,7 @@ export type TBranchSeeded = Readonly<{
   handoffDir: string
   /** activity names the branch will skip on resume */
   carried: readonly string[]
+  copied: readonly string[]
 }>
 
 /** Optional `sessions` columns this code knows about, carried when present. */
@@ -114,6 +129,7 @@ const seedActivityRuns = (
   sourceRunId: string,
   branchRunId: string,
   carry: readonly string[],
+  nextSeq?: () => number,
 ): ReadonlyMap<string, string> => {
   const idMap = new Map<string, string>()
   if (carry.length === 0) return idMap
@@ -123,7 +139,7 @@ const seedActivityRuns = (
     .query<TActivityRunRow, string[]>(
       `SELECT activity_run_id, seq, name, kind, owner, description, status,` +
         ` error, started_at, ended_at FROM activity_runs` +
-        ` WHERE run_id=? AND activity_run_id IN (${placeholders})`,
+        ` WHERE run_id=? AND activity_run_id IN (${placeholders}) ORDER BY seq`,
     )
     .all(sourceRunId, ...ids)
   for (const row of rows) {
@@ -136,7 +152,7 @@ const seedActivityRuns = (
       [
         newId_,
         branchRunId,
-        row.seq,
+        nextSeq === undefined ? row.seq : nextSeq(),
         row.name,
         row.kind,
         row.owner,
@@ -367,6 +383,218 @@ const rewriteInvocation = (branchSessionDir: string): void => {
   writeText(path, `${JSON.stringify({ ...invocation, argv }, undefined, 2)}\n`)
 }
 
+export const filesUnder = (root: string): readonly string[] =>
+  existsSync(root)
+    ? readdirSync(root, { withFileTypes: true })
+        .flatMap((entry) => {
+          const path = join(root, entry.name)
+          return entry.isDirectory() ? filesUnder(path) : [path]
+        })
+        .toSorted()
+    : []
+
+type TCopy = Readonly<{ source: string; destination: string }>
+
+const missingParents = (path: string): readonly string[] =>
+  existsSync(path) ? [] : [...missingParents(dirname(path)), path]
+
+const ownershipRowSchema = z.object({
+  activity_run_id: z.string(),
+  name: z.string(),
+  kind: z.string(),
+  owner: z.string(),
+  payload_json: z.string(),
+})
+const createdPayloadSchema = z.object({ created: z.array(z.string()) })
+
+const seedOwnership = (
+  db: TDatabase,
+  seed: TBranchSeed,
+  into: NonNullable<TBranchSeed['into']>,
+  manifest: readonly TCopy[],
+): void => {
+  const copied = new Set(
+    manifest.map((file) => relative(into.handoffDir, file.destination)),
+  )
+  const rows = db
+    .query<unknown, [string]>(`
+    SELECT a.activity_run_id, a.name, a.kind, a.owner, e.payload_json
+    FROM activity_runs AS a
+    JOIN events AS e ON e.activity_run_id = a.activity_run_id
+    WHERE a.run_id = ? AND e.type = 'artifacts'
+  `)
+    .all(seed.sourceRunId)
+    .flatMap((value) => {
+      const row = ownershipRowSchema.safeParse(value)
+      return row.success ? [row.data] : []
+    })
+  const activities = [
+    ...new Map(rows.map((row) => [row.activity_run_id, row])).values(),
+  ]
+  activities
+    .filter((row) => !seed.carry.includes(row.activity_run_id))
+    .forEach((row) => {
+      const created = [
+        ...new Set(
+          rows
+            .filter((entry) => entry.activity_run_id === row.activity_run_id)
+            .flatMap((entry) => {
+              const parsed = safeParseSettlement(() =>
+                createdPayloadSchema.parse(JSON.parse(entry.payload_json)),
+              )
+              return parsed.status === 'ok'
+                ? parsed.data.created.filter((file) => copied.has(file))
+                : []
+            }),
+        ),
+      ]
+      if (created.length === 0) return
+      const names =
+        row.kind === 'agent' && row.owner !== row.name
+          ? [row.name, row.owner]
+          : [row.name]
+      names.forEach((name) => {
+        db.run(
+          `
+      INSERT INTO events (event_id, run_id, activity_run_id, type, name, payload_json, started_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?)
+    `,
+          [
+            `evt_${newId(12)}`,
+            seed.branchRunId,
+            into.ownerActivityRunId,
+            'artifacts',
+            `${name} artifacts`,
+            JSON.stringify({
+              created,
+              observed: false,
+              imported_from: seed.sourceRunId,
+            }),
+            seed.at,
+          ],
+        )
+      })
+    })
+}
+
+const seedInto = (
+  seed: TBranchSeed,
+  into: NonNullable<TBranchSeed['into']>,
+): TBranchSeeded => {
+  const sourceHandoff = resolve(handoffDirFor(seed.sourceSessionDir))
+  const sessionFiles = filesUnder(seed.sourceSessionDir)
+    .filter((source) => {
+      const rel = relative(seed.sourceSessionDir, source)
+      return (
+        !(
+          [
+            'events.jsonl',
+            'inbox.jsonl',
+            'handoff-dir',
+            'invocation.json',
+            'agent_map.json',
+          ].includes(rel) ||
+          basename(rel).endsWith('.log') ||
+          rel.split('/').includes('pi_sessions')
+        ) &&
+        rel !== 'envelope-history/import' &&
+        !rel.startsWith('envelope-history/import/') &&
+        source !== sourceHandoff &&
+        !source.startsWith(`${sourceHandoff}/`)
+      )
+    })
+    .map((source) => ({
+      source,
+      destination: resolve(
+        seed.branchSessionDir,
+        relative(seed.sourceSessionDir, source),
+      ),
+    }))
+  const handoffFiles = filesUnder(sourceHandoff).map((source) => ({
+    source,
+    destination: resolve(into.handoffDir, relative(sourceHandoff, source)),
+  }))
+  const manifest = [...sessionFiles, ...handoffFiles].filter(
+    (file) => !existsSync(file.destination),
+  )
+  const directories = [
+    ...new Set(
+      manifest.flatMap((file) => missingParents(dirname(file.destination))),
+    ),
+  ]
+  const db = openDatabase(seed.dbPath)
+  const result = safeParseSettlement(() => {
+    db.run('PRAGMA busy_timeout=5000;')
+    const copySet = (source: string, destination: string): void => {
+      const sources = manifest
+        .filter(
+          (file) =>
+            file.destination ===
+            resolve(destination, relative(source, file.source)),
+        )
+        .map((file) => file.source)
+      if (sources.length === 0) return
+      mkdirSync(destination, { recursive: true })
+      cpSync(source, destination, {
+        recursive: true,
+        filter: (path) =>
+          sources.some((file) => file === path || file.startsWith(`${path}/`)),
+      })
+    }
+    copySet(seed.sourceSessionDir, seed.branchSessionDir)
+    copySet(sourceHandoff, into.handoffDir)
+    return db.transaction(() => {
+      const ids = seedActivityRuns(
+        db,
+        seed.sourceRunId,
+        seed.branchRunId,
+        seed.carry,
+        into.nextSeq,
+      )
+      seedEvents(db, seed.sourceRunId, seed.branchRunId, ids)
+      seedEnvelopes(db, seed.sourceRunId, seed.branchRunId, ids)
+      seedGateResults(db, seed.sourceRunId, seed.branchRunId, ids)
+      db.run('UPDATE sessions SET imported_from = ? WHERE run_id = ?', [
+        seed.sourceRunId,
+        seed.branchRunId,
+      ])
+      seedOwnership(db, seed, into, manifest)
+      return db
+        .query<{ name: string }, string[]>(
+          `SELECT name FROM activity_runs WHERE activity_run_id IN (${[...ids].map(() => '?').join(',')}) ORDER BY seq`,
+        )
+        .all(...ids.values())
+        .map((row) => row.name)
+    })
+  })
+  db.close()
+  if (result.status === 'error') {
+    const removals = manifest
+      .toReversed()
+      .filter((file) => existsSync(file.destination))
+      .map((file) => ({
+        path: file.destination,
+        result: safeParseSettlement(() => unlinkSync(file.destination)),
+      }))
+    directories.toReversed().forEach((dir) => {
+      safeParseSettlement(() => rmdirSync(dir))
+    })
+    const failed = removals
+      .filter((item) => item.result.status === 'error')
+      .map((item) => item.path)
+    throw new Error(
+      `could not seed run ${seed.branchRunId} from ${seed.sourceRunId}: ${result.error.message}; removed ${removals.length - failed.length} file(s) this seed had copied${failed.length === 0 ? '' : `; could not remove ${failed.join(', ')}`}`,
+    )
+  }
+  return {
+    branchRunId: seed.branchRunId,
+    sessionDir: seed.branchSessionDir,
+    handoffDir: into.handoffDir,
+    carried: result.data,
+    copied: manifest.map((file) => file.destination),
+  }
+}
+
 export const seedBranch = (seed: TBranchSeed): TBranchSeeded => {
   const {
     dbPath,
@@ -378,6 +606,7 @@ export const seedBranch = (seed: TBranchSeed): TBranchSeeded => {
     seeding,
     at,
   } = seed
+  if (seed.into !== undefined) return seedInto(seed, seed.into)
   const db = openDatabase(dbPath)
   db.run('PRAGMA busy_timeout=5000;')
 
@@ -415,5 +644,6 @@ export const seedBranch = (seed: TBranchSeed): TBranchSeeded => {
     sessionDir: branchSessionDir,
     handoffDir: branchHandoffDir,
     carried: carriedNames,
+    copied: [],
   }
 }

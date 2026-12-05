@@ -1688,3 +1688,45 @@ for (const scenario of historyScenarios) {
     },
   )
 }
+
+for (const prompt of ['', 'request verbatim']) {
+  test(
+    [
+      'given optional request text',
+      `when rendering an agent call with ${JSON.stringify(prompt)}`,
+      'it should replace only the empty prompt variable',
+    ].join(', '),
+    async () => {
+      // given
+      const repo = aRepo()
+      const { run } = aRun(repo)
+      let rendered: readonly string[] = []
+      const { ports } = fakePorts({
+        render: (_path, variables) => {
+          const text = `### prompt\n\n${variables.prompt}`
+          rendered = [...rendered, text]
+          return text
+        },
+      })
+      try {
+        // when
+        await executeAgent(run, anActivityRun(), aCall({ prompt }), ports)
+        // then
+        expect(
+          rendered.some((text) =>
+            text.includes(
+              prompt === ''
+                ? '(No request text was given.'
+                : 'request verbatim',
+            ),
+          ),
+        ).toBe(true)
+        expect(rendered.every((text) => text !== '### prompt\n\n')).toBe(true)
+      } finally {
+        rmSync(repo, { recursive: true, force: true })
+        rmSync(run.sessionDir, { recursive: true, force: true })
+        rmSync(run.contextHandoffDir, { recursive: true, force: true })
+      }
+    },
+  )
+}

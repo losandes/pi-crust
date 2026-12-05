@@ -33,8 +33,11 @@ for (const name of ['gh-issue', 'ship', 'ship-plan', 'ship-outcome']) {
         ).replace('usage: ', ''),
       )
       expect(actual).toContain(`crust ${name} "add a /health endpoint"`)
+      expect(actual).toContain(`crust ${name} --import '#212'`)
+      expect(actual).toContain('--import <source>')
+      expect(actual).toContain('--file <path>')
       expect(actual).toContain(
-        `crust ${name} path/to/prompt.md --name "health endpoint"`,
+        `crust ${name} --file requests/health.md --name "health endpoint"`,
       )
     },
   )

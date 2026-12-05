@@ -1,5 +1,7 @@
+import type { TWorkReference } from '../../../imports'
+
 export type TCliArgs = Readonly<{
-  /** inline text or a path to a prompt file */
+  /** the request text; empty when only imports were given */
   prompt: string
   config: string
   runId: string | undefined
@@ -70,14 +72,5 @@ export type TCliArgs = Readonly<{
   name: string | undefined
 }>
 
-export type TWorkflowArgs = TCliArgs & Readonly<{ promptPath?: string }>
-
-/** Parsed args with the prompt resolved from a file when it names one. */
-export const workflowArgs = (
-  args: TCliArgs,
-  prompt: string,
-): TWorkflowArgs => ({
-  ...args,
-  prompt,
-  ...(prompt === args.prompt ? {} : { promptPath: args.prompt }),
-})
+export type TWorkflowArgs = TCliArgs &
+  Readonly<{ imports: readonly TWorkReference[] }>

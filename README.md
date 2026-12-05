@@ -15,7 +15,7 @@ crust gh-issue "<the problem, in your words>"
 # read and edit the issue it opens
 git worktree add ../<repo>-<topic> -b <topic>
 cd ../<repo>-<topic>
-crust ship-outcome "Implement https://github.com/<owner>/<repo>/issues/<number>"
+crust ship-outcome --import https://github.com/<owner>/<repo>/issues/<number>
 ```
 
 Install with Node 22.19.0 or later (bun is not required):
@@ -45,7 +45,7 @@ crust please                          # answer questions, get the command
 crust help                            # every recipe and flag, plus the above
 crust list                            # every Lifecycle and Activity this repo offers
 crust ship "<...>"                    # from the problem to an open pull request
-crust ship-plan "Implement #<number>" # an issue that already carries a plan
+crust ship-plan --import '#<number>' # an issue that already carries a plan
 crust run "<...>" --lifecycle bugfix  # a reported bug, from symptom to fix
 crust run "<...>" --activities plan,test,build
 crust run "<...>" --activities plan,build,outcome-review+code-review   # + runs at once
@@ -130,14 +130,14 @@ A Lifecycle is a named sequence of Stages, and each Stage runs its Activities in
 | Lifecycle               | Runs                                                                                                                                 | For                                                                                                        |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------- |
 | `ship`                  | `identify`, `plan` → `plan-comprehension` + `plan-readiness` → `build` → `outcome-review` + `code-review` → `gh-pull-request`        | A problem, from defining the outcome to an open pull request                                               |
-| `ship-outcome`          | `import`, `plan` → `plan-comprehension` + `plan-readiness` → `build` → `outcome-review` + `code-review` → `gh-pull-request`          | An outcome already written down, in the issue or document the request references                           |
-| `ship-plan`             | `import`, `build` → `outcome-review` + `code-review` → `gh-pull-request`                                                             | A plan already written down, in the issue or document the request references                               |
+| `ship-outcome`          | `plan` → `plan-comprehension` + `plan-readiness` → `build` → `outcome-review` + `code-review` → `gh-pull-request`                    | An outcome already written down, in the issue or document named with `--import`                            |
+| `ship-plan`             | `build` → `outcome-review` + `code-review` → `gh-pull-request`                                                                       | A plan already written down, in the issue or document named with `--import`                                |
 | `bugfix`                | `diagnose`, `plan` → `plan-comprehension` + `plan-readiness` → `build` → `outcome-review` + `code-review` → `gh-pull-request`        | A reported bug; reproducing it comes first and gates the rest                                              |
 | `apply-review-feedback` | `triage-feedback`, `plan` → `plan-comprehension` + `plan-readiness` → `build` → `outcome-review` + `code-review` → `gh-pull-request` | A reviewed pull request's feedback, each comment checked against the code before anything is built from it |
 | `de-risk`               | `identify` → `plan`, `build`                                                                                                         | Testing whether a concept is feasible by experimenting, without reviews or delivery                        |
 | `gh-issue`              | `identify` → `gh-issue`                                                                                                              | Analysing a topic and filing it as a GitHub issue, changing nothing in the repository                      |
 
-`import` is an engine step, not an Activity: it brings the issue or markdown document the request references into the run before any agent starts. Each review Stage sends its blocking findings back to the Activity that wrote what it judged, and the writer must fix or dispute each one before the reviewers rule again.
+`--import <source>` brings earlier work into any run before the first Activity: an issue, markdown document or earlier run id. Repeat it for several sources. The engine records one import step; Lifecycles never name it. Give request text as words or with `--file <path>`; text is optional with an import. Each review Stage sends its blocking findings back to the Activity that wrote what it judged, and the writer must fix or dispute each one before the reviewers rule again.
 
 Start `apply-review-feedback` from a checkout of the reviewed pull request's branch with `crust run "Apply the review feedback on https://github.com/<owner>/<repo>/pull/<number>" --lifecycle apply-review-feedback`; it has no command of its own name and needs an authenticated `gh`. `triage-feedback` writes its triage as `identify.md` in the run's handoff directory, listing every review thread, review summary and conversation comment with a disposition and its evidence, and publishes nothing to the pull request. The run stops at `triage-feedback` when the pull request cannot be read, the checkout is not the pull request's branch or does not contain its head commit, the feedback cannot be read completely, or no feedback item is valid and in scope; in the last case the triage document still lists every item. Delivery pushes to that branch and updates that pull request, replacing its title and description. Name the pull request by URL: delivery reads a `#<number>` in the request as an issue to close.
 
@@ -207,7 +207,7 @@ Opening an Activity Run shows what the agent was thinking, turn by turn, and eve
 1. `crust gh-issue` runs `identify`, then opens one issue whose body is identify's document — the outcome and the criteria anyone could check — between `> _Handoff: Identify_` and `> _End of handoffs_` markers. It labels the issue `identify`, after the Activity whose document the body carries, creating that label when the repository has none of that name. It changes nothing in the repository
 2. You read and edit that issue. Correcting an outcome here costs one edit; correcting it after a build costs a review loop. Keep the markers, because the next run splits the body at them
 3. `git worktree add ... -b <topic>` gives the run its own branch without disturbing your checkout. Delivery refuses to push from the base branch and does not create a branch for you
-4. `crust ship-outcome` with the issue's URL imports the issue and hands identify's document to `plan`, so the run starts from the outcome you approved: plan, plan reviews, build, build reviews, pull request
+4. `crust ship-outcome --import <issue URL>` imports the issue and hands identify's document to `plan`, so the run starts from the outcome you approved: plan, plan reviews, build, build reviews, pull request
 
 **Match the chain to the uncertainty.** `ship` is deliberately expensive: it buys success criteria written before anyone plans, a plan two reviewers have ruled on before anyone builds, and reviewers with something other than their own opinion to rule against. Work whose shape you already know does not need that: `ship-outcome` and `ship-plan` start from what an issue already says, and `--activities` runs only the stages you name.
 

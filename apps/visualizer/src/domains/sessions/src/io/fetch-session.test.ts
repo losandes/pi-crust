@@ -259,3 +259,32 @@ test(
     )
   },
 )
+
+for (const provided of [false, true]) {
+  test(
+    [
+      'given session import links',
+      `when fetching provided=${provided}`,
+      'it should retain run identifiers and default missing links',
+    ].join(', '),
+    async () => {
+      // given
+      const store = createRedactionStore({
+        fetchHealth: async () => ({
+          redact_paths: true,
+          home_dir: '/Users/ada',
+        }),
+      })
+      const links = provided
+        ? { imported_from: 'deadbeef', imported_by: ['cafebabe'] }
+        : {}
+      // when
+      const actual = await createFetchSession(store, async () =>
+        Response.json({ session, ...links }),
+      )('run')
+      // then
+      expect(actual.imported_from).toBe(provided ? 'deadbeef' : '')
+      expect(actual.imported_by).toEqual(provided ? ['cafebabe'] : [])
+    },
+  )
+}

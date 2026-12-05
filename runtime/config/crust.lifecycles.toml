@@ -8,9 +8,6 @@
 # at lifecycle validation. Review Activities can run concurrently because each
 # reads completed changes and writes to a separate findings file.
 #
-# import is not an Activity. Named first in a serial first Stage, it brings
-# the issue or document the request references into the handoff before any
-# Activity runs. See <pi-crust>/references/handoff.md.
 
 [lifecycles.apply-review-feedback]
 description = "Apply a reviewed pull request's feedback: check every comment against the code, then plan, build, and review only what is valid and in scope."
@@ -59,7 +56,7 @@ stages = [
 [lifecycles.ship-outcome]
 description = "An e2e engineering lifecycle to launch after you already identified the outcome: plan, build, and review."
 stages = [
-  { name = "discover", serial = ["import","plan"] },
+  { name = "discover", serial = ["plan"] },
   { name = "review-plan", concurrent = ["plan-comprehension","plan-readiness"] },
   { name = "deliver", serial = ["build"] },
   { name = "accept", concurrent = ["outcome-review","code-review"] },
@@ -67,9 +64,9 @@ stages = [
 ]
 
 [lifecycles.ship-plan]
-description = "An e2e engineering lifecycle to launch after you already identified the plan: import the work the request references, build, and review."
+description = "An e2e engineering lifecycle to launch after you already identified the plan: build and review."
 stages = [
-  { name = "deliver", serial = ["import","build"] },
+  { name = "deliver", serial = ["build"] },
   { name = "accept", concurrent = ["outcome-review","code-review"] },
   { name = "push", serial = ["gh-pull-request"] },
 ]

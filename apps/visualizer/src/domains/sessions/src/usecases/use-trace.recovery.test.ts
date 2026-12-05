@@ -35,6 +35,8 @@ const event = (rowid: number, type: EventRow['type'] = 'log'): EventRow => ({
   ended_at: '',
 })
 const detail = (rows: readonly ActivityRun[]): SessionDetail => ({
+  imported_from: '',
+  imported_by: [],
   session: {
     run_id: 'run',
     lifecycle: 'build',
@@ -362,6 +364,39 @@ test(
       await until(() => states().at(-1)?.error === 'offline')
       // then
       expect(states().at(-1)?.loaded).toBe(false)
+    })
+  },
+)
+
+test(
+  [
+    'given run links that change between poll ticks',
+    'when the trace is loaded and polled again',
+    'it should initialize empty links and replace both from each detail',
+  ].join(', '),
+  async () => {
+    // given
+    let source = 'first'
+    const deps: TUseTraceDeps = {
+      fetchSession: async () => ({
+        ...detail([]),
+        imported_from: source,
+        imported_by: [source],
+      }),
+      fetchEvents: async () => ({ events: [], cursor: 0, has_more: false }),
+      fetchEnvelopes: async () => [],
+      fetchGates: async () => [],
+    }
+    // when
+    await withHook(deps, async (states) => {
+      await until(() => states().at(-1)?.loaded === true)
+      // then
+      expect(states()[0]?.importedFrom).toBe('')
+      expect(states()[0]?.importedBy).toEqual([])
+      expect(states().at(-1)?.importedFrom).toBe('first')
+      source = 'second'
+      await until(() => states().at(-1)?.importedFrom === 'second')
+      expect(states().at(-1)?.importedBy).toEqual(['second'])
     })
   },
 )

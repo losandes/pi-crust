@@ -36,6 +36,8 @@ export const createFetchSession = (
           ? { workspace_location: redactor.location(session.workspace_root) }
           : {}),
       },
+      imported_from: detail.imported_from ?? '',
+      imported_by: detail.imported_by ?? [],
       handoff_dir: redactor.text(detail.handoff_dir ?? ''),
       usage: detail.usage ?? { read: 0, written: 0 },
       activityRuns: (detail.activityRuns ?? []).map(

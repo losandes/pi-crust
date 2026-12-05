@@ -71,6 +71,9 @@ import { extractJson } from './extract-json'
 import { listAnnotatingHandoffs } from './list-annotating-handoffs'
 import { listSupersedingHandoffs } from './list-superseding-handoffs'
 import { envelopeHistoryPath } from './read-envelope'
+export const NO_REQUEST_TEXT =
+  '(No request text was given. The imported work listed under `## from import` in `previous_envelopes` is what to act on.)'
+
 /**
  * What a gate said about the LAST attempt, appended to this one's prompt.
  *
@@ -431,7 +434,7 @@ export const executeAgent = async <TEnvelope extends TEnvelopeBase>(
     call.changedPaths ??
     [...ports.changed(), ...ports.untracked()].toSorted().filter(Boolean)
   const variables = {
-    prompt: call.prompt,
+    prompt: call.prompt === '' ? NO_REQUEST_TEXT : call.prompt,
     previous_envelope: call.previous
       ? JSON.stringify(call.previous, null, 2)
       : '(none)',

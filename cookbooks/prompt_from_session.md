@@ -106,7 +106,7 @@ When a `gh-issue` run opens its issue, give the engineer the issue URL and the p
 
 1. Read the issue and edit the outcome or criteria where they are wrong. Keep the `> _Handoff: Identify_` and `> _End of handoffs_` markers, because the next run splits the body at them.
 2. Work on a topic branch, such as one from `git worktree add ... -b <topic>`; delivery does not push from the base branch.
-3. Run `crust ship-outcome "Implement <issue URL>"`. Its `import` step reads the issue and hands Identify's document to `plan`, so the run plans from the outcome the engineer approved rather than identifying it again.
+3. Run `crust ship-outcome --import <issue URL>`. The engine's import reads the issue and hands Identify's document to `plan`, so the run plans from the outcome the engineer approved rather than identifying it again.
 
 State these as the next step; do not launch `ship-outcome` unless the engineer asks.
 

@@ -60,7 +60,7 @@ const importHistory = (
       summary: '',
       artifacts: [],
       notes_for_next_agent: '',
-      source: { kind: 'github-issue' },
+      sources: [{ kind: 'github-issue' }],
       documents: [
         {
           activity: 'triage-feedback',

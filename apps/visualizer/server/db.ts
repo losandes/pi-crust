@@ -607,6 +607,20 @@ export class PiCrustDb {
     })({ session, activityRuns: this.activityRuns(runId) })
     return {
       session: presented.session,
+      imported_from:
+        this.db
+          .query<{ imported_from: string | undefined }, [string]>(
+            `SELECT ${this.optionalColumn('sessions', 'imported_from')} FROM sessions WHERE run_id = ?`,
+          )
+          .get(runId)?.imported_from ?? '',
+      imported_by: this.hasColumn('sessions', 'imported_from')
+        ? this.db
+            .query<{ run_id: string }, [string]>(
+              'SELECT s.run_id FROM sessions AS s WHERE s.imported_from = ? ORDER BY s.started_at, s.rowid',
+            )
+            .all(runId)
+            .map((row) => row.run_id)
+        : [],
       usage: this.usage(runId),
       activityRuns: [...presented.activityRuns],
       agents: this.agentSessions(runId),

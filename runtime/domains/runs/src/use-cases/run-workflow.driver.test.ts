@@ -396,6 +396,7 @@ const argsFor = (
   configPath: string,
   runId: string,
 ): Parameters<typeof runWorkflow>[0] => ({
+  imports: [],
   prompt: 'implement the thing',
   config: configPath,
   runId,
