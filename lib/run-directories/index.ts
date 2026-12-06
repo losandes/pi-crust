@@ -2,6 +2,7 @@ export {
   claimRunDirectory,
   forgetRunDirectory,
   RUN_DIRECTORIES_SCHEMA,
+  recordedRunDirectories,
   registeredRepositoryPath,
   resolveRunDirectory,
   runIdTaken,

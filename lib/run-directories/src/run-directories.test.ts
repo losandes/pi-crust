@@ -14,6 +14,7 @@ import {
   claimRunDirectory,
   forgetRunDirectory,
   RUN_DIRECTORIES_SCHEMA,
+  recordedRunDirectories,
   registeredRepositoryPath,
   resolveRunDirectory,
   runIdTaken,
@@ -40,6 +41,80 @@ const sql = (store: TRunStore, statements: string) => {
   } finally {
     db.close()
   }
+}
+
+for (const state of ['missing', 'no-sessions', 'unreadable'] as const) {
+  test(
+    [
+      `given SC3 a ${state} database`,
+      'when listing recorded run directories',
+      'it should return no directories without initialising the database',
+    ].join(', '),
+    () => {
+      // given
+      const { store, clean } = scratch()
+      try {
+        if (state === 'no-sessions')
+          sql(store, 'CREATE TABLE unrelated (id TEXT PRIMARY KEY);')
+        if (state === 'unreadable') {
+          mkdirSync(join(store.dbPath, '..'), { recursive: true })
+          writeFileSync(store.dbPath, 'not a database')
+        }
+        // when
+        const actual = recordedRunDirectories(store)()
+        // then
+        expect(actual).toEqual([])
+        expect(existsSync(store.dbPath)).toBe(state !== 'missing')
+      } finally {
+        clean()
+      }
+    },
+  )
+}
+
+for (const registry of ['absent', 'mixed', 'invalid'] as const) {
+  test(
+    [
+      `given SC1 recorded runs with an ${registry} registry`,
+      'when listing their directories',
+      'it should order by run id and agree with individual resolution',
+    ].join(', '),
+    () => {
+      // given
+      const { store, clean } = scratch()
+      try {
+        sql(
+          store,
+          "CREATE TABLE sessions (run_id TEXT PRIMARY KEY); INSERT INTO sessions VALUES ('zzzz1111'), ('aaaa2222');",
+        )
+        if (registry === 'mixed')
+          expect(
+            claimRunDirectory(store)('zzzz1111', ['group', 'subgroup', 'repo'])
+              .status,
+          ).toBe('ok')
+        if (registry === 'invalid')
+          sql(
+            store,
+            `${RUN_DIRECTORIES_SCHEMA} INSERT INTO run_directories VALUES ('zzzz1111', '../outside');`,
+          )
+        // when
+        const actual = recordedRunDirectories(store)()
+        // then
+        expect(actual).toEqual(
+          ['aaaa2222', 'zzzz1111'].map(resolveRunDirectory(store)),
+        )
+        expect(actual).toEqual([
+          join(store.sessionsDir, 'aaaa2222'),
+          registry === 'mixed'
+            ? join(store.sessionsDir, 'group', 'subgroup', 'repo', 'zzzz1111')
+            : join(store.sessionsDir, 'zzzz1111'),
+        ])
+        expect(existsSync(store.sessionsDir)).toBe(false)
+      } finally {
+        clean()
+      }
+    },
+  )
 }
 
 for (const databaseExists of [false, true]) {

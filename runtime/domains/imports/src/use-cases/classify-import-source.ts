@@ -1,8 +1,9 @@
 import { fail, succeed, type TSettlement } from '../../../../../lib/typedefs'
 import type { TSessionName, TWorkReference } from '../typedefs/work-source'
+import { CRUST_SESSION_ID } from './resolve-session-file'
 
 const FORMS =
-  'Accepted forms: #<number> or a GitHub issue URL; a path ending in .md; the eight-character id of an earlier run; a pi session id or a path ending in .jsonl.'
+  'Accepted forms: #<number> or a GitHub issue URL; a path ending in .md; the eight-character id of an earlier run; a pi session id, a pi-crust session id (crust-<run id>-<agent>-<four hex characters>) or a path ending in .jsonl.'
 
 export const classifyImportSource =
   (
@@ -32,6 +33,7 @@ export const classifyImportSource =
         : fail(new Error(`--import ${value}: no run has that id. ${FORMS}`))
     if (
       /\.jsonl$/i.test(value) ||
+      CRUST_SESSION_ID.test(value) ||
       /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
         value,
       )

@@ -2,12 +2,158 @@ import { expect, test } from 'bun:test'
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { devNull } from 'node:os'
 import { join } from 'node:path'
+import { claimRunDirectory } from '../../../lib/run-directories'
 import { createTracer } from '../../domains/trace'
 import { configurationFixture } from '../../testing/definition-fixture.test'
 import { defineArgs } from '../_args/arg-specs'
 import { parseArgs } from '../_args/parse-args'
 import { runArgSpec } from '../_args/run-args'
-import { runPlanned, runRequest } from './run-request'
+import { ONE_CONVERSATION_ONLY, runPlanned, runRequest } from './run-request'
+
+for (const mode of [
+  'flat',
+  'registered',
+  'same',
+  'different',
+  'unknown',
+  'missing',
+  'ambiguous',
+  'unrecognised',
+] as const) {
+  test(
+    [
+      `given SC1 SC2 SC3 SC4 SC5 SC7 ${mode} pi-crust conversation import`,
+      'when resolving a run request',
+      'it should resolve a unique recorded conversation or return a usage error',
+    ].join(', '),
+    () => {
+      // given
+      using f = configurationFixture()
+      const db = join(f.root, 'crust.db')
+      const sessionsDir = join(f.root, 'sessions')
+      const id =
+        mode === 'registered'
+          ? 'crust-c739bd19-code-review-c598'
+          : mode === 'unknown'
+            ? 'crust-00000000-identify-abcd'
+            : 'crust-458c6e45-identify-fb55'
+      const runId = mode === 'registered' ? 'c739bd19' : '458c6e45'
+      const agent = mode === 'registered' ? 'code-review' : 'identify'
+      const runIds =
+        mode === 'unknown' || mode === 'unrecognised'
+          ? []
+          : mode === 'ambiguous'
+            ? [runId, 'aaaaaaaa']
+            : [runId]
+      const tracer = createTracer(db, join(f.root, 'events.jsonl'))
+      try {
+        for (const recordedId of runIds)
+          tracer.sessionStart(recordedId, 'tester', 'run')
+      } finally {
+        tracer.close()
+      }
+      if (mode === 'registered')
+        expect(
+          claimRunDirectory({ dbPath: db, sessionsDir })(runId, [
+            'owner',
+            'group',
+            'repo',
+          ]).status,
+        ).toBe('ok')
+      const directory = join(
+        sessionsDir,
+        ...(mode === 'registered' ? ['owner', 'group', 'repo'] : []),
+        runId,
+        agent,
+        'pi_sessions',
+      )
+      const source = join(directory, `date_${id}.jsonl`)
+      const copy = join(
+        sessionsDir,
+        'aaaaaaaa',
+        'build',
+        'pi_sessions',
+        `date_${id}.jsonl`,
+      )
+      if (mode !== 'missing' && mode !== 'unrecognised') {
+        mkdirSync(directory, { recursive: true })
+        writeFileSync(source, JSON.stringify({ type: 'session', id }))
+      }
+      if (mode === 'ambiguous') {
+        mkdirSync(join(copy, '..'), { recursive: true })
+        writeFileSync(copy, JSON.stringify({ type: 'session', id }))
+      }
+      const otherId = '01a23c6d-bcf2-7025-8c39-47fd910e7a2a'
+      const piStore = join(f.root, 'pi-store')
+      if (mode === 'different') {
+        mkdirSync(piStore, { recursive: true })
+        writeFileSync(join(piStore, `date_${otherId}.jsonl`), '{}')
+      }
+      const written = mode === 'unrecognised' ? 'crust-not-a-session' : id
+      const parsed = parseArgs(defineArgs(runArgSpec))([
+        '--config',
+        f.config,
+        '--import',
+        written,
+        ...(mode === 'same'
+          ? ['--import', source]
+          : mode === 'different'
+            ? ['--import', otherId]
+            : []),
+      ])
+      if (parsed.status === 'error') throw new Error('fixture')
+      // when
+      const actual = runRequest({
+        ...f.ports,
+        env: { ...f.ports.env, PI_CODING_AGENT_SESSION_DIR: piStore },
+      })(parsed.data)
+      // then
+      if (mode === 'flat' || mode === 'registered' || mode === 'same') {
+        expect(actual.status).toBe('ok')
+        if (actual.status !== 'ok') return
+        expect(actual.data.imports[0]).toEqual({
+          kind: 'pi-session',
+          written: id,
+          path: source,
+        })
+        if (mode === 'same') {
+          expect(actual.data.imports).toHaveLength(2)
+          expect(actual.data.imports[1]).toEqual({
+            kind: 'pi-session',
+            written: source,
+            path: source,
+          })
+        }
+      } else {
+        expect(actual.status).toBe('error')
+        if (actual.status !== 'error') return
+        expect(actual.error.kind).toBe('usage')
+        expect(actual.error.messages).toHaveLength(1)
+        const message = actual.error.messages[0] ?? ''
+        if (mode === 'unknown' || mode === 'missing') {
+          expect(message).toContain(id)
+          expect(message).toContain('no pi conversation has that session id')
+          expect(message).toContain(db)
+          expect(message).toContain(sessionsDir)
+        } else if (mode === 'ambiguous') {
+          expect(message).toContain(
+            `2 pi conversations have that session id (${[source, copy].toSorted().join(', ')})`,
+          )
+          expect(message.endsWith('Name one by its .jsonl path.')).toBe(true)
+        } else if (mode === 'different')
+          expect(actual.error.messages).toEqual([
+            ONE_CONVERSATION_ONLY(id, otherId),
+          ])
+        else {
+          expect(message).toContain('not a source this command can import')
+          expect(message).toContain(
+            'crust-<run id>-<agent>-<four hex characters>',
+          )
+        }
+      }
+    },
+  )
+}
 
 for (const mode of [
   'flat',

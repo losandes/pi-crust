@@ -1,6 +1,94 @@
 import { expect, test } from 'bun:test'
 import { resolveSessionFile, sessionStoreDir } from './resolve-session-file'
 
+for (const mode of [
+  'unique',
+  'hyphenated-agent',
+  'no-runs',
+  'missing',
+  'outside',
+  'case-mismatch',
+  'not-file',
+  'directory',
+  'ambiguous',
+] as const) {
+  test(
+    [
+      `given SC1 SC3 SC4 ${mode} pi-crust conversation lookup`,
+      'when resolving its id across recorded runs',
+      'it should return only a unique exact pi_sessions file or explain the search',
+    ].join(', '),
+    () => {
+      // given
+      const id =
+        mode === 'hyphenated-agent'
+          ? 'crust-c739bd19-code-review-c598'
+          : 'crust-458c6e45-identify-fb55'
+      const agent = mode === 'hyphenated-agent' ? 'code-review' : 'identify'
+      const filename = `date_${mode === 'case-mismatch' ? id.toUpperCase() : id}.jsonl`
+      const first = `/data/sessions/a/${agent}/pi_sessions/${filename}`
+      const second = `/data/sessions/z/other/pi_sessions/${filename}`
+      const entries: Readonly<
+        Record<
+          string,
+          readonly Readonly<{ name: string; directory: boolean }>[]
+        >
+      > = {
+        '/data/sessions/a': [
+          { name: agent, directory: true },
+          { name: filename, directory: false },
+        ],
+        [`/data/sessions/a/${agent}/pi_sessions`]:
+          mode === 'outside' || mode === 'missing'
+            ? []
+            : [{ name: filename, directory: mode === 'directory' }],
+        [`/data/sessions/a/${agent}`]: [{ name: filename, directory: false }],
+        '/data/sessions/z': [{ name: 'other', directory: true }],
+        '/data/sessions/z/other/pi_sessions': [
+          { name: filename, directory: false },
+        ],
+        '/store': [{ name: filename, directory: false }],
+      }
+      let calls: readonly string[] = []
+      const resolve = resolveSessionFile({
+        store: '/store',
+        cwd: '/cwd',
+        runs: () => {
+          calls = [...calls, 'runs']
+          return {
+            db: '/data/crust.db',
+            sessionsDir: '/data/sessions',
+            directories:
+              mode === 'no-runs'
+                ? []
+                : mode === 'ambiguous'
+                  ? ['/data/sessions/z', '/data/sessions/a']
+                  : ['/data/sessions/a'],
+          }
+        },
+        entries: (directory) => entries[directory] ?? [],
+        isFile: () => mode !== 'not-file',
+      })
+      // when
+      const actual = resolve({ form: 'id', value: id })
+      // then
+      expect(calls).toEqual(['runs'])
+      if (mode === 'unique' || mode === 'hyphenated-agent')
+        expect(actual).toEqual({ status: 'ok', data: first })
+      else {
+        expect(actual.status).toBe('error')
+        if (actual.status !== 'error') return
+        const searched = `Searched */pi_sessions/*_${id}.jsonl in the directory of every run recorded in /data/crust.db; run directories are beneath /data/sessions.`
+        expect(actual.error.message).toBe(
+          mode === 'ambiguous'
+            ? `--import ${id}: 2 pi conversations have that session id (${first}, ${second}). ${searched} Name one by its .jsonl path.`
+            : `--import ${id}: no pi conversation has that session id. ${searched}`,
+        )
+      }
+    },
+  )
+}
+
 for (const value of [undefined, '', '  ', '/relocated']) {
   test(
     [
@@ -52,6 +140,9 @@ for (const mode of [
       const resolve = resolveSessionFile({
         store: '/store',
         cwd: '/cwd',
+        runs: () => {
+          throw new Error('UUID and path lookups must not list runs')
+        },
         isFile: (path) => files.includes(path),
         entries: (dir) =>
           dir === '/store'
