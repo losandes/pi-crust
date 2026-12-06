@@ -88,7 +88,12 @@ test.skipIf(!browserTestsEnabled)(
     mkdirSync(data, { recursive: true })
     mkdirSync(runtime)
     const receipt = join(root, 'children.jsonl')
-    const recorder = `import { appendFileSync } from 'node:fs'; appendFileSync(${JSON.stringify(receipt)}, JSON.stringify(process.argv.slice(1)) + '\\n')`
+    const recorder = `import { appendFileSync } from 'node:fs';
+if (process.argv[2] === 'config') {
+  process.stdout.write('[]')
+} else {
+  appendFileSync(${JSON.stringify(receipt)}, JSON.stringify(process.argv.slice(1)) + '\\n')
+}`
     writeFileSync(join(runtime, 'cli.ts'), recorder)
     const tracer = createTracer(db, join(root, 'events.jsonl'))
     const runs = ['running', 'waiting', 'failed', 'finished'] as const
