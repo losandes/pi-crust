@@ -10,9 +10,10 @@
  *   bun run server/index.ts --db /path/to/repo/.pi-crust/data/crust.db
  *   CRUST_DB=/path/to/crust.db CRUST_BE_PORT=4600 bun run server/index.ts
  */
+import { spawn } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { networkInterfaces } from 'node:os'
-import { isAbsolute, join, resolve, sep } from 'node:path'
+import { dirname, isAbsolute, join, resolve, sep } from 'node:path'
 import type {
   AgentPrompts,
   ApiError,
@@ -22,6 +23,7 @@ import type {
   WorkspaceInfo,
 } from '../shared/types.ts'
 import { abortRun, liveAbortPorts } from './abort'
+import { colorDirectory, currentColors, RUN_REQUIRED } from './colors.ts'
 import type { PiCrustDb } from './db.ts'
 import { handoffDirFor } from './handoff.ts'
 import { pollMsFromEnv } from './poll-interval.ts'
@@ -297,6 +299,33 @@ const options: Parameters<typeof serveRoutes>[0] = {
 
     /** Every watched tree, including the ones that cannot currently be read. */
     '/api/workspaces': safely(() => json(describeWorkspaces())),
+
+    '/api/workspaces/:label/colors': {
+      GET: safely(async (req) => {
+        const label = param(req, 'label')
+        const db = registry.byLabel(label)
+        if (db === undefined) return notFound(`no workspace ${label}`)
+        const runId = new URL(req.url).searchParams.get('run')?.trim() ?? ''
+        if (runId === '') return json({ error: RUN_REQUIRED }, 400)
+        const session = db.session(runId)
+        if (!session) return notFound(`no session ${runId}`)
+        const place = colorDirectory(
+          (path) =>
+            statSync(path, { throwIfNoEntry: false })?.isDirectory() ?? false,
+        )({
+          recorded: [
+            session.repository_root,
+            session.workspace_root ?? undefined,
+          ],
+          workspace: registry.states().find((state) => state.label === label)
+            ?.root,
+          store: dirname(db.path),
+        })
+        return json(
+          await currentColors({ env: process.env, spawnChild: spawn })(place),
+        )
+      }),
+    },
 
     '/api/themes': safely(() => json(machineThemes())),
 

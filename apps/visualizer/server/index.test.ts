@@ -1,13 +1,23 @@
 import { expect, test } from 'bun:test'
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { spawnSync } from 'node:child_process'
+import {
+  mkdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
+import { devNull } from 'node:os'
+import { dirname, join, resolve } from 'node:path'
 import { claimRunDirectory, sessionsDirIn } from '../../../lib/run-directories'
 import { SKIP_INTEGRATION } from '../../../runtime/testing/integration'
 import {
   restoreTerminal,
   silenceTerminal,
 } from '../../../runtime/testing/terminal-capture'
+import { RUN_REQUIRED, UNREADABLE_LISTING } from './colors.ts'
 import { fixtureDbPath, insertSession } from './trace-db-fixture.test'
+import { NO_RUNTIME } from './writes.ts'
 
 test.skipIf(SKIP_INTEGRATION)(
   [
@@ -32,7 +42,16 @@ test.skipIf(SKIP_INTEGRATION)(
     mkdirSync(handoff, { recursive: true })
     writeFileSync(
       join(runtime, 'cli.ts'),
-      `import { appendFileSync } from 'node:fs'; const args = process.argv.slice(2); appendFileSync(${JSON.stringify(join(root, 'argv.jsonl'))}, JSON.stringify(args) + '\\n'); process.stdout.write(args.includes('refuse') ? 'command refused' : 'stub ran'); if (args.includes('refuse')) process.exit(2)`,
+      `import { appendFileSync, existsSync, readFileSync } from 'node:fs';
+const args = process.argv.slice(2);
+appendFileSync(${JSON.stringify(join(root, 'argv.jsonl'))}, JSON.stringify(args) + '\\n');
+if (args[0] === 'config') {
+  appendFileSync(${JSON.stringify(join(root, 'colors-calls.jsonl'))}, JSON.stringify({ args, cwd: process.cwd() }) + '\\n');
+  const listing = ${JSON.stringify(join(root, 'listing.json'))};
+  if (existsSync(listing)) { process.stdout.write(readFileSync(listing)); process.exit(0); }
+}
+process.stdout.write(args.includes('refuse') ? 'command refused' : 'stub ran');
+if (args.includes('refuse')) process.exit(2)`,
     )
     const invocation = join(session, 'invocation.json')
     writeFileSync(
@@ -54,6 +73,14 @@ test.skipIf(SKIP_INTEGRATION)(
       status: 'fail',
       workspace_root: join(root, 'missing'),
     })
+    const repositoryRoot = join(root, 'primary')
+    mkdirSync(repositoryRoot)
+    insertSession(dbPath, {
+      run_id: 'primary',
+      repository_root: repositoryRoot,
+      workspace_root: root,
+    })
+    insertSession(dbPath, { run_id: 'rootless' })
     const patch = {
       CRUST_DB: dbPath,
       CRUST_BE_PORT: '0',
@@ -63,6 +90,7 @@ test.skipIf(SKIP_INTEGRATION)(
       CRUST_REDACT_PATHS: '',
       HOME: home,
       CRUST_MACHINE_CONFIG: join(home, 'machine'),
+      CRUST_PACKAGE_CONFIG: resolve('runtime/config'),
       CRUST_HOME: dirname(runtime),
       CRUST_DATA_DIR: root,
     }
@@ -367,6 +395,128 @@ test.skipIf(SKIP_INTEGRATION)(
         '--',
         'continue',
       ])
+
+      // H1
+      // biome-ignore lint/plugin/no-object-mutation: the fixture's external runtime input is restored in finally
+      process.env.CRUST_HOME = dirname(runtime)
+      const colorsPath = `/api/workspaces/${encodeURIComponent(workspaces[0].label)}/colors`
+      const listingFile = join(root, 'listing.json')
+      writeFileSync(
+        listingFile,
+        JSON.stringify([
+          { key: 'activities.build.color', value: 'pink', source: 'fixture' },
+          { key: 'planners.operator.color', value: 'amber', source: 'fixture' },
+          {
+            key: 'terminal.gh-pull-request.color',
+            value: 'green',
+            source: 'fixture',
+          },
+          { key: 'lanes.code.color', value: 'teal', source: 'fixture' },
+        ]),
+      )
+      const colors = JSON.parse(
+        await request(`${colorsPath}?run=run`, 200, 'GET', undefined, false),
+      )
+      // H2
+      expect(colors).toEqual({
+        activities: {
+          build: 'pink',
+          operator: 'amber',
+          'gh-pull-request': 'green',
+        },
+        lanes: { code: 'teal' },
+        problem: '',
+      })
+      // H3
+      await request(
+        `${colorsPath}?run=%20primary%20&repository=/untrusted`,
+        200,
+      )
+      await request(`${colorsPath}?run=orphan`, 200)
+      await request(`${colorsPath}?run=rootless`, 200)
+      const calls = readFileSync(join(root, 'colors-calls.jsonl'), 'utf8')
+        .trim()
+        .split('\n')
+        .map((line) => JSON.parse(line))
+      expect(
+        calls
+          .slice(-3)
+          .map((call) => ({ ...call, cwd: realpathSync(call.cwd) })),
+      ).toEqual([
+        { args: ['config', '--json'], cwd: realpathSync(repositoryRoot) },
+        {
+          args: ['config', '--json', '--config', devNull],
+          cwd: realpathSync(root),
+        },
+        { args: ['config', '--json'], cwd: realpathSync(workspaces[0].root) },
+      ])
+      const configCalls = () =>
+        readFileSync(join(root, 'argv.jsonl'), 'utf8')
+          .trim()
+          .split('\n')
+          .map((line) => JSON.parse(line))
+          .filter((args) => args[0] === 'config').length
+      const beforeRefusals = configCalls()
+      // H4
+      expect(
+        JSON.parse(await request('/api/workspaces/absent/colors?run=run', 404)),
+      ).toEqual({ error: 'no workspace absent' })
+      expect(
+        JSON.parse(await request('/api/workspaces/absent/colors', 404)),
+      ).toEqual({ error: 'no workspace absent' })
+      // H5
+      expect(
+        JSON.parse(await request(`${colorsPath}?run=zzzzzzzz`, 404)),
+      ).toEqual({ error: 'no session zzzzzzzz' })
+      // H6
+      expect(JSON.parse(await request(colorsPath, 400))).toEqual({
+        error: RUN_REQUIRED,
+      })
+      expect(JSON.parse(await request(`${colorsPath}?run=%20`, 400))).toEqual({
+        error: RUN_REQUIRED,
+      })
+      // H7
+      expect(configCalls()).toBe(beforeRefusals)
+      // H8
+      rmSync(listingFile)
+      expect(JSON.parse(await request(`${colorsPath}?run=run`, 200))).toEqual({
+        activities: {},
+        lanes: {},
+        problem: UNREADABLE_LISTING,
+      })
+      // H9
+      // biome-ignore lint/plugin/no-object-mutation: the fixture's external runtime input is restored in finally
+      process.env.CRUST_HOME = join(root, 'missing-package')
+      expect(JSON.parse(await request(`${colorsPath}?run=run`, 200))).toEqual({
+        activities: {},
+        lanes: {},
+        problem: NO_RUNTIME,
+      })
+      // H10
+      await request(`${colorsPath}?run=run`, 404, 'POST')
+      // H11
+      expect(spawnSync('git', ['init', '--quiet', root]).status).toBe(0)
+      writeFileSync(
+        join(root, 'pi-crust.toml'),
+        '[activities.build]\ncolor = "lime"\n',
+      )
+      mkdirSync(patch.CRUST_MACHINE_CONFIG, { recursive: true })
+      writeFileSync(
+        join(patch.CRUST_MACHINE_CONFIG, 'crust.activities.toml'),
+        '[lanes.code]\ncolor = "green"\n',
+      )
+      // biome-ignore lint/plugin/no-object-mutation: the fixture's external runtime input is restored in finally
+      process.env.CRUST_HOME = resolve('.')
+      const live = JSON.parse(await request(`${colorsPath}?run=run`, 200))
+      expect(live.problem).toBe('')
+      expect(live.activities.build).toBe('lime')
+      const vanished = JSON.parse(
+        await request(`${colorsPath}?run=orphan`, 200),
+      )
+      expect(vanished.problem).toBe('')
+      expect(vanished.lanes.code).toBe('green')
+      expect(vanished.activities.build).toBeDefined()
+      expect(vanished.activities.build).not.toBe('lime')
     } finally {
       await uiServer?.stop()
       await server.stop()

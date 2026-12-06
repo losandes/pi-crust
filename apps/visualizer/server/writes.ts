@@ -105,7 +105,7 @@ export const OWN_RUNTIME = resolve(
   '..',
   'runtime',
 )
-const PROGRAM_EXTENSION = extname(import.meta.filename)
+export const PROGRAM_EXTENSION = extname(import.meta.filename)
 
 export const crustRuntime = (
   env: Readonly<Record<string, string | undefined>> = process.env,
