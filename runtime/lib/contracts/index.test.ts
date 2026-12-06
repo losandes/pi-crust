@@ -16,7 +16,7 @@ test(
   ].join(', '),
   () => {
     // given
-    const payload = { status: 'stopped', from: 'engineer', at: 'now' }
+    const payload = { status: 'stopped' as const, from: 'engineer', at: 'now' }
     // when
     const parsed = runEndFromPayload(payload)
     // then

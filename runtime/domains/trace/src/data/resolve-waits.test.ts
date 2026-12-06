@@ -14,7 +14,7 @@ for (const { label, status, expected } of [
   { label: 'end', status: undefined, expected: undefined },
   { label: 'end', status: 'running', expected: undefined },
   { label: 'approve', status: 'success', expected: undefined },
-]) {
+] as const) {
   test(
     [
       `given ${label} with status ${status}`,
