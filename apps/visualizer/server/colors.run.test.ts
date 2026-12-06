@@ -201,12 +201,12 @@ test.skipIf(SKIP_INTEGRATION)(
       expect(disabled.lanes.code).toBe('green')
       expect(disabled.activities.build).not.toBe('lime')
       expect(disabled.lanes.engineer).not.toBe('rose')
-      expect(disabled.activities.build).toBe(
+      expect(
         reference.find(({ key }) => key === 'activities.build.color')?.value,
-      )
-      expect(disabled.lanes.engineer).toBe(
+      ).toBe(disabled.activities.build)
+      expect(
         reference.find(({ key }) => key === 'lanes.engineer.color')?.value,
-      )
+      ).toBe(disabled.lanes.engineer)
       compareListing(disabled, reference)
     })
   },
