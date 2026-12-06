@@ -179,12 +179,12 @@ export const decisionOptions = (
   const end = [
     `crust resume ${runId} --decision end`,
     kind === 'delivery'
-      ? '    stop — nothing further is pushed, no pull request is opened, and the run ends as not accepted'
+      ? '    stop — nothing further is pushed, no pull request is opened, and the run ends as stopped; add --status success or --status fail to record that instead'
       : kind === 'plan'
-        ? '    stop — none of the chain runs and the run ends as not accepted'
+        ? '    stop — none of the chain runs and the run ends as stopped; add --status success or --status fail to record that instead'
         : kind === 'acceptance'
-          ? '    stop — no pull request is opened and the run ends as not accepted'
-          : '    stop — the run ends as not accepted',
+          ? '    stop — no pull request is opened and the run ends as stopped; add --status success or --status fail to record that instead'
+          : '    stop — the run ends as stopped; add --status success or --status fail to record that instead',
   ]
   if (kind === 'delivery')
     return [

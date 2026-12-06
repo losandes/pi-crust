@@ -4,8 +4,10 @@ import { openDatabase } from '../../../../../lib/sqlite'
 import { safeParseSettlement } from '../../../../../lib/typedefs'
 import {
   DECISION_LABELS,
+  RUN_END_STATUSES,
   revisesSchema,
   type TRevises,
+  type TRunEndStatus,
 } from '../../../../lib/contracts'
 
 export type TWaitDecision = Readonly<{
@@ -13,6 +15,7 @@ export type TWaitDecision = Readonly<{
   from: string
   at: string
   text: string
+  status?: TRunEndStatus | undefined
 }>
 export type TWait = Readonly<{
   kind: string
@@ -32,6 +35,7 @@ const payloadSchema = z.object({
   from: z.string().default(''),
   at: z.string().default(''),
   note: z.string().default(''),
+  status: z.unknown().optional(),
 })
 
 export const resolveWaits = (
@@ -81,6 +85,10 @@ export const resolveWaits = (
               from: payload.from,
               at: payload.at,
               text: payload.note,
+              status:
+                decision.data === 'end'
+                  ? z.enum(RUN_END_STATUSES).safeParse(payload.status).data
+                  : undefined,
             },
           ],
         },

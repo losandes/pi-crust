@@ -5,6 +5,7 @@ import {
   activityRunParams,
   EXIT,
   operatorPlanOutput,
+  RUN_END_STATUSES,
   type TDecision,
   type TRun,
 } from '../../../../lib/contracts'
@@ -23,6 +24,65 @@ import {
 import { endedReason } from './run-terminal'
 import { runWorkflow } from './run-workflow'
 import { acceptanceFixture } from './run-workflow.acceptance.test'
+
+for (const status of RUN_END_STATUSES) {
+  test.skipIf(SKIP_INTEGRATION)(
+    [
+      `given an acceptance wait`,
+      `when ended as ${status} and resumed again`,
+      `it should retain the status without work or delivery`,
+    ].join(', '),
+    async () => {
+      // given
+      using f = acceptanceFixture()
+      expect(await f.execute()).toBe(EXIT.WAITING)
+      const requests = f.requests().length
+      const rows = f.run.tracer.activityRunsFor(f.runId).length
+      const code =
+        status === 'success'
+          ? EXIT.SUCCESS
+          : status === 'fail'
+            ? EXIT.FAILED
+            : EXIT.STOPPED
+      f.run.tracer.event({
+        run_id: f.runId,
+        type: 'log',
+        name: 'developer_note',
+        payload: {
+          label: 'end',
+          status,
+          from: 'person',
+          at: 'now',
+          note: '',
+          recorded: '',
+        },
+      })
+      // when
+      const actual = await f.execute(true)
+      const state = readRunState(f.run.tracer.dbPath, f.runId)
+      // then
+      expect(actual).toBe(code)
+      expect(state?.status).toBe(status)
+      expect(state?.ended?.status).toBe(status)
+      expect(f.requests()).toHaveLength(requests)
+      expect(f.created()).toBe(0)
+      expect(
+        f.run.tracer
+          .activityRunsFor(f.runId)
+          .slice(rows)
+          .map((row) => ({ name: row.params.name, status: row.status })),
+      ).toEqual([{ name: 'gh-pull-request', status: 'cancelled' }])
+      expect(f.run.tracer.eventsNamed(f.runId, 'not_accepted')).toEqual([])
+      if (status === 'success') {
+        expect(state?.resume_from).toBeDefined()
+        await expect(f.execute(true)).rejects.toThrow('finished successfully')
+      } else expect(await f.execute(true)).toBe(code)
+      expect(readRunState(f.run.tracer.dbPath, f.runId)?.status).toBe(status)
+      expect(f.requests()).toHaveLength(requests)
+      expect(f.created()).toBe(0)
+    },
+  )
+}
 
 const record = (run: TRun, decision: TDecision, text: string) => {
   const at = '2026-12-03T15:41:07.000Z'

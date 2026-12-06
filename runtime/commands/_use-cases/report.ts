@@ -135,7 +135,8 @@ export const reportCommand = (name: 'report' | 'report-json') => {
           if (state.status === 'running') {
             return EXIT.RUNNING
           }
-          return state.status === 'success' && state.resume_from === undefined
+          return state.status === 'success' &&
+            (state.resume_from === undefined || state.ended !== undefined)
             ? EXIT.SUCCESS
             : EXIT.FAILED
         })

@@ -4,7 +4,67 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { sessionDirOf } from '../../domains/runs/index'
 import { createTracer, mutateSessionStopped } from '../../domains/trace/index'
-import { EXIT } from '../../lib/contracts/index'
+import {
+  activityRunParams,
+  EXIT,
+  RUN_END_STATUSES,
+} from '../../lib/contracts/index'
+
+for (const status of RUN_END_STATUSES) {
+  test(
+    [
+      `given a cancelled Activity and a run ended as ${status}`,
+      `when reported`,
+      `it should exit with the chosen status code`,
+    ].join(', '),
+    async () => {
+      // given
+      using f = scratch()
+      const dbPath = join(f.dir, 'crust.db')
+      const tracer = createTracer(dbPath, join(f.dir, 'events.jsonl'))
+      try {
+        tracer.sessionStart('one', 'tester', 'test')
+        tracer.activityRunUpsert({
+          activity_run_id: 'one_01_deliver',
+          run_id: 'one',
+          seq: 1,
+          params: activityRunParams({
+            name: 'deliver',
+            kind: 'code',
+            owner: 'test',
+            description: 'Deliver work',
+          }),
+          status: 'cancelled',
+          error: undefined,
+          started_at: 'before',
+          ended_at: 'now',
+        })
+        tracer.event({
+          run_id: 'one',
+          type: 'log',
+          name: 'run_ended',
+          payload: { status, from: 'person', at: 'now' },
+        })
+        if (status === 'stopped') mutateSessionStopped(dbPath)('one')
+        else tracer.sessionFinish('one', status === 'success')
+        // when
+        const actual = await main(['one', '--db', dbPath])
+        // then
+        expect(actual).toBe(
+          status === 'success'
+            ? EXIT.SUCCESS
+            : status === 'fail'
+              ? EXIT.FAILED
+              : EXIT.STOPPED,
+        )
+        expect(terminalOutput()).toContain(`ended by decision as ${status}`)
+      } finally {
+        tracer.close()
+      }
+    },
+  )
+}
+
 import { invokeDefinition } from '../../testing/definition-fixture.test'
 import { SKIP_INTEGRATION } from '../../testing/integration'
 import {

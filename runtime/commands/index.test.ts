@@ -83,7 +83,9 @@ const value = (name: string, command: string) =>
             ? 'work=test/model'
             : name === 'age'
               ? '14d'
-              : 'value'
+              : name === 'status'
+                ? 'stopped'
+                : 'value'
 for (const command of COMMANDS) {
   const required = Object.entries(command.args.spec).flatMap(([name, arg]) =>
     arg.kind === 'positional' && !arg.schema.safeParse(undefined).success

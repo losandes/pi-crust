@@ -1,5 +1,30 @@
 import { expect, test } from 'bun:test'
-import { EXIT, RUN_STOPPED_EVENT, runStopFromPayload } from './index'
+import {
+  EXIT,
+  RUN_END_STATUSES,
+  RUN_ENDED_EVENT,
+  RUN_STOPPED_EVENT,
+  runEndFromPayload,
+  runStopFromPayload,
+} from './index'
+
+test(
+  [
+    'given the public end contract',
+    'when imported',
+    'it should expose statuses and parsing',
+  ].join(', '),
+  () => {
+    // given
+    const payload = { status: 'stopped' as const, from: 'engineer', at: 'now' }
+    // when
+    const parsed = runEndFromPayload(payload)
+    // then
+    expect(parsed).toEqual(payload)
+    expect(RUN_ENDED_EVENT).toBe('run_ended')
+    expect(RUN_END_STATUSES).toEqual(['success', 'fail', 'stopped'])
+  },
+)
 
 test(
   [

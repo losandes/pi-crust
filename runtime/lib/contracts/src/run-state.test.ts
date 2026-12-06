@@ -1,5 +1,47 @@
 import { expect, test } from 'bun:test'
-import { EXIT, runStopFromPayload } from './run-state'
+import {
+  EXIT,
+  RUN_END_STATUSES,
+  runEndFromPayload,
+  runStopFromPayload,
+} from './run-state'
+
+for (const status of RUN_END_STATUSES) {
+  test(
+    [
+      `given an end as ${status}`,
+      `when parsed`,
+      `it should retain the decision`,
+    ].join(', '),
+    () => {
+      // given
+      const payload = { status, from: 'engineer', at: 'now' }
+      // when
+      const parsed = runEndFromPayload(payload)
+      // then
+      expect(parsed).toEqual(payload)
+    },
+  )
+}
+for (const payload of [
+  { status: 'running', from: 'engineer', at: 'now' },
+  { status: 'stopped', at: 'now' },
+]) {
+  test(
+    [
+      `given an invalid end ${JSON.stringify(payload)}`,
+      `when parsed`,
+      `it should return undefined`,
+    ].join(', '),
+    () => {
+      // given
+      // when
+      const parsed = runEndFromPayload(payload)
+      // then
+      expect(parsed).toBeUndefined()
+    },
+  )
+}
 
 for (const cause of ['abort', 'SIGTERM', 'SIGINT'] as const) {
   test(

@@ -81,7 +81,7 @@ The gate event payload carries `activity_run_id` too, so the `gate_results` tabl
 
 **Engineer actions appear as instant blocks in the engineer row.** A `log` event named `engineer_action` carries `{action, text, activity, from, at}`, where new command actions are `approve`, `answer`, `reject`, `end`, `resume`, `amend` and `message`; the visualizer also keeps reading historical `steer` and `abort` markers, and `started_at` equals `at`. A reject action's `activity` names the activity that revises, and its engineer block shows the send-back mark `↶`. A resumed run records the event at start after accepting the resume; `amend` records it when accepted on a stopped run. `message` records it immediately with an additional `kind` (`steer`, `follow-up` or `abort`), because its recipient is already running. The session directory's `engineer-action.json` carries the action from the entry point to the resumed run and is deleted when read; a retained file is ignored if its action and timestamp were already recorded or it predates the run's last stop. These events add no Activity Run rows.
 
-**Standing text has one attributed record.** Each `developer_note` event carries `{label, note, from, at, recorded}`. Labels are `note`, `answer`, `approve`, `end`, `amend` and `reject`. `note` is the trimmed text, `from` names the engineer, `at` is the full UTC timestamp, and `recorded` is the absolute path of the append-only `steering.md`. A decision without text still records one event with empty `note` and `recorded`, but appends no entry. Decision events settle the preceding `human_gate_open` by insertion order, never a later wait. Live-agent messages do not enter this standing record. An acceptance `human_gate_open` payload carries `revises` when a single writer can be named: `{activity, run, reviews}` records the writer, its revise Activity Run name and the review group. Older or unidentifiable waits carry no target and refuse reject.
+**Standing text has one attributed record.** Each `developer_note` event carries `{label, note, from, at, recorded}`. Labels are `note`, `answer`, `approve`, `end`, `amend` and `reject`. `note` is the trimmed text, `from` names the engineer, `at` is the full UTC timestamp, and `recorded` is the absolute path of the append-only `steering.md`. A decision without text still records one event with empty `note` and `recorded`, but appends no entry. Decision events settle the preceding `human_gate_open` by insertion order, never a later wait. Live-agent messages do not enter this standing record. An acceptance `human_gate_open` payload carries `revises` when a single writer can be named: `{activity, run, reviews}` records the writer, its revise Activity Run name and the review group. Older or unidentifiable waits carry no target and refuse reject. An `end` decision's event also carries `status` — `success`, `fail` or `stopped` — the status the run is recorded with. An `end` event without it was recorded before the field existed and ends the run as `fail`.
 
 `data/pi-agent.ts` tails pi's JSONL stdout, and the tracer inserts events while the agent is working. Consumers poll the trace to render live progress.
 
@@ -170,6 +170,8 @@ agent_sessions (                   -- the queryable mirror of agent_map.json
 
 The `run_stopped` log event carries `{cause, from, at, signalled, killed, survivors}`; `cause` is `abort`, `SIGTERM` or `SIGINT`, and the counts describe descendant termination. An abort also records an `engineer_action` with `action: 'abort'`, identifying who requested it and when. The visualizer waits for the verdict: `stopped`, or `not_effective` with a reason. Every ineffective request records an `abort_not_effective` log event carrying `{from, at, reason}`.
 
+The `run_ended` log event carries `{status, from, at}` and is written when a person's `end` decision finalizes the run: `status` is the status the session is recorded with, and `from` and `at` are the decision's. Ending by decision writes no `run_stopped`, `not_accepted` or `activity_runs_failed` event, starts no Activity and delivers nothing, and the chosen status is not checked against the run's Activity Runs.
+
 A stored `running` run whose recorded run process is dead is presented as `fail` by the visualizer and `crust report`, without changing the database. Its end time is its last event's time, falling back to the session start, and open Activity Runs are presented as failed. A run with no recorded run process is left as stored.
 
 **Derived, never stored:** activity run durations (`ended_at − started_at`), session activity run-progress (query `activity-runs` by `run_id`), lane layout (`kind` + `owner`).
@@ -210,14 +212,14 @@ No `run-id` means the most recent session in the whole shared trace. `--db` wins
 
 Exit codes, because an agent will branch on them:
 
-| Code | Means                                                |
-| ---- | ---------------------------------------------------- |
-| `0`  | the run succeeded and has no unfinished activity run |
-| `1`  | it failed, or it is incomplete                       |
-| `2`  | no such session, or a usage error                    |
-| `3`  | it is waiting for a person                           |
-| `4`  | it is still running                                  |
-| `5`  | it was stopped                                       |
+| Code | Means                                                                                    |
+| ---- | ---------------------------------------------------------------------------------------- |
+| `0`  | the run succeeded and has no unfinished activity run, or a person ended it as `success`  |
+| `1`  | it failed, or it is incomplete, or a person ended it as `fail`                           |
+| `2`  | no such session, or a usage error                                                        |
+| `3`  | it is waiting for a person                                                               |
+| `4`  | it is still running                                                                      |
+| `5`  | it was stopped — by an abort, a signal, or a person's `end` decision recorded as stopped |
 
 ### `TRunState` — the JSON contract
 
@@ -273,9 +275,11 @@ These fields carry the report's state:
 - **`warnings`** — what the run saw and could not attribute, read back from its own `tree_warning` events. `unexpected` is a path that changed during an Activity Run which was not already dirty and which the Activity did not report; `overstep` is a path outside what the Activity declared it writes; `refusal` is a tool call the path policy governed; `uncommitted` is a refused or timed-out commit — an unanswered signing prompt, a hook that exits non-zero. A `recovered` record on that same channel means a previously refused commit landed or nothing was left to commit. Reported warnings omit every `recovered` record and drop an `uncommitted` warning when a later `uncommitted` or `recovered` entry names at least one of its Activities; other kinds are untouched. Warnings do not stop the chain, except that an `uncommitted` warning still outstanding at delivery stops the run `waiting` before anything is pushed. None of the work was undone — pi-crust cannot tell an agent's write from a developer's save in the same branch, so it names what it saw and leaves the tree alone. Empty for a run that saw nothing still worth saying.
 - **`logs[].name`** — the event name, not just the payload. The console echoes every printed line as a `log` too, so a code activity run files its verdict under `step_result` and replay asks for it by that name. "The activity run's last log" is usually a human sentence.
 
-`stopped` holds the last valid `run_stopped` payload when the stored status is `stopped`. The plain report prints `stopped: abort requested by <from> at <at>` or `stopped: <signal> at <at>` below the status, and keeps the resume command. Earlier successful Activities are not repeated on resume, and an earlier inbox abort does not stop the resumed process again.
+`stopped` holds the last valid `run_stopped` payload when the stored status is `stopped` and no `run_ended` event follows it. The plain report prints `stopped: abort requested by <from> at <at>` or `stopped: <signal> at <at>` below the status, and keeps the resume command. Earlier successful Activities are not repeated on resume, and an earlier inbox abort does not stop the resumed process again.
 
-`stopped`, `error`, `ended_at`, `started_at` and `resume_from` are omitted when absent — `JSON.stringify` drops undefined keys. Read them as optional.
+`ended` holds the last `run_ended` payload — `{status, from, at}` — when a person's `end` decision finalized the run: no `run_stopped` event follows it and its `status` is the stored status. `crust resume <run-id> --decision end` records `stopped` unless `--status success|fail|stopped` names another status, and `--status` is accepted only with `--decision end`. The plain report prints `ended: decision by <from> at <at>` below the status and closes with `ended by decision as <status> — nothing to resume` in place of the resume command. A run ended as `stopped` has `ended` and no `stopped`. `resume_from` and `resumable` are computed as for any other run, so a run ended as `success` can carry a `resume_from`; the report still exits `0` for it.
+
+`stopped`, `ended`, `error`, `ended_at`, `started_at` and `resume_from` are omitted when absent — `JSON.stringify` drops undefined keys. Read them as optional.
 
 `--resume` reads this same function (`readRunState`). There is one answer to "what is already done", and both callers read it, so the report and the resumed run cannot disagree.
 

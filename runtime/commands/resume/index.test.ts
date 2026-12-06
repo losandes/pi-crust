@@ -9,7 +9,7 @@ import {
 import { join } from 'node:path'
 import { ENGINEER_ACTION_FILENAME } from '../../../lib/engineer-actions/index'
 import { resumeRecordedRun } from '../../domains/runs'
-import { createTracer } from '../../domains/trace'
+import { createTracer, readRunState } from '../../domains/trace'
 import type { TRevises } from '../../lib/contracts'
 import {
   configurationFixture,
@@ -22,7 +22,157 @@ import {
   silenceTerminal,
 } from '../../testing/terminal-capture'
 import { tokenRepo } from '../../testing/token-repo'
+import { renderEntry } from '../_args/render-usage'
 import { resumeCommand } from './index'
+
+for (const { kind, argv, message } of [
+  {
+    kind: 'acceptance',
+    argv: ['--decision', 'end', '--status', 'running'],
+    message: '--status must be success, fail or stopped',
+  },
+  {
+    kind: 'escalated',
+    argv: ['--decision', 'approve', '--status', 'success'],
+    message: '--status applies only with --decision end',
+  },
+  {
+    kind: 'escalated',
+    argv: ['--decision', 'answer', 'words', '--status', 'success'],
+    message: '--status applies only with --decision end',
+  },
+  {
+    kind: 'escalated',
+    argv: ['--decision', 'reject', 'words', '--status', 'success'],
+    message: '--status applies only with --decision end',
+  },
+  {
+    kind: 'delivery',
+    argv: ['--status', 'success'],
+    message: '--status applies only with --decision end',
+  },
+]) {
+  test(
+    [
+      `given a ${kind} wait`,
+      `when refusing ${argv.join(' ')}`,
+      `it should leave the run waiting without a decision`,
+    ].join(', '),
+    async () => {
+      // given
+      using f = stoppedFixture(kind)
+      let resumed = false
+      const command = resumeCommand({
+        engineer: () => 'person',
+        resume: () => {
+          resumed = true
+          return { started: true, command: 'fixture', reason: '' }
+        },
+      })
+      // when
+      const actual = await runDefinition(command, f.ports)(['one', ...argv])
+      // then
+      expect(actual.code).toBe(2)
+      expect(actual.warned.join('\n')).toContain(message)
+      expect(f.tracer.eventsNamed('one', 'developer_note')).toEqual([])
+      expect(existsSync(join(f.runDir, ENGINEER_ACTION_FILENAME))).toBe(false)
+      expect(resumed).toBe(false)
+      expect(readRunState(f.tracer.dbPath, 'one')?.status).toBe('waiting')
+    },
+  )
+}
+
+for (const status of [undefined, 'success', 'fail', 'stopped'] as const) {
+  test(
+    [
+      `given an acceptance wait`,
+      `when ending with status ${status}`,
+      `it should persist ${status ?? 'stopped'} and propagate the attached exit code`,
+    ].join(', '),
+    async () => {
+      // given
+      using f = stoppedFixture('acceptance')
+      const finalStatus = status ?? 'stopped'
+      const code =
+        finalStatus === 'success' ? 0 : finalStatus === 'fail' ? 1 : 5
+      const command = resumeCommand({
+        engineer: () => 'person',
+        resume: () => ({
+          started: true,
+          command: 'fixture',
+          reason: '',
+          finished: Promise.resolve(code),
+        }),
+      })
+      // when
+      const actual = await runDefinition(
+        command,
+        f.ports,
+      )([
+        'one',
+        '--decision',
+        'end',
+        ...(status === undefined ? [] : ['--status', status]),
+      ])
+      // then
+      expect(actual.code).toBe(code)
+      expect(f.tracer.eventsNamed('one', 'developer_note')).toEqual([
+        expect.objectContaining({ label: 'end', status: finalStatus }),
+      ])
+    },
+  )
+}
+
+test(
+  [
+    'given an acceptance wait',
+    'when approving',
+    'it should record no end status',
+  ].join(', '),
+  async () => {
+    // given
+    using f = stoppedFixture('acceptance')
+    const command = resumeCommand({
+      engineer: () => 'person',
+      resume: () => ({ started: true, command: 'fixture', reason: '' }),
+    })
+    // when
+    const actual = await runDefinition(
+      command,
+      f.ports,
+    )(['one', '--decision', 'approve'])
+    // then
+    expect(actual.code).toBe(0)
+    expect(
+      f.tracer.eventsNamed('one', 'developer_note').at(-1),
+    ).not.toHaveProperty('status')
+  },
+)
+
+test(
+  [
+    'given resume help',
+    'when rendered',
+    'it should explain the status flag and its constraint',
+  ].join(', '),
+  () => {
+    // given
+    const command = resumeCommand({
+      engineer: () => 'person',
+      resume: () => ({ started: false, command: '', reason: '' }),
+    })
+    // when
+    const actual = renderEntry(command).join('\n')
+    // then
+    expect(actual).toContain('--status success|fail|stopped')
+    expect(actual).toContain(
+      'continue or end a waiting run; end records the run as stopped unless --status names another status',
+    )
+    expect(actual).toContain(
+      'the status an ended run is recorded with; accepted only with --decision end, where it defaults to stopped',
+    )
+  },
+)
 
 const stoppedFixture = (kind: string, waiting = true, revises?: TRevises) => {
   const f = configurationFixture()

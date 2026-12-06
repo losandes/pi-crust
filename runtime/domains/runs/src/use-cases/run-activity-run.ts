@@ -12,8 +12,9 @@ import type {
   TActivityRunHandle,
   TActivityRunParams,
   TRun,
+  TRunEnd,
 } from '../../../../lib/contracts'
-import { EXIT } from '../../../../lib/contracts'
+import { EXIT, RUN_ENDED_EVENT } from '../../../../lib/contracts'
 import { monotonicMs, nowIso } from '../../../../lib/system'
 import {
   changed,
@@ -25,7 +26,7 @@ import {
   snapshotHandoff,
   unlockArtifacts,
 } from '../../../handoff'
-import { resolveWaits } from '../../../trace'
+import { mutateSessionStopped, resolveWaits } from '../../../trace'
 import { decisionOptions } from './human-gate'
 import { supersedeReplacedAttempts } from './supersede-replaced-attempts'
 
@@ -330,6 +331,26 @@ export const finishWaiting = (run: TRun, requestPath: string): number => {
     ...decisionOptions(run.runId, wait),
   ])
   return EXIT.WAITING
+}
+
+export const finishEnded = (run: TRun, end: TRunEnd): number => {
+  supersedeReplacedAttempts(run)
+  run.tracer.event({
+    run_id: run.runId,
+    activity_run_id: '',
+    type: 'log',
+    name: RUN_ENDED_EVENT,
+    payload: { status: end.status, from: end.from, at: end.at },
+  })
+  run.console.note(`ended as ${end.status} by ${end.from}`)
+  if (end.status === 'stopped') {
+    mutateSessionStopped(run.tracer.dbPath)(run.runId)
+    return EXIT.STOPPED
+  }
+  const ok = end.status === 'success'
+  run.tracer.sessionFinish(run.runId, ok)
+  run.console.sessionFinished(ok, run.tokens(), run.cost(), run.tracer.dbPath)
+  return ok ? EXIT.SUCCESS : EXIT.FAILED
 }
 
 export const finish = (run: TRun, params: TFinishParams = {}): number => {

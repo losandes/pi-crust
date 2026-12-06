@@ -12,12 +12,120 @@ import type {
 } from '../../../../lib/contracts'
 import {
   activityRunParams,
+  RUN_END_STATUSES,
   WARNING_EVENT,
   warningPayload,
 } from '../../../../lib/contracts'
 import { mutateSessionStopped } from '../data/mutate-session-stopped'
 import { createTracer } from '../data/trace-db'
 import { latestLogPayload, readRunState } from './read-run-state'
+
+for (const status of RUN_END_STATUSES) {
+  test(
+    [
+      `given a run ended as ${status}`,
+      `when read`,
+      `it should expose the decision and no stop`,
+    ].join(', '),
+    () => {
+      // given
+      const dir = scratch()
+      const dbPath = join(dir, 'crust.db')
+      const tracer = createTracer(dbPath, join(dir, 'events.jsonl'))
+      const end = { status, from: 'person', at: 'now' }
+      try {
+        tracer.sessionStart('one', 'tester', 'test')
+        tracer.event({
+          run_id: 'one',
+          type: 'log',
+          name: 'run_ended',
+          payload: end,
+        })
+        if (status === 'stopped') mutateSessionStopped(dbPath)('one')
+        else tracer.sessionFinish('one', status === 'success')
+        // when
+        const actual = readRunState(dbPath, 'one')
+        // then
+        expect(actual?.status).toBe(status)
+        expect(actual?.ended).toEqual(end)
+        expect(actual?.stopped).toBeUndefined()
+      } finally {
+        tracer.close()
+        rmSync(dir, { recursive: true, force: true })
+      }
+    },
+  )
+}
+
+for (const order of [
+  'abort-then-end',
+  'end-then-signal',
+  'end-then-restart',
+] as const) {
+  test(
+    [
+      `given ${order}`,
+      `when reading the run`,
+      `it should expose only the latest finalization`,
+    ].join(', '),
+    () => {
+      // given
+      const dir = scratch()
+      const dbPath = join(dir, 'crust.db')
+      const tracer = createTracer(dbPath, join(dir, 'events.jsonl'))
+      const stop = (cause: 'abort' | 'SIGINT') => {
+        tracer.event({
+          run_id: 'one',
+          type: 'log',
+          name: 'run_stopped',
+          payload: {
+            cause,
+            from: 'person',
+            at: 'earlier',
+            signalled: 0,
+            killed: 0,
+            survivors: [],
+          },
+        })
+        mutateSessionStopped(dbPath)('one')
+      }
+      try {
+        tracer.sessionStart('one', 'tester', 'test')
+        if (order === 'abort-then-end') {
+          stop('abort')
+          tracer.sessionStart('one', 'tester', 'test')
+        }
+        const status = order === 'end-then-restart' ? 'success' : 'stopped'
+        tracer.event({
+          run_id: 'one',
+          type: 'log',
+          name: 'run_ended',
+          payload: { status, from: 'person', at: 'now' },
+        })
+        if (status === 'stopped') mutateSessionStopped(dbPath)('one')
+        else tracer.sessionFinish('one', true)
+        if (order === 'end-then-signal') stop('SIGINT')
+        if (order === 'end-then-restart')
+          tracer.sessionStart('one', 'tester', 'test')
+        // when
+        const actual = readRunState(dbPath, 'one')
+        // then
+        if (order === 'abort-then-end') {
+          expect(actual?.status).toBe('stopped')
+          expect(actual?.ended?.status).toBe('stopped')
+          expect(actual?.stopped).toBeUndefined()
+        } else {
+          expect(actual?.ended).toBeUndefined()
+          if (order === 'end-then-signal')
+            expect(actual?.stopped?.cause).toBe('SIGINT')
+        }
+      } finally {
+        tracer.close()
+        rmSync(dir, { recursive: true, force: true })
+      }
+    },
+  )
+}
 
 const scratch = (): string => mkdtempSync(join(tmpdir(), 'crust-run-state-'))
 
