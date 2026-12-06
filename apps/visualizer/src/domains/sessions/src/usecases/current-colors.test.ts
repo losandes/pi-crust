@@ -122,12 +122,18 @@ for (const { name, sessions, expected } of [
   )
 }
 
-for (const { name, colors, expected } of [
+const colorLookupCases: readonly Readonly<{
+  name: string
+  colors: Readonly<Record<string, string>>
+  expected: string | undefined
+}>[] = [
   { name: 'build', colors: { build: ' lime ' }, expected: 'lime' },
   { name: 'missing', colors: {}, expected: undefined },
   { name: 'blank', colors: { blank: '  ' }, expected: undefined },
   { name: 'constructor', colors: {}, expected: undefined },
-] as const) {
+]
+
+for (const { name, colors, expected } of colorLookupCases) {
   test(
     [
       `given a colour lookup for ${name}`,
