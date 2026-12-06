@@ -28,12 +28,16 @@ export const colorKeyOf = (session: TColorSubject): string => {
 export const colorRequestsOf = (
   sessions: readonly TColorSubject[],
 ): readonly TColorRequest[] => {
-  const seen = new Set<string>()
-  return sessions.flatMap((session) => {
-    if (!(session.workspace.trim() && session.run_id.trim())) return []
-    const key = colorKeyOf(session)
-    if (seen.has(key)) return []
-    seen.add(key)
-    return [{ key, workspace: session.workspace, runId: session.run_id }]
-  })
+  const requests = sessions
+    .filter((session) => session.workspace.trim() && session.run_id.trim())
+    .map((session) => ({
+      key: colorKeyOf(session),
+      workspace: session.workspace,
+      runId: session.run_id,
+    }))
+  return requests.filter(
+    (request, index) =>
+      requests.findIndex((candidate) => candidate.key === request.key) ===
+      index,
+  )
 }
