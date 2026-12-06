@@ -3,8 +3,56 @@ import { GlobalRegistrator } from '@happy-dom/global-registrator'
 import { act, type ComponentProps } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { EventRow } from '@/domains/events'
+import { AGENT_ROLES, paletteColor } from '@/lib/palette'
 import type { SessionSummary } from '../typedefs/session'
 import { createSessionCard } from './SessionCard'
+
+for (const { name, currentColors, owner, expected } of [
+  {
+    name: 'current over recorded',
+    currentColors: { agent0: 'lime' },
+    owner: 'agent0',
+    expected: 'rgb(var(--lime-rgb))',
+  },
+  {
+    name: 'recorded without current',
+    currentColors: {},
+    owner: 'agent0',
+    expected: 'rgb(0 170 255)',
+  },
+  {
+    name: 'position without either',
+    currentColors: {},
+    owner: 'agent1',
+    expected: paletteColor(AGENT_ROLES[1]),
+  },
+] as const) {
+  test(
+    [
+      `given a finished card with ${name} @SC3`,
+      'when rendering its Activity row',
+      'it should show the first available colour',
+    ].join(', '),
+    async () => {
+      // given
+      const session = { ...fixture(), status: 'success' as const }
+      // when
+      await withCard(
+        session,
+        [],
+        false,
+        (container) => {
+          // then
+          const label = [
+            ...container.querySelectorAll<HTMLSpanElement>('span[title]'),
+          ].find((span) => span.textContent === owner)
+          expect(label?.style.color).toBe(expected)
+        },
+        currentColors,
+      )
+    },
+  )
+}
 
 const Dots: Parameters<typeof createSessionCard>[0]['ActivityRunDots'] = ({
   activityRuns,
@@ -286,6 +334,7 @@ const withCard = async (
     archived: Mock<(id: string) => void>,
     problems: Mock<(problem: string) => void>,
   ) => Promise<void> | void,
+  currentColors: Readonly<Record<string, string>> = {},
 ) => {
   GlobalRegistrator.register()
   const archived = mock((_id: string) => {})
@@ -320,6 +369,7 @@ const withCard = async (
     session,
     nowMs: NOW,
     workspaceRole: 'blue',
+    currentColors,
     onArchived: archived,
     onRefused: problems,
   }

@@ -8,6 +8,7 @@ import { paletteColor } from '@/lib/palette'
 import { hrefFor } from '@/lib/router'
 import type { archiveSession as liveArchiveSession } from '../io/send-archive-session'
 import type { SessionSummary } from '../typedefs/session'
+import { currentColorOf } from '../usecases/current-colors'
 import { resolveBranchLabel } from '../usecases/resolve-branch-label'
 import { resolveRepositoryLabel } from '../usecases/resolve-repository-label'
 import type { useCardEvents as liveUseCardEvents } from '../usecases/use-card-events'
@@ -56,6 +57,7 @@ export const createSessionCard =
     session,
     nowMs,
     workspaceRole,
+    currentColors,
     onArchived,
     onRefused,
   }: Readonly<{
@@ -63,6 +65,8 @@ export const createSessionCard =
     nowMs: number
     /** The colour this run's working tree wears: the role the tree filter gives it. */
     workspaceRole: string
+    /** The Activity colours configuration currently gives, by name. */
+    currentColors: Readonly<Record<string, string>>
     /** Called with the id to drop, or '' when the write failed and a re-sync is needed. */
     onArchived: (runId: string) => void
     /** A refused write, in words — the list shows it with somewhere to fix it. */
@@ -170,15 +174,22 @@ export const createSessionCard =
       }
 
       /*
-       * /api/sessions embeds agents so the labels can use config colours with no
-       * extra request; historical sessions return color null → fallback palette.
+       * /api/sessions embeds agents so rows have the run's recorded colours
+       * without a request per card; current colours arrive in currentColors.
        */
       return owners.map((owner, index) => {
         const info = (session.agents ?? []).find((a) => a.agent === owner)
         const dots = byOwner.get(owner) ?? []
         return {
           owner,
-          color: agentColor(info?.color, null, index),
+          color: agentColor(
+            {
+              current: currentColorOf(currentColors, owner),
+              recorded: info?.color ?? undefined,
+              announced: undefined,
+            },
+            index,
+          ),
           title: info?.model ? `${owner} ${info.model}` : owner,
           dots: running
             ? dots.map((dot) =>
@@ -187,7 +198,14 @@ export const createSessionCard =
             : dots,
         }
       })
-    }, [session.activityRuns, session.agents, events, range, running])
+    }, [
+      session.activityRuns,
+      session.agents,
+      events,
+      range,
+      running,
+      currentColors,
+    ])
 
     const durationMs = useMemo(() => {
       const start = ts(session.started_at)

@@ -157,7 +157,7 @@ Set lane colours in the package or machine `crust.activities.toml`, or in the re
 color = "green"
 ```
 
-The visualizer's trace view does not read these settings yet.
+The visualizer's trace view shows the engineer and code lanes in the colours configuration currently gives them. See "The visualizer shows current colours" below.
 
 ## Prompts
 
@@ -413,6 +413,14 @@ At `before` and `deliver`, selection covers every repository path observed to ch
 At `after`, only Activities whose paths the failed task selected run again, with their own Unit's entry context and task feedback. Unselected siblings do not rerun. Each retry must pass its output checks and `change` tasks before `after` is evaluated again. Both `before` and `after` match canonical Activity names or aliases and Planner names; undefined names fail configuration loading with the task, missing name, defined Activities and definition-file locations. Terminal Activities run outside stages and cannot be named by these triggers; use `on = "deliver"` instead. Neither trigger fires inside the revise loop's nested folds.
 
 Resuming re-evaluates `deliver`; no persisted pass permits delivery without verification. `before` does not judge a stage entered entirely by replay, while `after` still evaluates its recorded paths. After a person accepts a previously rejected run, a failing `deliver` ends the run failed rather than returning automatically; repair the failure and resume again. A refused commit remains a warning retried at delivery, never task feedback, and uncommitted observed work is still verified.
+
+## The visualizer shows current colours
+
+The visualizer shows the colours of Activities, Planners, terminal Activities and the engineer and code lanes as configuration currently gives them, in a run's trace view and on the sessions list. This includes runs that finished before a colour was changed. Each run is coloured from the configuration of its own repository, read in the environment of the visualizer's server.
+
+The colour a run recorded is the backup. It is used when configuration currently gives that Activity no colour, for example because the Activity was removed, and when the current colours cannot be determined. With no recorded colour either, the lane takes a role by position. The engineer and code lanes fall back to `amber` and `teal`.
+
+A colour change appears when the page is reloaded. The visualizer's server does not need to be restarted.
 
 ## Agent colours are theme roles
 

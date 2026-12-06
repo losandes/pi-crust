@@ -81,6 +81,7 @@ const mount = (
   if (!el) return
   createRoot(el).render(
     <SessionCard
+      currentColors={{}}
       session={cardSession}
       nowMs={now}
       workspaceRole={workspaceRole}
@@ -100,6 +101,7 @@ for (const variant of ['regression', 'success'] as const) {
   if (parent)
     createRoot(parent).render(
       <Component
+        currentColors={{}}
         session={
           variant === 'regression'
             ? {

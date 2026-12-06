@@ -527,7 +527,8 @@ export const createTracer = (
     },
 
     /**
-     * The agent's config row is the source of truth for its label and color.
+     * Records the label and colour the agent had when it ran. The visualizer
+     * shows the colour configuration currently gives first, with this as backup.
      *
      * Context is carried here rather than derived from events because the lane
      * wants one number per agent — the latest — and a session that runs the

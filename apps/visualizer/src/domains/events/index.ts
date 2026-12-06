@@ -16,4 +16,5 @@ export {
   parseAgentStart,
   parsePayload,
   parseToolCall,
+  type TAgentColors,
 } from './src/usecases/events'

@@ -36,9 +36,16 @@ import { axisTicks, fmtDate, payloadOk, ts } from '@/lib/format'
 import { modelIcon, modelName } from '@/lib/models'
 import { paletteColor } from '@/lib/palette'
 import { navigate } from '@/lib/router'
+import { NO_COLORS } from '../typedefs/current-colors'
+import {
+  colorKeyOf,
+  colorRequestsOf,
+  currentColorOf,
+} from '../usecases/current-colors'
 import { runNoticesOf } from '../usecases/notices'
 import { resolveBranchLabel } from '../usecases/resolve-branch-label'
 import { resolveRepositoryLabel } from '../usecases/resolve-repository-label'
+import type { TUseCurrentColors } from '../usecases/use-current-colors'
 import type { TTrace } from '../usecases/use-trace'
 import {
   blockLayout,
@@ -56,9 +63,8 @@ import { FailedAttemptNotice } from './FailedAttemptNotice'
 import { RegressionNotice } from './RegressionNotice'
 import { RunNotices } from './RunNotices'
 
-// The two lanes nobody configures: the request itself, and the code activityRuns
-// that run without an agent. Roles like every other lane, so they re-theme
-// with the rest rather than staying dark-theme amber on a white page.
+// Configured by [lanes.engineer] and [lanes.code]. These last-resort roles
+// match the shipped defaults when current colours could not be obtained.
 const ENGINEER_COLOR = 'amber'
 const CODE_COLOR = 'teal'
 
@@ -157,6 +163,7 @@ const startsByOwner = (
 
 export type TSessionTraceDeps = Readonly<{
   useTrace: (runId: string, workspace?: string) => TTrace
+  useCurrentColors: TUseCurrentColors
   ActivityRunDetail: ComponentType<ComponentProps<typeof LiveActivityRunDetail>>
   DecisionRequest: ComponentType<ComponentProps<typeof LiveDecisionRequest>>
   SessionContext: ComponentType<ComponentProps<typeof LiveSessionContext>>
@@ -168,6 +175,7 @@ export type TSessionTraceDeps = Readonly<{
 export const createSessionTrace =
   ({
     useTrace,
+    useCurrentColors,
     ActivityRunDetail,
     DecisionRequest,
     SessionContext,
@@ -187,6 +195,13 @@ export const createSessionTrace =
   }>) => {
     const trace = useTrace(runId, workspace)
     const { session, handoffDir, activityRuns, agents, events, nowMs } = trace
+    const answers = useCurrentColors(
+      colorRequestsOf(session === undefined ? [] : [session]),
+    )
+    const colours =
+      session === undefined
+        ? NO_COLORS
+        : (answers.get(colorKeyOf(session)) ?? NO_COLORS)
     const regressions = useMemo(
       () => deriveRegressions(trace.envelopes),
       [trace.envelopes],
@@ -252,7 +267,7 @@ export const createSessionTrace =
         model: undefined,
         context: undefined,
         metaLines: ['engineer'],
-        color: ENGINEER_COLOR,
+        color: currentColorOf(colours.lanes, 'engineer') ?? ENGINEER_COLOR,
         kind: 'engineer',
         activityRuns: chartRuns.filter((p) => p.kind === 'engineer'),
       }
@@ -266,7 +281,7 @@ export const createSessionTrace =
                 model: undefined,
                 context: undefined,
                 metaLines: ['workspace'],
-                color: CODE_COLOR,
+                color: currentColorOf(colours.lanes, 'code') ?? CODE_COLOR,
                 kind: 'code',
                 activityRuns: codeActivityRuns,
               },
@@ -284,7 +299,14 @@ export const createSessionTrace =
           label: owner,
           context: laneContext(info?.context_tokens, info?.context_window),
           metaLines: [],
-          color: agentColor(info?.color, start?.color, index),
+          color: agentColor(
+            {
+              current: currentColorOf(colours.activities, owner),
+              recorded: info?.color ?? undefined,
+              announced: start?.color,
+            },
+            index,
+          ),
           kind: 'agent',
           activityRuns: chartRuns.filter(
             (p) => p.kind === 'agent' && p.owner === owner,
@@ -293,7 +315,7 @@ export const createSessionTrace =
       })
 
       return [engineerLane, ...codeLane, ...agentLanes]
-    }, [activityRuns, chartRuns, agents, events, session?.engineer])
+    }, [activityRuns, chartRuns, agents, events, session?.engineer, colours])
 
     const range = useMemo(
       () =>

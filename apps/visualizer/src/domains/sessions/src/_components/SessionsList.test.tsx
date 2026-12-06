@@ -1,4 +1,4 @@
-import { expect, spyOn, test } from 'bun:test'
+import { expect, mock, spyOn, test } from 'bun:test'
 import { GlobalRegistrator } from '@happy-dom/global-registrator'
 import { act, type ComponentProps } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -6,9 +6,137 @@ import { ActivityRunDots } from '@/domains/activity-runs/trace'
 import { PollIntervalContext } from '@/lib/polling'
 import type { fetchSessions } from '../io/fetch-sessions'
 import { FILTER_STORAGE_KEY } from '../state/filters-store'
+import {
+  NO_COLORS,
+  noColors,
+  type TCurrentColors,
+} from '../typedefs/current-colors'
 import type { SessionSummary } from '../typedefs/session'
+import {
+  createUseCurrentColors,
+  type TUseCurrentColors,
+} from '../usecases/use-current-colors'
 import { createSessionCard } from './SessionCard'
 import { createSessionsList } from './SessionsList'
+
+test(
+  [
+    'given two repositories with different build colours @SC6',
+    'when opening the sessions list',
+    'it should pass each repository answer to its own card',
+  ].join(', '),
+  async () => {
+    // given
+    const rows = [
+      fixture('one', '/first', 'first'),
+      fixture('two', '/second', 'second'),
+    ]
+    const fetchColors = mock(async (_workspace: string, runId: string) => ({
+      ...NO_COLORS,
+      activities: { build: runId === 'one' ? 'lime' : 'rose' },
+    }))
+    await withList(async (container, mount) => {
+      // when
+      await mount(async () => rows, createUseCurrentColors(fetchColors))
+      await waitFor(
+        () =>
+          container
+            .querySelector('[data-card="two"]')
+            ?.getAttribute('data-colors') === JSON.stringify({ build: 'rose' }),
+      )
+      // then
+      expect(
+        container
+          .querySelector('[data-card="one"]')
+          ?.getAttribute('data-colors'),
+      ).toBe(JSON.stringify({ build: 'lime' }))
+      expect(fetchColors.mock.calls).toEqual([
+        ['one', 'one'],
+        ['two', 'two'],
+      ])
+    })
+  },
+)
+
+test(
+  [
+    'given five runs recording the same repository @SC8',
+    'when opening the sessions list',
+    'it should ask for current colours once',
+  ].join(', '),
+  async () => {
+    // given
+    const rows = Array.from({ length: 5 }, (_, index) =>
+      fixture(`run${index}`, '/repo', 'repo'),
+    )
+    const fetchColors = mock(async () => NO_COLORS)
+    await withList(async (container, mount) => {
+      // when
+      await mount(async () => rows, createUseCurrentColors(fetchColors))
+      await waitFor(() => cards(container).length === 5)
+      // then
+      expect(fetchColors.mock.calls).toHaveLength(1)
+    })
+  },
+)
+
+test(
+  [
+    'given an open list refreshing five runs of one repository @SC8',
+    'when at least twelve refresh responses arrive',
+    'it should not ask for colours again',
+  ].join(', '),
+  async () => {
+    // given
+    const rows = Array.from({ length: 5 }, (_, index) =>
+      fixture(`run${index}`, '/repo', 'repo'),
+    )
+    const fetcher = mock(async () => rows.map((row) => ({ ...row })))
+    const fetchColors = mock(async () => NO_COLORS)
+    await withList(async (container, mount) => {
+      // when
+      await mount(fetcher, createUseCurrentColors(fetchColors), 5)
+      await waitFor(() => fetcher.mock.calls.length >= 12)
+      // then
+      expect(cards(container)).toHaveLength(5)
+      expect(fetchColors.mock.calls).toHaveLength(1)
+    })
+  },
+)
+
+for (const pending of [false, true]) {
+  test(
+    [
+      `given ${pending ? 'a pending' : 'an offline'} colour request @SC7`,
+      'when opening the sessions list',
+      'it should retain every card with empty current colours',
+    ].join(', '),
+    async () => {
+      // given
+      const rows = [
+        fixture('one', '/repo', 'repo'),
+        fixture('two', '/repo', 'repo'),
+      ]
+      const fetchColors = mock(() =>
+        pending
+          ? new Promise<TCurrentColors>(() => {})
+          : Promise.resolve(noColors('offline')),
+      )
+      await withList(async (container, mount) => {
+        // when
+        await mount(async () => rows, createUseCurrentColors(fetchColors))
+        await waitFor(() => cards(container).length === 2)
+        // then
+        expect(
+          [...container.querySelectorAll('[data-card]')].map((card) =>
+            card.getAttribute('data-colors'),
+          ),
+        ).toEqual(['{}', '{}'])
+        expect(container.textContent).not.toContain('offline')
+      })
+    },
+  )
+}
 
 const fixture = (
   run_id: string,
@@ -43,8 +171,9 @@ const Card = ({
   session,
   onArchived,
   onRefused,
+  currentColors,
 }: ComponentProps<ReturnType<typeof createSessionCard>>) => (
-  <div data-card={session.run_id}>
+  <div data-card={session.run_id} data-colors={JSON.stringify(currentColors)}>
     {session.run_id}
     <button type="button" onClick={() => onArchived(session.run_id)}>
       archive {session.run_id}
@@ -63,7 +192,11 @@ const Card = ({
 const withList = async (
   check: (
     container: HTMLDivElement,
-    mount: (fetcher: typeof fetchSessions) => Promise<void>,
+    mount: (
+      fetcher: typeof fetchSessions,
+      useColors?: TUseCurrentColors,
+      pollMs?: number,
+    ) => Promise<void>,
   ) => Promise<void>,
 ) => {
   GlobalRegistrator.register()
@@ -71,7 +204,11 @@ const withList = async (
   document.body.appendChild(container)
   let root = createRoot(container)
   let mounted = false
-  const mount = async (fetcher: typeof fetchSessions) => {
+  const mount = async (
+    fetcher: typeof fetchSessions,
+    useCurrentColors: TUseCurrentColors = () => new Map(),
+    pollMs?: number,
+  ) => {
     if (mounted) {
       await act(() => root.unmount())
       root = createRoot(container)
@@ -79,10 +216,19 @@ const withList = async (
     mounted = true
     const Component = createSessionsList({
       fetchSessions: fetcher,
+      useCurrentColors,
       SessionCard: Card,
     })
     await act(() => {
-      root.render(<Component />)
+      root.render(
+        pollMs === undefined ? (
+          <Component />
+        ) : (
+          <PollIntervalContext.Provider value={pollMs}>
+            <Component />
+          </PollIntervalContext.Provider>
+        ),
+      )
 
       return Promise.resolve()
     })
@@ -402,6 +548,7 @@ for (const taskFailure of [true, false]) {
         ActivityRunDots,
       })
       const List = createSessionsList({
+        useCurrentColors: () => new Map(),
         fetchSessions: async () => [session],
         SessionCard: RealCard,
       })
@@ -467,6 +614,7 @@ for (const nextStarted of [true, false]) {
         ActivityRunDots,
       })
       const List = createSessionsList({
+        useCurrentColors: () => new Map(),
         fetchSessions: fetcher,
         SessionCard: Card,
       })

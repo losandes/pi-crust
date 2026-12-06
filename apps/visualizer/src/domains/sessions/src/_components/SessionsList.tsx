@@ -13,6 +13,7 @@ import { workspaceRoles } from '@/lib/palette'
 import { usePoll } from '@/lib/polling'
 import type { fetchSessions as liveFetchSessions } from '../io/fetch-sessions'
 import { readFilters, saveFilters } from '../state/filters-store'
+import { NO_COLORS } from '../typedefs/current-colors'
 import {
   FILTER_KEYS,
   FILTER_LABELS,
@@ -20,6 +21,7 @@ import {
   type TFilters,
 } from '../typedefs/filters'
 import type { SessionSummary } from '../typedefs/session'
+import { colorKeyOf, colorRequestsOf } from '../usecases/current-colors'
 import {
   isOptimisticallyHidden,
   locationsOf,
@@ -29,6 +31,7 @@ import {
   workspaceLabelsOf,
 } from '../usecases/filters'
 import { lastPathSegment } from '../usecases/resolve-repository-label'
+import type { TUseCurrentColors } from '../usecases/use-current-colors'
 import { FilterDropdown } from './FilterDropdown'
 import type { createSessionCard } from './SessionCard'
 
@@ -38,8 +41,10 @@ export const createSessionsList =
   ({
     fetchSessions,
     SessionCard,
+    useCurrentColors,
   }: Readonly<{
     fetchSessions: typeof liveFetchSessions
+    useCurrentColors: TUseCurrentColors
     SessionCard: ComponentType<
       ComponentProps<ReturnType<typeof createSessionCard>>
     >
@@ -115,6 +120,8 @@ export const createSessionsList =
           ),
       [poll.value, archived, filters],
     )
+
+    const answers = useCurrentColors(colorRequestsOf(ordered))
 
     const [openKey, setOpenKey] = useState<TFilterKey | ''>('')
     const rowRef = useRef<HTMLSpanElement>(null)
@@ -243,6 +250,9 @@ export const createSessionsList =
                   <SessionCard
                     key={`${session.workspace}:${session.run_id}`}
                     session={session}
+                    currentColors={
+                      (answers.get(colorKeyOf(session)) ?? NO_COLORS).activities
+                    }
                     nowMs={poll.at}
                     workspaceRole={roles.get(session.workspace) ?? 'blue'}
                     onArchived={onArchived}
