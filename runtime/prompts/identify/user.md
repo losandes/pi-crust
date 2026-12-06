@@ -54,6 +54,15 @@ After `## Request`, write these sections, in this order. Later Activities read t
 
 The document and the report carry the same content; neither is a summary of the other.
 
+### When the run imported work
+
+`previous_envelope` is the import report when it carries a `sources` list. The documents its `artifacts` lists are the imported work, and `prompt` is the run's request.
+
+- The request may narrow the scope of the imported work or change what it describes in other ways. Where `prompt` and an imported document differ, `prompt` governs. Whatever `prompt` does not address stands as the imported documents state it.
+- Write `## Outcome`, `## Success criteria` and `## Scenarios` for the work as `prompt` leaves it. Write no success criterion and no scenario for work `prompt` excluded.
+- List each part of the imported work that `prompt` excluded in `## Out of scope` and in `out_of_scope`, and name the run's request as the reason in each entry.
+- When `prompt` states that no request text was given, nothing narrows or changes the imported work: write the outcome and the success criteria for the whole of it.
+
 ## Report
 
 Respond with ONLY valid JSON matching `IdentifyOutput` — no prose before or after:
