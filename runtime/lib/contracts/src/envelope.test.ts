@@ -349,7 +349,7 @@ const question = {
   provisional_answer: 'the current version',
 }
 
-for (const { name, envelope, expected } of [
+const questionCases = [
   {
     name: 'a context envelope',
     envelope: { ...contextEnvelopeSchema.parse(build), unresolved: [question] },
@@ -361,7 +361,9 @@ for (const { name, envelope, expected } of [
     envelope: { ...build, facts: undefined },
     expected: [],
   },
-]) {
+]
+
+for (const { name, envelope, expected } of questionCases) {
   test(
     [
       'given questionsOf',
