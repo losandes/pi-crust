@@ -19,7 +19,7 @@ Effective precedence, highest first, is a command-line flag, an existing environ
 | File                    | Accepted top-level keys                          |
 | ----------------------- | ------------------------------------------------ |
 | `crust.config.toml`     | `defaults`, `poll_ms`, `ports`, `themes`         |
-| `crust.activities.toml` | `activities`, `planners`, `terminal`             |
+| `crust.activities.toml` | `activities`, `planners`, `terminal`, `lanes`    |
 | `crust.lifecycles.toml` | `lifecycles`                                     |
 | `pi-crust.toml`         | All of the above, plus `tasks` and `task_config` |
 
@@ -145,6 +145,20 @@ Use `[activities.<name>]`, `[planners.<name>]` or `[terminal.<name>]`. Planners 
 
 A refused commit leaves work in the tree and records a warning. Delivery retries outstanding commits once and waits rather than pushing when one remains refused. No permission response reverts a developer's working tree.
 
+### Lanes
+
+The engineer and code lanes are not Activities. The set is closed: `engineer` and `code`, and configuration cannot add a lane. Each `[lanes.<name>]` table accepts only `color`, a string. An unknown lane or an unknown lane field is a load error.
+
+Set lane colours in the package or machine `crust.activities.toml`, or in the repository's `pi-crust.toml`. They merge field by field with repository settings taking precedence over machine settings, then package defaults. The shipped defaults are `amber` for `engineer` and `teal` for `code`. A lane does not inherit `defaults.color`; without a colour in any layer, its colour is an empty string.
+
+```toml
+# ~/.pi-crust/config/crust.activities.toml
+[lanes.code]
+color = "green"
+```
+
+The visualizer's trace view does not read these settings yet.
+
 ## Prompts
 
 An entry without `prompts` uses `prompts/<entry name>`. The directory is resolved against the prompt root of the first layer declaring that entry, even when a later layer changes its model or its relative `prompts` string. Package entries therefore keep the package root; machine-only entries use the parent of the machine configuration directory. An absolute directory is used as written.
@@ -255,7 +269,9 @@ Provider credentials are environment variables too. The provider half of each `p
 
 Blank directory and path overrides read as unset. The machine home is `HOME` when present, otherwise the operating-system home directory.
 
-`crust config` reports defaults, polling, ports, entry models/thinking/prompt directories, terminal delivery fields and lifecycle stage names. Each value names its repository, machine or shipped-default file, or its environment override. Inherited model and thinking fields identify the corresponding default as their source. Unset values display `(not set)`.
+`crust config` reports defaults, polling, ports, entry models/thinking/colours/prompt directories, lane colours, terminal delivery fields and lifecycle stage names. Each value names its repository, machine or shipped-default file, or its environment override. Inherited `model`, `thinking` and `color` fields identify the corresponding default as their source. Unset values display `(not set)`.
+
+`crust config --json` prints the same settings as one JSON array on standard output, with one record per setting carrying `key`, `value` and `source`. An unset setting omits `value`. Notices and a load failure go to standard error; a load failure leaves standard output empty. The command exits `0` on success and non-zero on failure.
 
 ### The `{primary_worktree}` token
 

@@ -1,4 +1,4 @@
-import { DEFAULT_CONFIG_PATH } from '../../../../lib/contracts'
+import { DEFAULT_CONFIG_PATH, LANE_NAMES } from '../../../../lib/contracts'
 import {
   configPathFromEnv,
   dataDirFromEnv,
@@ -90,7 +90,7 @@ export const configProvenance = (
     }),
     ...(['activities', 'planners', 'terminal'] as const).flatMap((section) =>
       config[section].flatMap((agent) => [
-        ...(['model', 'thinking', 'prompts'] as const).map((key) => {
+        ...(['model', 'thinking', 'color', 'prompts'] as const).map((key) => {
           const direct = lastStatingFile(layers, [section, agent.name, key])
           const inherited = key !== 'prompts' && direct === undefined
           return {
@@ -109,6 +109,13 @@ export const configProvenance = (
               ),
             )
           : []),
+      ]),
+    ),
+    ...LANE_NAMES.map((name) =>
+      entry(`lanes.${name}.color`, config.lanes[name].color, [
+        'lanes',
+        name,
+        'color',
       ]),
     ),
     ...config.lifecycles.map((lifecycle) =>

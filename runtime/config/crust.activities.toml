@@ -196,3 +196,10 @@ purpose = "Push the run's branch and open or update one GitHub pull request desc
 writes = []
 tools = ["read"]
 delivery = { draft = false }
+
+# The engineer and code lanes are not Activities. The set is closed: engineer and code.
+[lanes.engineer]
+color = "amber"
+
+[lanes.code]
+color = "teal"

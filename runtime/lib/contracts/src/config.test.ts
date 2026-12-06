@@ -73,6 +73,61 @@ test(
   },
 )
 
+test(
+  [
+    'given #277 SC2 no lane settings',
+    'when parsing configuration',
+    'it should default both lane colours to empty strings',
+  ].join(', '),
+  () => {
+    // given
+    const document = {}
+    // when
+    const actual = crustConfigSchema.parse(document)
+    // then
+    expect(actual.lanes).toEqual({
+      engineer: { color: '' },
+      code: { color: '' },
+    })
+  },
+)
+
+for (const color of ['', 'not-a-theme-role', '#123456']) {
+  test(
+    [
+      `given #277 SC2 a lane colour ${JSON.stringify(color)}`,
+      'when parsing configuration',
+      'it should accept any string without colour validation',
+    ].join(', '),
+    () => {
+      // given
+      const document = { lanes: { engineer: { color } } }
+      // when
+      const actual = crustConfigSchema.parse(document)
+      // then
+      expect(actual.lanes.engineer.color).toBe(color)
+    },
+  )
+}
+
+for (const engineer of [{ colour: 'red' }, { color: 42 }]) {
+  test(
+    [
+      `given #277 SC2 an invalid lane ${JSON.stringify(engineer)}`,
+      'when parsing configuration',
+      'it should reject unknown fields and non-string colours',
+    ].join(', '),
+    () => {
+      // given
+      const document = { lanes: { engineer } }
+      // when
+      const actual = crustConfigSchema.safeParse(document)
+      // then
+      expect(actual.success).toBe(false)
+    },
+  )
+}
+
 const task = { when: [{ on: 'change' }], run: 'true' }
 
 test(

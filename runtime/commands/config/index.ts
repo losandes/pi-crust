@@ -1,3 +1,4 @@
+import { z } from 'zod'
 import { errorMessage, safeParseSettlement } from '../../../lib/typedefs'
 import { configProvenance, loadConfigWithNotes } from '../../domains/config'
 import { paint, writeLine } from '../../lib/terminal'
@@ -18,11 +19,20 @@ const command = defineCommand({
     group: 'getting started',
     summary:
       'effective TOML settings, entry models and prompt directories, with their layer and file sources',
-    examples: ['crust config'],
+    examples: ['crust config', 'crust config --json'],
     env: [],
     repository: false,
   } as const),
-  args: defineArgs({ config: configArg }),
+  args: defineArgs({
+    config: configArg,
+    json: {
+      kind: 'switch',
+      flag: '--json',
+      usage: '--json',
+      description: 'Print settings as one JSON array with their sources.',
+      schema: z.boolean().default(false),
+    },
+  }),
   handler: (ports) => (args) =>
     Promise.resolve(
       (() => {
@@ -33,8 +43,13 @@ const command = defineCommand({
           return configProvenance(path)
         })
         if (result.status === 'error') {
-          writeLine(paint(errorMessage(result.error), 'red'))
+          if (args.json) ports.warn(errorMessage(result.error))
+          else writeLine(paint(errorMessage(result.error), 'red'))
           return 1
+        }
+        if (args.json) {
+          writeLine(JSON.stringify(result.data, undefined, 2))
+          return 0
         }
         const width = Math.max(...result.data.map((entry) => entry.key.length))
         result.data.forEach((entry) => {

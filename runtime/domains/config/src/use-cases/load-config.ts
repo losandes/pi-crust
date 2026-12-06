@@ -3,6 +3,7 @@ import type { TAgentConfig, TPiCrustConfig } from '../../../../lib/contracts'
 import {
   crustConfigSchema,
   DEFAULT_CONFIG_PATH,
+  laneFaults,
   plannerFaults,
   taskTriggerFaults,
   terminalFaults,
@@ -76,6 +77,7 @@ export const resolveConfig = (document: unknown): TPiCrustConfig => {
   const faults = [
     ...plannerFaults(config.planners),
     ...terminalFaults(config.terminal),
+    ...laneFaults(Object.keys(tableOf(raw.lanes))),
     ...taskTriggerFaults(config),
   ]
   if (faults.length > 0)

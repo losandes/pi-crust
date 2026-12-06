@@ -56,3 +56,7 @@ model = "anthropic/claude-haiku-4-5"
 # discovered.
 [terminal.gh-pull-request]
 delivery = { draft = true }
+
+# The engineer and code lanes are not Activities. The set is closed: engineer and code.
+[lanes.code]
+color = "green"

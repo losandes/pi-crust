@@ -78,6 +78,55 @@ for (const [name, destination] of [
 
 test(
   [
+    'given #277 SC1 shipped lane colours',
+    'when loaded through the real layer reader',
+    'it should supply amber and teal defaults',
+  ].join(', '),
+  () => {
+    // given
+    const env = shippedEnv()
+    // when
+    const actual = loadConfigWithNotes(EMPTY_REPOSITORY_PATH, env).config
+    // then
+    expect(actual.lanes).toEqual({
+      engineer: { color: 'amber' },
+      code: { color: 'teal' },
+    })
+  },
+)
+
+test(
+  [
+    'given #277 SC10 the unmodified custom Activities machine example',
+    'when copied to the active machine file',
+    'it should override the code lane colour to green',
+  ].join(', '),
+  () => {
+    // given
+    const directory = mkdtempSync(join(tmpdir(), 'crust-lane-example-'))
+    try {
+      copyFileSync(
+        join(
+          import.meta.dir,
+          '../../../../../templates/machine/config/crust.activities.example.custom-activities.toml',
+        ),
+        join(directory, 'crust.activities.toml'),
+      )
+      // when
+      const actual = loadConfigWithNotes(EMPTY_REPOSITORY_PATH, {
+        ...shippedEnv(),
+        CRUST_MACHINE_CONFIG: directory,
+      }).config
+      // then
+      expect(actual.lanes.code.color).toBe('green')
+    } finally {
+      rmSync(directory, { recursive: true, force: true })
+    }
+  },
+)
+
+test(
+  [
     'given @SC18 @SC21 shipped configuration',
     'when loaded through the real layer reader',
     'it should preserve history locations and discover the delivery remote and base',
