@@ -2,7 +2,45 @@ import { expect, test } from 'bun:test'
 import { importSourceSchema } from '../../../../lib/contracts'
 import { activities, section } from '../import-fixture.test'
 import { mergeImportPlans, type TPlannedSource } from './merge-import-plans'
-import { planImport } from './plan-import'
+import { NOTES, planImport, SESSION_NOTE } from './plan-import'
+
+for (const kind of ['text', 'run'] as const) {
+  test(
+    [
+      `given a session beside ${kind}`,
+      'when merging import plans',
+      'it should add only source provenance and consumption notes',
+    ].join(', '),
+    () => {
+      // given
+      const other = kind === 'run' ? run : text('a.md', section('Plan', 'plan'))
+      const session: TPlannedSource = {
+        kind: 'session',
+        source: importSourceSchema.parse({
+          kind: 'pi-session',
+          address: '/source.jsonl',
+        }),
+      }
+      // when
+      const before = mergeImportPlans({ ...input, planned: [other] })
+      const after = mergeImportPlans({ ...input, planned: [other, session] })
+      // then
+      expect(before.status).toBe('ok')
+      expect(after.status).toBe('ok')
+      if (before.status !== 'ok' || after.status !== 'ok') return
+      expect(after.data.writes).toEqual(before.data.writes)
+      expect(after.data.seeds).toEqual(before.data.seeds)
+      expect(after.data.record.documents).toEqual(before.data.record.documents)
+      expect(after.data.record.sources).toEqual([
+        ...before.data.record.sources,
+        session.source,
+      ])
+      expect(after.data.record.notes_for_next_agent).toBe(
+        `${NOTES} ${SESSION_NOTE}`,
+      )
+    },
+  )
+}
 
 const input = {
   repoRoot: '/work',

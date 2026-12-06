@@ -17,6 +17,9 @@ test(
       number: 0,
       sha256: '',
       runId: '',
+      sessionId: '',
+      forkedSessionId: '',
+      forkedActivity: '',
       documents: [],
     }
     // when
@@ -49,6 +52,15 @@ test(
               sha256: 'digest',
             },
             { ...base, kind: 'run', address: 'deadbeef', runId: 'deadbeef' },
+            {
+              ...base,
+              kind: 'pi-session',
+              address: '/source.jsonl',
+              sessionId: 'original',
+              forkedSessionId: 'branched',
+              forkedActivity: 'identify',
+              sha256: 'sha',
+            },
           ],
           files: ['identify.md', 'steering.md', 'imported-unattributed.md'],
         }}
@@ -70,6 +82,9 @@ test(
       'imported-unattributed.md',
     ])
       expect(view.container.textContent).toContain(text)
+    expect(view.container.textContent).toContain(
+      'pi conversation original: /source.jsonl — SHA-256 sha — branched into branched for identify',
+    )
     expect(view.container.querySelector('a')?.getAttribute('href')).toBe(
       hrefFor('deadbeef', undefined, 'main'),
     )

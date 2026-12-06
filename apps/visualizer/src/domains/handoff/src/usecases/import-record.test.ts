@@ -7,6 +7,14 @@ export const importedPayload = {
     { kind: 'github-issue', address: 'issue', written: '#212', number: 212 },
     { kind: 'document', address: '/notes.md', sha256: 'digest' },
     { kind: 'run', address: 'deadbeef', run_id: 'deadbeef' },
+    {
+      kind: 'pi-session',
+      address: '/source.jsonl',
+      session_id: 'original',
+      forked_session_id: 'branched',
+      forked_activity: 'identify',
+      sha256: 'sha',
+    },
     { kind: 'future-source' },
   ],
   documents: [
@@ -77,7 +85,15 @@ for (const mode of [
           'github-issue',
           'document',
           'run',
+          'pi-session',
         ])
+        expect(actual?.sources[3]).toMatchObject({
+          sessionId: 'original',
+          forkedSessionId: 'branched',
+          forkedActivity: 'identify',
+          sha256: 'sha',
+          address: '/source.jsonl',
+        })
         expect(
           actual?.sources[0]?.documents[0]?.versions.map(
             (version) => version.used,

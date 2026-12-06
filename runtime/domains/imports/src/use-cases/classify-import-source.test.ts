@@ -1,5 +1,26 @@
 import { expect, test } from 'bun:test'
+import { fail, succeed } from '../../../../../lib/typedefs'
 import { classifyImportSource } from './classify-import-source'
+
+test(
+  [
+    'given an unresolvable conversation',
+    'when classifying',
+    'it should preserve the port failure',
+  ].join(', '),
+  () => {
+    // given
+    const error = new Error('missing session')
+    const classify = classifyImportSource({
+      runExists: () => false,
+      sessionFile: () => fail(error),
+    })
+    // when
+    const result = classify('missing.jsonl')
+    // then
+    expect(result).toEqual(fail(error))
+  },
+)
 
 for (const [value, expected] of [
   ['#212', 'github-issue'],
@@ -13,11 +34,9 @@ for (const [value, expected] of [
   ['owner/repo#1', 'Accepted forms:'],
   ['a.markdown', 'Accepted forms:'],
   ['https://example.invalid/review.md', 'Accepted forms:'],
-  ['conversation.jsonl', 'session import is not available yet'],
-  [
-    '01A23C6D-bcf2-7025-8c39-47fd910e7a2a',
-    'session import is not available yet',
-  ],
+  ['conversation.jsonl', 'pi-session'],
+  ['conversation.JSONL', 'pi-session'],
+  ['01A23C6D-bcf2-7025-8c39-47fd910e7a2a', 'pi-session'],
 ] as const) {
   test(
     [
@@ -29,6 +48,7 @@ for (const [value, expected] of [
       // given
       const classify = classifyImportSource({
         runExists: (id) => id === 'deadbeef' || id === 'a.MD',
+        sessionFile: (name) => succeed(`/sessions/${name.value}`),
       })
       // when
       const result = classify(value)

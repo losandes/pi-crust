@@ -9,6 +9,13 @@ export const carriedFrom = (
     (row) => row.name !== 'request' && row.name !== 'import',
   )
 
+export const importRecorded =
+  (deps: Readonly<{ readState: (runId: string) => TRunState | undefined }>) =>
+  (given: Readonly<{ runId: string | undefined; resume: boolean }>): boolean =>
+    given.resume &&
+    given.runId !== undefined &&
+    (deps.readState(given.runId)?.completed.includes('import') ?? false)
+
 export const importedRunCarry =
   (deps: Readonly<{ readState: (runId: string) => TRunState | undefined }>) =>
   (
@@ -20,12 +27,7 @@ export const importedRunCarry =
   ): readonly TActivityRunState[] => {
     const source = given.imports.find((item) => item.kind === 'run')
     if (source === undefined || source.kind !== 'run') return []
-    if (
-      given.resume &&
-      given.runId !== undefined &&
-      deps.readState(given.runId)?.completed.includes('import')
-    )
-      return []
+    if (importRecorded(deps)(given)) return []
     const state = deps.readState(source.runId)
     return state === undefined ? [] : carriedFrom(state.activityRuns)
   }

@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { readFileSync, rmSync, statSync } from 'node:fs'
+import { readdirSync, readFileSync, rmSync, statSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { z } from 'zod'
 import {
@@ -113,7 +113,45 @@ const readIssue = (
     ? comments
     : succeed({ ...base, comments: comments.data })
 }
+export const liveSessionStore: Readonly<{
+  entries: (
+    dir: string,
+  ) => readonly Readonly<{ name: string; directory: boolean }>[]
+  isFile: (path: string) => boolean
+}> = {
+  entries: (dir) => {
+    const result = safeParseSettlement(() =>
+      readdirSync(dir, { withFileTypes: true }),
+    )
+    return result.status === 'error'
+      ? []
+      : result.data.map((entry) => ({
+          name: entry.name,
+          directory: entry.isDirectory(),
+        }))
+  },
+  isFile: (path) => {
+    const result = safeParseSettlement(() => statSync(path).isFile())
+    return result.status === 'ok' && result.data
+  },
+}
+const sessionHeader = z.object({ type: z.literal('session'), id: z.string() })
 export const liveImport: Omit<TImportPorts, 'run' | 'seedRun'> = {
+  session: (path) => {
+    if (!liveSessionStore.isFile(path)) return fail(new Error('does not exist'))
+    const bytes = safeParseSettlement(() => readFileSync(path))
+    if (bytes.status === 'error') return bytes
+    const json = parseJson(bytes.data.toString('utf8').split('\n')[0] ?? '')
+    const header = sessionHeader.safeParse(
+      json.status === 'ok' ? json.data : undefined,
+    )
+    return header.success
+      ? succeed({
+          session_id: header.data.id,
+          sha256: createHash('sha256').update(bytes.data).digest('hex'),
+        })
+      : fail(new Error('is not a pi session file'))
+  },
   repository: (cwd) => {
     const result = gh(
       ['repo', 'view', '--json', 'nameWithOwner', '-q', '.nameWithOwner'],

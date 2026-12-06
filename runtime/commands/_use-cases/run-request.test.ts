@@ -1,12 +1,112 @@
 import { expect, test } from 'bun:test'
-import { writeFileSync } from 'node:fs'
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { devNull } from 'node:os'
 import { join } from 'node:path'
+import { createTracer } from '../../domains/trace'
 import { configurationFixture } from '../../testing/definition-fixture.test'
 import { defineArgs } from '../_args/arg-specs'
 import { parseArgs } from '../_args/parse-args'
 import { runArgSpec } from '../_args/run-args'
 import { runPlanned, runRequest } from './run-request'
+
+for (const mode of [
+  'flat',
+  'nested',
+  'missing',
+  'ambiguous',
+  'missing-path',
+  'two',
+  'same',
+  'recorded',
+] as const) {
+  test(
+    [
+      `given ${mode} conversation imports`,
+      'when resolving a run request',
+      'it should enforce one resolvable conversation before starting',
+    ].join(', '),
+    () => {
+      // given
+      using f = configurationFixture()
+      const store = join(f.root, 'store')
+      const id = '01a23c6d-bcf2-7025-8c39-47fd910e7a2a'
+      const secondId = '01a23c6d-bcf2-7025-8c39-47fd910e7a2b'
+      mkdirSync(join(store, 'project'), { recursive: true })
+      const source = join(
+        mode === 'nested' ? join(store, 'project') : store,
+        `date_${id}.jsonl`,
+      )
+      if (mode !== 'missing' && mode !== 'missing-path')
+        writeFileSync(source, '{}')
+      if (mode === 'ambiguous')
+        writeFileSync(join(store, 'project', `date_${id}.jsonl`), '{}')
+      if (mode === 'two')
+        writeFileSync(join(store, `date_${secondId}.jsonl`), '{}')
+      if (mode === 'recorded') {
+        const tracer = createTracer(
+          join(f.root, 'crust.db'),
+          join(f.root, 'events.jsonl'),
+        )
+        tracer.sessionStart('deadbeef', 'tester', 'run')
+        tracer.activityRunUpsert({
+          activity_run_id: 'import',
+          run_id: 'deadbeef',
+          seq: 1,
+          params: {
+            name: 'import',
+            kind: 'code',
+            owner: 'pi-crust',
+            description: '',
+          },
+          status: 'success',
+          error: undefined,
+          started_at: undefined,
+          ended_at: undefined,
+        })
+        tracer.close()
+        rmSync(store, { recursive: true, force: true })
+      }
+      const parsed = parseArgs(defineArgs(runArgSpec))([
+        '--config',
+        f.config,
+        '--import',
+        mode === 'missing-path' ? join(store, 'missing.jsonl') : id,
+        ...(mode === 'two'
+          ? ['--import', secondId]
+          : mode === 'same'
+            ? ['--import', source]
+            : []),
+        ...(mode === 'recorded' ? ['--resume', '--run-id', 'deadbeef'] : []),
+      ])
+      if (parsed.status === 'error') throw new Error('fixture')
+      // when
+      const result = runRequest({
+        ...f.ports,
+        env: { ...f.ports.env, PI_CODING_AGENT_SESSION_DIR: store },
+      })(parsed.data)
+      // then
+      if (['missing', 'ambiguous', 'missing-path', 'two'].includes(mode)) {
+        expect(result.status).toBe('error')
+        if (result.status !== 'error') return
+        const message = result.error.messages.join(' ')
+        expect(message).toContain(
+          mode === 'two'
+            ? 'a run can branch from only one conversation'
+            : mode === 'missing-path'
+              ? join(store, 'missing.jsonl')
+              : `${store}/*_${id}.jsonl and ${store}/*/*_${id}.jsonl`,
+        )
+      } else {
+        expect(result.status).toBe('ok')
+        if (result.status === 'ok')
+          expect(result.data.imports[0]).toMatchObject({
+            kind: 'pi-session',
+            path: mode === 'recorded' ? '' : source,
+          })
+      }
+    },
+  )
+}
 
 for (const mode of [
   'inline',

@@ -678,6 +678,7 @@ export const buildArgv = (
   request.sessionId,
   '--session-dir',
   request.sessionDir,
+  ...(request.forkFrom === undefined ? [] : ['--fork', request.forkFrom]),
   '--append-system-prompt',
   request.systemPrompt,
   ...(request.tools && request.tools.length > 0

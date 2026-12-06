@@ -43,6 +43,7 @@ export const issue = (
   pull_request: false,
 })
 export const params: TImportParams = {
+  fork: undefined,
   sources: [
     { kind: 'github-issue', written: '#150', repository: '', number: 150 },
   ],
@@ -73,6 +74,10 @@ export const memory = (
             head: 'head',
             differs_from_head: true,
           })
+        : fail(new Error('does not exist')),
+    session: (path) =>
+      files.has(path)
+        ? succeed({ session_id: 'source-session', sha256: 'sha' })
         : fail(new Error('does not exist')),
     exists: (path) => files.has(path),
     write: (path, text) => {

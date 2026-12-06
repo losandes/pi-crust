@@ -65,6 +65,13 @@ test(
           differs_from_head: true,
         },
         {
+          kind: 'pi-session',
+          session_id: 'original',
+          sha256: 'sha',
+          forked_session_id: 'branched',
+          forked_activity: 'identify',
+        },
+        {
           kind: 'run',
           written: 'deadbeef',
           address: 'deadbeef',
@@ -88,6 +95,9 @@ test(
     // when
     const actual = renderImportReport(record).join('\n')
     // then
+    expect(actual).toContain(
+      '  pi session original; SHA-256 sha; branched into branched for identify',
+    )
     for (const field of [
       'deadbeef',
       'digest',

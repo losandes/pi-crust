@@ -7,7 +7,8 @@ export {
 } from './src/use-cases/activity-registry'
 export { agentActivity } from './src/use-cases/agent-activity'
 export type { TAgentPorts } from './src/use-cases/execute-agent'
-export { liveAgent } from './src/use-cases/execute-agent'
+export { liveAgent, reserveForkSession } from './src/use-cases/execute-agent'
+export { forkSource } from './src/use-cases/fork-source'
 export type {
   TDeliveryPorts,
   TTerminalActivity,

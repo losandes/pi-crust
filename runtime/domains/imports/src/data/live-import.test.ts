@@ -3,6 +3,7 @@ import * as childProcess from 'node:child_process'
 import { createHash } from 'node:crypto'
 import {
   existsSync,
+  mkdirSync,
   mkdtempSync,
   readFileSync,
   rmSync,
@@ -10,7 +11,65 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { liveImport } from './live-import'
+import { liveImport, liveSessionStore } from './live-import'
+
+for (const body of [
+  '{"type":"session","id":"source"}\n{"type":"message"}\n',
+  '{}\n',
+  'invalid',
+  '{"type":"session","id":2}',
+  '',
+]) {
+  test(
+    [
+      'given a saved conversation header',
+      `when reading ${JSON.stringify(body)}`,
+      'it should validate provenance without changing bytes',
+    ].join(', '),
+    () => {
+      // given
+      const dir = mkdtempSync(join(tmpdir(), 'crust-session-'))
+      const path = join(dir, 'source.jsonl')
+      writeFileSync(path, body)
+      mkdirSync(join(dir, 'project'))
+      try {
+        // when
+        const actual = liveImport.session(path)
+        const entries = liveSessionStore.entries(dir)
+        // then
+        if (body.startsWith('{"type":"session","id":"source"}'))
+          expect(actual).toEqual({
+            status: 'ok',
+            data: {
+              session_id: 'source',
+              sha256: createHash('sha256').update(body).digest('hex'),
+            },
+          })
+        else
+          expect(actual).toMatchObject({
+            status: 'error',
+            error: new Error('is not a pi session file'),
+          })
+        expect(readFileSync(path, 'utf8')).toBe(body)
+        expect(liveImport.session(join(dir, 'missing'))).toMatchObject({
+          status: 'error',
+          error: new Error('does not exist'),
+        })
+        expect(entries).toContainEqual({
+          name: 'source.jsonl',
+          directory: false,
+        })
+        expect(entries).toContainEqual({ name: 'project', directory: true })
+        expect(liveSessionStore.entries(join(dir, 'missing'))).toEqual([])
+        expect(liveSessionStore.isFile(path)).toBe(true)
+        expect(liveSessionStore.isFile(dir)).toBe(false)
+        expect(liveSessionStore.isFile(join(dir, 'missing'))).toBe(false)
+      } finally {
+        rmSync(dir, { recursive: true, force: true })
+      }
+    },
+  )
+}
 
 const response = (stdout: string, status = 0, stderr = '') =>
   ({

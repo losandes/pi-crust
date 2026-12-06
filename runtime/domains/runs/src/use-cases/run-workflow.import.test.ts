@@ -26,16 +26,170 @@ import {
   silenceTerminal,
 } from '../../../../testing/terminal-capture'
 import type { TAgentPorts } from '../../../activities'
-import { emptyUsage } from '../../../agents'
+import { emptyUsage, type TPiRequest } from '../../../agents'
 import { loadConfig } from '../../../config'
 import { loadLifecycles } from '../../../planning'
 import { createTracer, readRunState } from '../../../trace'
 import { runWorkflow } from './run-workflow'
 
+for (const conversation of [false, true]) {
+  test.skipIf(SKIP_INTEGRATION)(
+    [
+      'given two serial agents',
+      `when importing conversation=${conversation}`,
+      'it should fork only the first and preserve both ordinary prompts',
+    ].join(', '),
+    async () => {
+      // given
+      using given = fixture(true)
+      const source = join(given.dir, 'source.jsonl')
+      const bytes = '{"type":"session","id":"original"}\n'
+      writeFileSync(source, bytes)
+      let requests: readonly TPiRequest[] = []
+      const ports = {
+        ...given.ports,
+        run: (request: TPiRequest) => {
+          requests = [...requests, request]
+          return given.ports.run(request)
+        },
+      }
+      const chain: readonly TStage[] = [
+        { name: 'work', strategy: 'serial', activities: ['build', 'next'] },
+      ]
+      // when
+      const actual = await given.run(
+        chain,
+        {
+          imports: conversation
+            ? [{ kind: 'pi-session', written: source, path: source }]
+            : [],
+          prompt: 'guidance',
+        },
+        ports,
+      )
+      // then
+      expect(actual).toBe(0)
+      expect(requests).toHaveLength(2)
+      expect(requests[0]?.forkFrom).toBe(conversation ? source : undefined)
+      expect(requests[1]?.forkFrom).toBeUndefined()
+      expect(requests.map((request) => request.prompt)).toEqual([
+        'rendered',
+        'rendered',
+      ])
+      expect(requests.map((request) => request.systemPrompt)).toEqual([
+        'rendered',
+        'rendered',
+      ])
+      expect(given.received[0]?.prompt).toBe('guidance')
+      if (conversation)
+        expect(
+          given
+            .state()
+            ?.envelopes.find((row) => row.output_type === 'ImportOutput')
+            ?.payload.sources,
+        ).toMatchObject([
+          {
+            session_id: 'original',
+            forked_session_id: requests[0]?.sessionId,
+            forked_activity: 'build',
+          },
+        ])
+      expect(readFileSync(source, 'utf8')).toBe(bytes)
+    },
+  )
+}
+
+test.skipIf(SKIP_INTEGRATION)(
+  [
+    'given a concurrent first Stage and a conversation',
+    'when starting the workflow',
+    'it should refuse before recording any run',
+  ].join(', '),
+  async () => {
+    // given
+    using given = fixture(true)
+    const source = join(given.dir, 'source.jsonl')
+    writeFileSync(source, '{"type":"session","id":"original"}\n')
+    // when, then
+    await expect(
+      given.run(
+        [
+          {
+            name: 'parallel',
+            strategy: 'concurrent',
+            activities: ['build', 'next'],
+          },
+        ],
+        { imports: [{ kind: 'pi-session', written: source, path: source }] },
+      ),
+    ).rejects.toThrow("Stage 'parallel' runs build, next concurrently")
+    expect(given.state()).toBeUndefined()
+    expect(given.received).toHaveLength(0)
+  },
+)
+
+test.skipIf(SKIP_INTEGRATION)(
+  [
+    'given a forked agent that failed after its session was written',
+    'when resuming with the source deleted',
+    'it should continue the same session without another fork',
+  ].join(', '),
+  async () => {
+    // given
+    using given = fixture()
+    const source = join(given.dir, 'source.jsonl')
+    writeFileSync(source, '{"type":"session","id":"original"}\n')
+    const imports = [
+      { kind: 'pi-session', written: source, path: source },
+    ] as const
+    let requests: readonly TPiRequest[] = []
+    await expect(
+      given.run(
+        stages,
+        { imports },
+        {
+          ...given.ports,
+          run: (request) => {
+            requests = [...requests, request]
+            mkdirSync(request.sessionDir, { recursive: true })
+            writeFileSync(
+              join(request.sessionDir, `x_${request.sessionId}.jsonl`),
+              `${JSON.stringify({ type: 'session', id: request.sessionId })}\n`,
+            )
+            return Promise.reject(new Error('stopped after fork'))
+          },
+        },
+      ),
+    ).rejects.toThrow('stopped after fork')
+    rmSync(source)
+    // when
+    const actual = await given.run(
+      stages,
+      { imports, resume: true },
+      {
+        ...given.ports,
+        run: (request) => {
+          requests = [...requests, request]
+          return given.ports.run(request)
+        },
+      },
+    )
+    // then
+    expect(actual).toBe(0)
+    expect(requests).toHaveLength(2)
+    expect(requests[0]?.forkFrom).toBe(source)
+    expect(requests[1]?.forkFrom).toBeUndefined()
+    expect(requests[1]?.sessionId).toBe(requests[0]?.sessionId)
+    expect(
+      given.state()?.activityRuns.filter((row) => row.name === 'import'),
+    ).toHaveLength(1)
+  },
+)
+
 const stages: readonly TStage[] = [
   { name: 'deliver', strategy: 'serial', activities: ['build'] },
 ]
-const fixture = () => {
+const fixture = (withNext = false) => {
   const dir = mkdtempSync(join(tmpdir(), 'crust-workflow-import-'))
   const cwd = process.cwd()
   const environment = {
@@ -93,6 +247,19 @@ const fixture = () => {
       ],
       activities: [
         ...registry,
+        ...(withNext
+          ? [
+              {
+                name: 'next',
+                purpose: 'Continue the work',
+                output: 'genericOutput',
+                model: 'test/model',
+                tools: [],
+                writes: [],
+                prompts: dirname(system),
+              },
+            ]
+          : []),
         {
           name: 'build',
           purpose: 'Build the requested work',

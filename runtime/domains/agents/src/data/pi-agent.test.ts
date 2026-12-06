@@ -293,6 +293,49 @@ test(
   },
 )
 
+for (const forkFrom of [undefined, '/source.jsonl']) {
+  test(
+    [
+      'given an agent request with optional fork',
+      `when building argv for ${forkFrom}`,
+      'it should preserve every argument in order',
+    ].join(', '),
+    () => {
+      // given
+      const request = piRequest({
+        ...(forkFrom === undefined ? {} : { forkFrom }),
+        tools: ['read', 'bash'],
+        extensions: ['/policy.ts'],
+      })
+      // when
+      const actual = buildArgv(request, { provider: 'p', modelId: 'm' }, 'pi')
+      // then
+      expect(actual).toEqual([
+        'pi',
+        '--mode',
+        'rpc',
+        '--provider',
+        'p',
+        '--model',
+        'm',
+        '--thinking',
+        'medium',
+        '--session-id',
+        'crust-1-builder',
+        '--session-dir',
+        '/tmp/sessions',
+        ...(forkFrom === undefined ? [] : ['--fork', forkFrom]),
+        '--append-system-prompt',
+        'you are a builder',
+        '--tools',
+        'read,bash',
+        '-e',
+        '/policy.ts',
+      ])
+    },
+  )
+}
+
 const piRequest = (overrides: Partial<TPiRequest> = {}): TPiRequest => ({
   prompt: 'do the thing',
   systemPrompt: 'you are a builder',

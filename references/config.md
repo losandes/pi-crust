@@ -163,7 +163,7 @@ Activities, Planners, terminal entries and lifecycles are listed by the first la
 
 ### The engine step `import`
 
-`import` is reserved for the engine, not an Activity, alias, model or prompt. A Lifecycle that names `import` is refused: remove it and use `--import <source>` when starting the run. The engine inserts one import before the first Activity when that repeatable option names an issue, markdown document or earlier run. See [Importing referenced work](https://github.com/losandes/pi-crust/blob/main/references/handoff.md#importing-referenced-work).
+`import` is reserved for the engine, not an Activity, alias, model or prompt. A Lifecycle that names `import` is refused: remove it and use `--import <source>` when starting the run. The engine inserts one import before the first Activity when that repeatable option names an issue, markdown document, earlier run or pi conversation (session id or `.jsonl` path). Only one conversation is allowed, and the first executing Activity must be a serial pi agent to branch from it. See [Importing referenced work](https://github.com/losandes/pi-crust/blob/main/references/handoff.md#importing-referenced-work).
 
 ## Output checks
 

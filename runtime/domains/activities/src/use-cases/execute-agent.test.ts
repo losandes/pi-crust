@@ -36,11 +36,17 @@ import {
   envelopeNamed,
   genericOutput,
   ISSUE_OPENED_EVENT,
+  importOutputSchema,
   WARNING_EVENT,
 } from '../../../../lib/contracts'
 import { SKIP_INTEGRATION } from '../../../../testing/integration'
 import { shippedConfig } from '../../../../testing/shipped-layer'
-import type { TPiControl, TPiHooks, TPiResult } from '../../../agents'
+import type {
+  TPiControl,
+  TPiHooks,
+  TPiRequest,
+  TPiResult,
+} from '../../../agents'
 import {
   appendSteering,
   emptyUsage,
@@ -58,6 +64,7 @@ import {
   JSON_FIX_ATTEMPTS,
   liveAgent,
   rejectionBlock,
+  reserveForkSession,
   userMessage,
 } from './execute-agent'
 
@@ -311,6 +318,144 @@ const aCall = (overrides: Readonly<Partial<TAgentCall>> = {}): TAgentCall => ({
   blockingFindings: [],
   ...overrides,
 })
+
+for (const mode of ['new', 'reserved', 'existing', 'changed'] as const) {
+  test(
+    [
+      `given ${mode} agent session reservation`,
+      'when reserving a conversation fork',
+      'it should save an unused session id with the configured model',
+    ].join(', '),
+    () => {
+      // given
+      const root = aRepo()
+      let saved: unknown
+      const { run } = aRun(root, {
+        agentMap: () =>
+          mode === 'new'
+            ? {}
+            : {
+                builder: {
+                  session_id: 'reserved',
+                  model:
+                    mode === 'changed'
+                      ? 'old'
+                      : (aConfig().agents[0]?.model ?? ''),
+                  coding_agent: 'pi',
+                },
+              },
+        saveAgentMap: (_name, entry) => {
+          saved = entry
+        },
+      })
+      const agent = run.cfg.agents[0]
+      if (agent === undefined) throw new Error('fixture')
+      const dir = join(run.sessionDir, 'builder', 'pi_sessions')
+      if (mode === 'existing') {
+        mkdirSync(dir, { recursive: true })
+        writeFileSync(
+          join(dir, 'x_reserved.jsonl'),
+          '{"type":"session","id":"reserved"}\n',
+        )
+      }
+      try {
+        // when
+        const id = reserveForkSession(run, agent)
+        // then
+        expect(saved).toEqual({
+          session_id: id,
+          model: agent.model,
+          coding_agent: agent.coding_agent,
+        })
+        if (mode === 'reserved') expect(id).toBe('reserved')
+        else expect(id).toStartWith(`crust-${run.runId}-builder-`)
+      } finally {
+        for (const path of [root, run.sessionDir, run.contextHandoffDir])
+          rmSync(path, { recursive: true, force: true })
+      }
+    },
+  )
+}
+for (const mode of ['fork', 'other', 'absent'] as const) {
+  test(
+    [
+      `given ${mode} conversation provenance`,
+      'when sending a correction and reexecuting the agent',
+      'it should fork only until the session file exists',
+    ].join(', '),
+    async () => {
+      // given
+      const root = aRepo()
+      let saved: ReturnType<TRun['agentMap']> = {}
+      const { run } = aRun(root, {
+        agentMap: () => saved,
+        saveAgentMap: (name, entry) => {
+          saved = { ...saved, [name]: entry }
+        },
+      })
+      let requests: readonly TPiRequest[] = []
+      const { ports } = fakePorts({
+        run: (request) => {
+          requests = [...requests, request]
+          mkdirSync(request.sessionDir, { recursive: true })
+          writeFileSync(
+            join(request.sessionDir, `x_${request.sessionId}.jsonl`),
+            `${JSON.stringify({ type: 'session', id: request.sessionId })}\n`,
+          )
+          return Promise.resolve(
+            aPiResult({
+              text:
+                requests.length === 1 ? 'invalid JSON' : VALID_ENVELOPE_TEXT,
+            }),
+          )
+        },
+      })
+      const call = aCall({
+        upstream:
+          mode === 'absent'
+            ? []
+            : [
+                {
+                  activity: 'import',
+                  envelope: importOutputSchema.parse({
+                    status: 'success',
+                    sources: [
+                      {
+                        kind: 'pi-session',
+                        address: '/source.jsonl',
+                        forked_activity:
+                          mode === 'other' ? 'planner' : 'builder',
+                      },
+                    ],
+                  }),
+                },
+              ],
+      })
+      try {
+        // when
+        await executeAgent(run, anActivityRun(), call, ports)
+        await executeAgent(run, anActivityRun(), call, ports)
+        // then
+        expect(requests).toHaveLength(3)
+        expect(requests[0]?.forkFrom).toBe(
+          mode === 'fork' ? '/source.jsonl' : undefined,
+        )
+        expect(requests.slice(1).map((request) => request.forkFrom)).toEqual([
+          undefined,
+          undefined,
+        ])
+        expect(new Set(requests.map((request) => request.sessionId)).size).toBe(
+          1,
+        )
+        expect(requests[0]?.systemPrompt).toBe(requests[2]?.systemPrompt)
+        expect(requests[0]?.prompt).toBe(requests[2]?.prompt)
+      } finally {
+        for (const path of [root, run.sessionDir, run.contextHandoffDir])
+          rmSync(path, { recursive: true, force: true })
+      }
+    },
+  )
+}
 
 const ghIssueOutput = envelopeNamed('ghIssueOutput')
 if (ghIssueOutput === undefined)

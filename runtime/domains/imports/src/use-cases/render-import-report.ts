@@ -14,6 +14,11 @@ export const renderImportReport = (
         ]
       : []),
     ...(source.kind === 'run' ? [`  run ${source.run_id}`] : []),
+    ...(source.kind === 'pi-session'
+      ? [
+          `  pi session ${source.session_id}; SHA-256 ${source.sha256}; branched into ${source.forked_session_id} for ${source.forked_activity}`,
+        ]
+      : []),
   ]),
   ...record.documents.flatMap((document) => [
     `  ${document.document}: ${document.status}; text from ${document.address}`,

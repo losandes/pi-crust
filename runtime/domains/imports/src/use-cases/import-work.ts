@@ -16,6 +16,7 @@ import { planImport, type TImportPlanInput } from './plan-import'
 
 type TReadSource =
   | Extract<TPlannedSource, { kind: 'run' }>
+  | Extract<TPlannedSource, { kind: 'session' }>
   | Readonly<{
       kind: 'text'
       source: TImportSource
@@ -24,6 +25,7 @@ type TReadSource =
     }>
 
 export type TImportParams = Readonly<{
+  fork: Readonly<{ activity: string; sessionId: string }> | undefined
   sources: readonly TWorkReference[]
   cwd: string
   repoRoot: string
@@ -43,6 +45,9 @@ const emptySource: TImportSource = {
   sha256: '',
   head: '',
   differs_from_head: false,
+  session_id: '',
+  forked_session_id: '',
+  forked_activity: '',
 }
 const stop = (refs: string, message: string) =>
   fail(new Error(`cannot import ${refs}: ${message}`))
@@ -113,9 +118,11 @@ export const importWork =
     const keys = references.map((reference) =>
       reference.kind === 'document'
         ? documentPath(reference)
-        : reference.kind === 'run'
-          ? reference.runId
-          : `${(reference.repository || repository.data).toLowerCase()}#${reference.number}`,
+        : reference.kind === 'pi-session'
+          ? reference.path
+          : reference.kind === 'run'
+            ? reference.runId
+            : `${(reference.repository || repository.data).toLowerCase()}#${reference.number}`,
     )
     const distinct = references.filter(
       (_, index) => keys.indexOf(keys[index] ?? '') === index,
@@ -127,6 +134,29 @@ export const importWork =
         comments: TImportPlanInput['comments'],
       ): TSettlement<TReadSource> =>
         succeed({ kind: 'text', source, body, comments })
+      if (reference.kind === 'pi-session') {
+        if (params.fork === undefined)
+          return stop(
+            refs,
+            'no Activity was chosen to branch from the conversation',
+          )
+        const session = ports.session(reference.path)
+        if (session.status === 'error')
+          return stop(refs, `${reference.path} ${session.error.message}`)
+        return succeed({
+          kind: 'session',
+          source: {
+            ...emptySource,
+            ...session.data,
+            kind: 'pi-session',
+            written: reference.written,
+            address: reference.path,
+            read_at: ports.now(),
+            forked_activity: params.fork.activity,
+            forked_session_id: params.fork.sessionId,
+          },
+        })
+      }
       if (reference.kind === 'run') {
         const run = ports.run(reference.runId)
         if (run.status === 'error') return stop(refs, run.error.message)
@@ -218,7 +248,7 @@ export const importWork =
     const planned = loaded
       .flatMap((item) => (item.status === 'ok' ? [item.data] : []))
       .map((item): TSettlement<TPlannedSource> => {
-        if (item.kind === 'run') return succeed(item)
+        if (item.kind !== 'text') return succeed(item)
         const plan = planImport({
           source: item.source,
           body: item.body,
