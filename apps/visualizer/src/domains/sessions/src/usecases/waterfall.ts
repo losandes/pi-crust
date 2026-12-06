@@ -8,6 +8,7 @@
 
 import type { ActivityRun } from '@/domains/activity-runs'
 import { ts } from '@/lib/format'
+import type { TTimelineInterval } from './compress-timeline'
 
 export type TRange = Readonly<{ t0: number; t1: number; span: number }>
 
@@ -61,6 +62,41 @@ export const originMs = (
   return Number.isFinite(end) ? Math.max(end, range.t0) : range.t0
 }
 
+const activityTimes = (run: Readonly<ActivityRun>, nowMs: number) => {
+  const start = ts(run.started_at)
+  const ended = ts(run.ended_at)
+  const end =
+    run.kind === 'engineer'
+      ? start
+      : Number.isFinite(ended)
+        ? ended
+        : run.status === 'running'
+          ? nowMs
+          : start
+  return { start, end }
+}
+
+export const occupiedIntervals = (
+  activityRuns: readonly ActivityRun[],
+  options: Readonly<{ originMs: number; nowMs: number }>,
+): readonly TTimelineInterval[] =>
+  activityRuns.flatMap((run) => {
+    const { start, end } = activityTimes(run, options.nowMs)
+    return Number.isFinite(start)
+      ? [
+          {
+            startMs: start - options.originMs,
+            endMs: Math.max(end, start) - options.originMs,
+          },
+        ]
+      : []
+  })
+
+export type TTrackLayout = Readonly<{
+  blocks: Readonly<Record<string, TGeometry>>
+  trackPct: (fraction: number) => number
+}>
+
 /**
  * Layout for every timed activityRun, in track-%.
  * Engineer blocks are zero-duration instants, clamped to the origin and sharing
@@ -101,25 +137,16 @@ export const blockLayout = (
   activityRuns: readonly ActivityRun[],
   options: Readonly<{
     originMs: number
-    spanMs: number
     nowMs: number
+    project: (offsetMs: number) => number
   }>,
-): Readonly<Record<string, TGeometry>> => {
+): TTrackLayout => {
   const available = 100 - 0.4 // hair of right margin
 
   const timed = activityRuns
     .filter((p) => Number.isFinite(ts(p.started_at)))
     .map((p) => {
-      const start = ts(p.started_at)
-      const ended = ts(p.ended_at)
-      const end =
-        p.kind === 'engineer'
-          ? start
-          : Number.isFinite(ended)
-            ? ended
-            : p.status === 'running'
-              ? options.nowMs
-              : start
+      const { start, end } = activityTimes(p, options.nowMs)
       return {
         id: p.activity_run_id,
         start,
@@ -131,12 +158,12 @@ export const blockLayout = (
         lane: p.kind === 'engineer' ? 'engineer' : (p.owner ?? p.kind ?? ''),
         left:
           p.kind === 'engineer'
-            ? Math.max(
-                0,
-                ((start - options.originMs) / options.spanMs) * available,
-              )
-            : ((start - options.originMs) / options.spanMs) * available,
-        width: ((Math.max(end, start) - start) / options.spanMs) * available,
+            ? Math.max(0, options.project(start - options.originMs) * available)
+            : options.project(start - options.originMs) * available,
+        width:
+          (options.project(Math.max(end, start) - options.originMs) -
+            options.project(start - options.originMs)) *
+          available,
       }
     })
     .toSorted((a, b) => a.start - b.start)
@@ -169,12 +196,15 @@ export const blockLayout = (
   )
 
   const scale = available / Math.max(edge, available)
-  return Object.fromEntries(
-    rows.map((row) => [
-      row.id,
-      { left: row.left * scale, width: row.width * scale },
-    ]),
-  )
+  return {
+    blocks: Object.fromEntries(
+      rows.map((row) => [
+        row.id,
+        { left: row.left * scale, width: row.width * scale },
+      ]),
+    ),
+    trackPct: (fraction) => fraction * available * scale,
+  }
 }
 
 export type TLaneContext = Readonly<{
