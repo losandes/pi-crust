@@ -1,0 +1,19 @@
+{
+  "cells": [
+    {
+      "kind": 1,
+      "languageId": "markdown",
+      "value": "The statement returns every recorded run id in ascending order. It scans sessions using the run_id primary-key index, which also supplies the requested order. The caller resolves each id through run_directories on the same read-only connection, falling back to the flat sessions directory when no valid registration exists. Run only against a database you are authorised to query."
+    },
+    {
+      "kind": 2,
+      "languageId": "sql",
+      "value": "SELECT\n  s.run_id\nFROM sessions AS s\nORDER BY s.run_id"
+    },
+    {
+      "kind": 2,
+      "languageId": "sql",
+      "value": "explain query plan\nSELECT\n  s.run_id\nFROM sessions AS s\nORDER BY s.run_id"
+    }
+  ]
+}

@@ -1,6 +1,10 @@
 import { readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import {
+  recordedRunDirectories,
+  sessionsDirIn,
+} from '../../../lib/run-directories'
+import {
   errorMessage,
   fail,
   safeParseSettlement,
@@ -72,6 +76,22 @@ export const runRequest =
       ...liveSessionStore,
       store: sessionStoreDir(ports.env, homedir()),
       cwd: ports.repositoryRoot ?? process.cwd(),
+      runs: () => {
+        const paths = resolveLookupPaths(
+          loadConfigWithNotes(config, ports.env).config,
+          ports.repositoryRoot ?? process.cwd(),
+          ports.env,
+        )
+        const store = {
+          dbPath: paths.db,
+          sessionsDir: sessionsDirIn(paths.dataDir),
+        }
+        return {
+          db: store.dbPath,
+          sessionsDir: store.sessionsDir,
+          directories: recordedRunDirectories(store)(),
+        }
+      },
     })
     const classified = args.imports.map(
       classifyImportSource({

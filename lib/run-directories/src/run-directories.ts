@@ -84,6 +84,37 @@ export const resolveRunDirectory =
       ...(registeredRepositoryPath(store)(runId) ?? []),
       runId,
     )
+export const recordedRunDirectories =
+  (store: TRunStore) => (): readonly string[] => {
+    if (!existsSync(store.dbPath)) return []
+    return settledOr(
+      safeParseSettlement(() => {
+        const db = openDatabase(store.dbPath, { readonly: true })
+        try {
+          if (!tableExists(db, 'sessions')) return []
+          const rows = z.array(z.object({ run_id: z.string() })).parse(
+            db
+              .query(`SELECT
+  s.run_id
+FROM sessions AS s
+ORDER BY s.run_id`)
+              .all(),
+          )
+          const registered = tableExists(db, 'run_directories')
+          return rows.map(({ run_id }) =>
+            join(
+              store.sessionsDir,
+              ...(registered ? (pathFromRow(rowFor(db, run_id)) ?? []) : []),
+              run_id,
+            ),
+          )
+        } finally {
+          db.close()
+        }
+      }),
+      [],
+    )
+  }
 export const runIdTaken =
   (store: TRunStore) =>
   (candidate: string): boolean =>
