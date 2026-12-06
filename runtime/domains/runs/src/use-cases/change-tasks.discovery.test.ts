@@ -1,6 +1,13 @@
 import { expect, test } from 'bun:test'
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { crustConfigSchema } from '../../../../lib/contracts'
@@ -87,6 +94,84 @@ test.skipIf(SKIP_INTEGRATION)(
       expect(trackedLog).toContain(
         `--- stdout ---\n1\n${path}\n\n--- stderr ---`,
       )
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  },
+)
+
+test.skipIf(SKIP_INTEGRATION)(
+  [
+    'given an existing untracked TypeScript file matching a change task',
+    'when rewriting it and then adding another matching file',
+    'it should select the task for each changed path',
+  ].join(', '),
+  async () => {
+    // given
+    const root = mkdtempSync(join(tmpdir(), 'crust-task-discovery-'))
+    try {
+      execFileSync('git', ['init', '-q'], { cwd: root })
+      mkdirSync(join(root, 'src'))
+      writeFileSync(join(root, 'src/existing.ts'), 'one')
+      const roots = { workspaceRoot: root, vcsRoot: root }
+      const cfg = crustConfigSchema.parse({
+        tasks: {
+          lint: {
+            when: [{ on: 'change' }],
+            match: ['src/*.ts'],
+            run: 'lint {{changed_paths}}',
+          },
+        },
+      })
+      const execute = (paths: readonly string[]) =>
+        runChangeTasks({
+          runShell: async () => ({
+            returncode: 0,
+            timedOut: false,
+            stdout: '',
+            stderr: '',
+            durationSeconds: 0,
+          }),
+          writeArtifact: () => undefined,
+          exists: existsSync,
+        })({
+          cfg,
+          root,
+          baseRef: '',
+          contributions: [{ instance: 'build', activity: 'build', paths }],
+          artifactFor: () => join(root, '.git/task.log'),
+          onCommandStart: () => undefined,
+          onCommandEnd: () => undefined,
+        })
+      const before = snapshotTree(roots)
+
+      // when
+      writeFileSync(join(root, 'src/existing.ts'), 'two')
+      const rewritten = snapshotTree(roots)
+      const rewrittenPaths = Object.entries(rewritten)
+        .filter(([path, value]) => before[path] !== value)
+        .map(([path]) => path)
+      const rewriteOutcome = await execute(rewrittenPaths)
+      writeFileSync(join(root, 'src/new.ts'), 'new')
+      const added = snapshotTree(roots)
+      const addedPaths = Object.entries(added)
+        .filter(([path, value]) => rewritten[path] !== value)
+        .map(([path]) => path)
+      const additionOutcome = await execute(addedPaths)
+
+      // then
+      expect(rewrittenPaths).toEqual(['src/existing.ts'])
+      expect(
+        rewriteOutcome.results.flatMap((result) =>
+          result.commands.map(({ command }) => command),
+        ),
+      ).toEqual(['lint src/existing.ts'])
+      expect(addedPaths).toEqual(['src/new.ts'])
+      expect(
+        additionOutcome.results.flatMap((result) =>
+          result.commands.map(({ command }) => command),
+        ),
+      ).toEqual(['lint src/new.ts'])
     } finally {
       rmSync(root, { recursive: true, force: true })
     }

@@ -1,14 +1,17 @@
 import { expect, test } from 'bun:test'
 import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import {
   mkdirSync,
   mkdtempSync,
   renameSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { safeParseSettlement } from '../../../../../lib/typedefs'
 import { SKIP_INTEGRATION } from '../../../../testing/integration'
 import { historyPaths, snapshotTree } from './working-tree'
 
@@ -39,7 +42,12 @@ test.skipIf(SKIP_INTEGRATION)(
 
       // then
       expect(actual).toEqual(
-        Object.fromEntries(NAMES.map((name) => [name, 'untracked'])),
+        Object.fromEntries(
+          NAMES.map((name) => [
+            name,
+            `untracked:${createHash('sha256').update('a\n').digest('hex')}`,
+          ]),
+        ),
       )
     } finally {
       rmSync(dir, { recursive: true, force: true })
@@ -270,22 +278,139 @@ test.skipIf(SKIP_INTEGRATION)(
   },
 )
 
+test.skipIf(SKIP_INTEGRATION)(
+  [
+    'given an already snapshotted untracked file holding one',
+    'when rewriting it to two and snapshotting again',
+    'it should fingerprint each version by its bytes',
+  ].join(', '),
+  () => {
+    // given
+    const dir = aRepo()
+    try {
+      const roots = { workspaceRoot: dir, vcsRoot: dir }
+      const path = join(dir, 'existing.txt')
+      writeFileSync(path, 'one')
+      const before = snapshotTree(roots)
+
+      // when
+      writeFileSync(path, 'two')
+      const after = snapshotTree(roots)
+
+      // then
+      expect(before['existing.txt']).toBe(
+        `untracked:${createHash('sha256').update('one').digest('hex')}`,
+      )
+      expect(after['existing.txt']).toBe(
+        `untracked:${createHash('sha256').update('two').digest('hex')}`,
+      )
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  },
+)
+
+test.skipIf(SKIP_INTEGRATION)(
+  [
+    'given an untracked file',
+    'when snapshotting twice without changing its bytes',
+    'it should return equal snapshots',
+  ].join(', '),
+  () => {
+    // given
+    const dir = aRepo()
+    try {
+      writeFileSync(join(dir, 'existing.txt'), 'one')
+      const roots = { workspaceRoot: dir, vcsRoot: dir }
+
+      // when
+      const before = snapshotTree(roots)
+      const after = snapshotTree(roots)
+
+      // then
+      expect(after).toEqual(before)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  },
+)
+
+test.skipIf(SKIP_INTEGRATION)(
+  [
+    'given an untracked dangling symbolic link',
+    'when snapshotting the working tree',
+    'it should retain the untracked fallback without throwing',
+  ].join(', '),
+  () => {
+    // given
+    const dir = aRepo()
+    try {
+      symlinkSync('missing', join(dir, 'dangling'))
+
+      // when
+      const actual = snapshotTree({ workspaceRoot: dir, vcsRoot: dir })
+
+      // then
+      expect(actual.dangling).toBe('untracked')
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  },
+)
+
+test.skipIf(SKIP_INTEGRATION)(
+  [
+    'given a nested workspace with untracked files inside and above it',
+    'when snapshotting the working tree',
+    'it should read both files from the VCS root and normalize their names',
+  ].join(', '),
+  () => {
+    // given
+    const dir = aRepo()
+    try {
+      const workspaceRoot = join(dir, 'workspace')
+      mkdirSync(workspaceRoot)
+      writeFileSync(join(workspaceRoot, 'inside.txt'), 'inside')
+      writeFileSync(join(dir, 'above.txt'), 'above')
+
+      // when
+      const actual = snapshotTree({ workspaceRoot, vcsRoot: dir })
+
+      // then
+      expect(actual).toEqual({
+        'inside.txt': `untracked:${createHash('sha256').update('inside').digest('hex')}`,
+        [join(dir, 'above.txt')]:
+          `untracked:${createHash('sha256').update('above').digest('hex')}`,
+      })
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  },
+)
+
 const git = (cwd: string, ...args: readonly string[]): string =>
   execFileSync('git', args, { cwd, encoding: 'utf8' }).trim()
 
 /** A repository with one commit, so `diff HEAD` has something to be against. */
 const aRepo = (): string => {
   const dir = mkdtempSync(join(tmpdir(), 'crust-snapshot-'))
-  git(dir, 'init', '-q', '-b', 'main')
-  git(dir, 'config', 'user.email', 'tester@example.com')
-  git(dir, 'config', 'user.name', 'tester')
-  git(dir, 'config', 'commit.gpgsign', 'false')
-  git(dir, 'config', 'core.quotePath', 'true')
-  writeFileSync(join(dir, 'README.md'), 'before\n')
-  git(dir, 'add', '-A')
-  git(dir, 'commit', '-qm', 'first')
+  const initialized = safeParseSettlement(() => {
+    git(dir, 'init', '-q', '-b', 'main')
+    git(dir, 'config', 'user.email', 'tester@example.com')
+    git(dir, 'config', 'user.name', 'tester')
+    git(dir, 'config', 'commit.gpgsign', 'false')
+    git(dir, 'config', 'core.quotePath', 'true')
+    writeFileSync(join(dir, 'README.md'), 'before\n')
+    git(dir, 'add', '-A')
+    git(dir, 'commit', '-qm', 'first')
 
-  return dir
+    return dir
+  })
+  if (initialized.status === 'error') {
+    rmSync(dir, { recursive: true, force: true })
+    throw initialized.error
+  }
+  return initialized.data
 }
 
 test.skipIf(SKIP_INTEGRATION)(
@@ -297,15 +422,21 @@ test.skipIf(SKIP_INTEGRATION)(
   () => {
     // given — the ordinary, unnested case
     const dir = aRepo()
-    writeFileSync(join(dir, 'README.md'), 'after\n')
-    writeFileSync(join(dir, 'new.txt'), 'new\n')
+    try {
+      writeFileSync(join(dir, 'README.md'), 'after\n')
+      writeFileSync(join(dir, 'new.txt'), 'new\n')
 
-    // when
-    const actual = snapshotTree({ workspaceRoot: dir, vcsRoot: dir })
+      // when
+      const actual = snapshotTree({ workspaceRoot: dir, vcsRoot: dir })
 
-    // then
-    expect(Object.keys(actual).toSorted()).toEqual(['README.md', 'new.txt'])
-    expect(actual['new.txt']).toEqual('untracked')
+      // then
+      expect(Object.keys(actual).toSorted()).toEqual(['README.md', 'new.txt'])
+      expect(actual['new.txt']).toEqual(
+        `untracked:${createHash('sha256').update('new\n').digest('hex')}`,
+      )
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
   },
 )
 
@@ -325,31 +456,35 @@ test.skipIf(SKIP_INTEGRATION)(
      * spec exists to close.
      */
     const vcsRootDir = aRepo()
-    const workspaceDir = join(vcsRootDir, '_newstack')
-    mkdirSync(workspaceDir, { recursive: true })
-    writeFileSync(
-      join(workspaceDir, 'inside.txt'),
-      'written inside the workspace\n',
-    )
-    mkdirSync(join(vcsRootDir, '.prodcontainer'), { recursive: true })
-    writeFileSync(
-      join(vcsRootDir, '.prodcontainer', 'Dockerfile'),
-      'FROM scratch\n',
-    )
-
-    // when
-    const actual = snapshotTree({
-      workspaceRoot: workspaceDir,
-      vcsRoot: vcsRootDir,
-    })
-
-    // then — workspace-relative inside, absolute above it
-    expect(Object.keys(actual).toSorted()).toEqual(
-      [
-        'inside.txt',
+    try {
+      const workspaceDir = join(vcsRootDir, '_newstack')
+      mkdirSync(workspaceDir, { recursive: true })
+      writeFileSync(
+        join(workspaceDir, 'inside.txt'),
+        'written inside the workspace\n',
+      )
+      mkdirSync(join(vcsRootDir, '.prodcontainer'), { recursive: true })
+      writeFileSync(
         join(vcsRootDir, '.prodcontainer', 'Dockerfile'),
-      ].toSorted(),
-    )
+        'FROM scratch\n',
+      )
+
+      // when
+      const actual = snapshotTree({
+        workspaceRoot: workspaceDir,
+        vcsRoot: vcsRootDir,
+      })
+
+      // then — workspace-relative inside, absolute above it
+      expect(Object.keys(actual).toSorted()).toEqual(
+        [
+          'inside.txt',
+          join(vcsRootDir, '.prodcontainer', 'Dockerfile'),
+        ].toSorted(),
+      )
+    } finally {
+      rmSync(vcsRootDir, { recursive: true, force: true })
+    }
   },
 )
 
@@ -362,12 +497,16 @@ test(
   () => {
     // given — a tree with no `.git` anywhere above it
     const dir = mkdtempSync(join(tmpdir(), 'crust-snapshot-no-git-'))
-    writeFileSync(join(dir, 'untracked.txt'), 'nobody is watching\n')
+    try {
+      writeFileSync(join(dir, 'untracked.txt'), 'nobody is watching\n')
 
-    // when — both roots equal, the fallback `vcsRoot()` gives a tree like this
-    const actual = snapshotTree({ workspaceRoot: dir, vcsRoot: dir })
+      // when — both roots equal, the fallback `vcsRoot()` gives a tree like this
+      const actual = snapshotTree({ workspaceRoot: dir, vcsRoot: dir })
 
-    // then
-    expect(actual).toEqual({})
+      // then
+      expect(actual).toEqual({})
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
   },
 )
