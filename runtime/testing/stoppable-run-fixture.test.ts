@@ -11,6 +11,7 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { createTracer } from '../domains/trace'
 import { readTrace } from '../domains/trace/src/data/trace-reader'
 import { configText } from './config-document'
 
@@ -177,6 +178,9 @@ input.on('line', line => {
     )
     return { child, exited, output }
   }
+  const dbPath = join(data, 'crust.db')
+  // Finish schema and WAL initialization before the CLI and readiness poller share the database.
+  createTracer(dbPath, join(logs, 'bootstrap-events.jsonl')).close()
   const run = invoke('run', [
     'fixture request',
     ...(options.lifecycle
@@ -187,7 +191,6 @@ input.on('line', line => {
     '--config',
     config,
   ])
-  const dbPath = join(data, 'crust.db')
   const log = (name: string) =>
     existsSync(join(logs, name))
       ? readFileSync(join(logs, name), 'utf8')

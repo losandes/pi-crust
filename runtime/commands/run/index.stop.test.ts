@@ -14,6 +14,29 @@ import {
   stoppableRun,
 } from '../../testing/stoppable-run-fixture.test'
 
+test.skipIf(SKIP_INTEGRATION)(
+  [
+    'given a newly launched stop fixture',
+    'when opening its trace database immediately',
+    'it should already have the schema needed by readiness polling',
+  ].join(', '),
+  () => {
+    // given
+    using fixture = stoppableRun()
+    // when
+    const db = openDatabase(fixture.dbPath, { readonly: true })
+    try {
+      const row = db
+        .query<{ count: number }, []>('select count(*) as count from sessions')
+        .get()
+      // then
+      expect(row?.count).toBeGreaterThanOrEqual(0)
+    } finally {
+      db.close()
+    }
+  },
+)
+
 const exitedWithinBound = async (exited: Promise<number>) =>
   Promise.race([
     exited.then(() => true),
