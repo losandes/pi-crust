@@ -9,6 +9,10 @@ export type TWorkReference =
     }>
   | Readonly<{ kind: 'document'; written: string; path: string }>
   | Readonly<{ kind: 'run'; written: string; runId: string }>
+  | Readonly<{ kind: 'pi-session'; written: string; path: string }>
+
+export type TSessionName = Readonly<{ form: 'id' | 'path'; value: string }>
+export type TSessionSource = Readonly<{ session_id: string; sha256: string }>
 
 export type TRunSource = Readonly<{
   run_id: string
@@ -48,6 +52,7 @@ export type TImportPorts = Readonly<{
     cwd: string,
   ) => TSettlement<TIssueSource>
   document: (absolutePath: string) => TSettlement<TDocumentSource>
+  session: (absolutePath: string) => TSettlement<TSessionSource>
   exists: (absolutePath: string) => boolean
   write: (absolutePath: string, content: string) => TSettlement<void>
   remove: (absolutePath: string) => TSettlement<void>

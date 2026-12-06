@@ -4,10 +4,112 @@ import { comment, issue, memory, params, section } from '../import-fixture.test'
 import type { TImportPorts } from '../typedefs/work-source'
 import { classifyImportSource } from './classify-import-source'
 import { importWork } from './import-work'
+import { SESSION_NOTE } from './plan-import'
+
+for (const mode of [
+  'only',
+  'document',
+  'duplicates',
+  'no-target',
+  'missing',
+  'mixed',
+] as const) {
+  test(
+    [
+      `given a conversation import (${mode})`,
+      'when recording the import',
+      'it should preserve provenance without creating conversation documents',
+    ].join(', '),
+    () => {
+      // given
+      const fixture = memory()
+      const conversation = {
+        kind: 'pi-session',
+        written: 'session.jsonl',
+        path: '/work/session.jsonl',
+      } as const
+      fixture.files.set(conversation.path, 'session bytes')
+      fixture.files.set('/work/source.md', section('Identify', 'criteria'))
+      const document = {
+        kind: 'document',
+        written: 'source.md',
+        path: 'source.md',
+      } as const
+      // when
+      const result = importWork({
+        ...fixture.ports,
+        run: () =>
+          succeed({ run_id: 'deadbeef', files: ['steering.md'], carried: [] }),
+      })({
+        ...params,
+        fork:
+          mode === 'no-target'
+            ? undefined
+            : { activity: 'build', sessionId: 'forked' },
+        sources:
+          mode === 'document'
+            ? [document, conversation]
+            : mode === 'duplicates'
+              ? [conversation, { ...conversation, written: 'same.jsonl' }]
+              : mode === 'missing'
+                ? [{ ...conversation, path: '/missing' }]
+                : mode === 'mixed'
+                  ? [
+                      conversation,
+                      ...params.sources,
+                      document,
+                      { kind: 'run', written: 'deadbeef', runId: 'deadbeef' },
+                    ]
+                  : [conversation],
+      })
+      // then
+      if (mode === 'no-target' || mode === 'missing') {
+        expect(result.status).toBe('error')
+        if (result.status === 'error')
+          expect(result.error.message).toContain(
+            mode === 'missing'
+              ? '/missing does not exist'
+              : 'no Activity was chosen to branch from the conversation',
+          )
+        expect(fixture.writes).toEqual([])
+        return
+      }
+      expect(result.status).toBe('ok')
+      if (result.status !== 'ok') return
+      expect(
+        result.data.sources.filter((source) => source.kind === 'pi-session'),
+      ).toEqual([
+        expect.objectContaining({
+          address: conversation.path,
+          session_id: 'source-session',
+          sha256: 'sha',
+          forked_session_id: 'forked',
+          forked_activity: 'build',
+        }),
+      ])
+      expect(result.data.notes_for_next_agent).toContain(SESSION_NOTE)
+      if (mode === 'document' || mode === 'mixed') {
+        expect(fixture.files.get('/work/handoff/identify.md')).toBe(
+          'criteria\n',
+        )
+        expect(result.data.documents.length).toBe(mode === 'mixed' ? 3 : 1)
+      } else {
+        expect(result.data.artifacts).toEqual([])
+        expect(result.data.documents).toEqual([])
+        expect(result.data.comments).toEqual([])
+        expect(result.data.unattributed).toEqual([])
+        expect(fixture.writes).toEqual([])
+      }
+    },
+  )
+}
 
 const references = (text: string) =>
   text.split(/\s+/).map((value) => {
-    const result = classifyImportSource({ runExists: () => true })(value)
+    const result = classifyImportSource({
+      runExists: () => true,
+      sessionFile: (name) => succeed(`/work/${name.value}`),
+    })(value)
     if (result.status === 'error') throw result.error
     return result.data
   })

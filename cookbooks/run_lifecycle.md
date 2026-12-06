@@ -23,7 +23,7 @@ crust run "where is auth handled" --activities scout --config path/to/pi-crust.t
 
 `crust gh-issue`, `crust ship`, `crust ship-plan` and `crust ship-outcome` each start the same run as `crust run "<prompt>" --lifecycle <name>`; every other Lifecycle and every Activity is reached through `crust run`.
 
-Give request text inline or with `--file <path>`. A positional filename stays text. Repeat `--import <source>` to bring in issues, markdown documents or one earlier run; an import permits an empty request. Launch in the background so you can poll while it works; the `run_id` is printed on startup — capture it, everything else keys off it.
+Give request text inline or with `--file <path>`. A positional filename stays text. Repeat `--import <source>` to bring in issues, markdown documents, one earlier run or one pi conversation (session id or `.jsonl` path); a conversation branches into the first executing Activity, which must be a serial pi agent. An import permits an empty request. Launch in the background so you can poll while it works; the `run_id` is printed on startup — capture it, everything else keys off it.
 
 ### Listen for configuration
 

@@ -39,11 +39,12 @@ import type { TAgentPorts, TDeliveryPorts } from '../../../activities'
 import {
   liveAgent,
   requiredAgents,
+  reserveForkSession,
   runnableActivities,
   terminalActivityFor,
 } from '../../../activities'
 import { type TResolveModel, validateAgents } from '../../../agents'
-import { loadConfigWithNotes } from '../../../config'
+import { loadConfigWithNotes, resolveAgent } from '../../../config'
 import {
   chainNote,
   plannedChain,
@@ -60,10 +61,11 @@ import {
 import { repoRoot, resolveDataPaths } from '../../../workspace'
 import type { TAttemptLedger } from './attempts'
 import { attemptLedger } from './attempts'
+import { forkTarget } from './fork-target'
 import { recordNoReturn } from './going-back'
 import type { TGateReason } from './human-gate'
 import { selfAnsweredIn, writeDecisionRequest } from './human-gate'
-import { importedRunCarry } from './imported-run'
+import { importedRunCarry, importRecorded } from './imported-run'
 import { applyModelOverrides } from './model-overrides'
 import { chainMoments } from './moment-tasks'
 import { parseModelOverrides } from './parse-model-overrides'
@@ -341,6 +343,23 @@ export const runWorkflow = async (
     readState: (id) =>
       readRunState(resolveDataPaths(cfg, resolve(repoRoot())).db, id),
   })(args)
+  const conversation = args.imports.find((item) => item.kind === 'pi-session')
+  const recorded = importRecorded({
+    readState: (id) =>
+      readRunState(resolveDataPaths(cfg, resolve(repoRoot())).db, id),
+  })({ runId: args.runId, resume: args.resume === true })
+  const target =
+    conversation !== undefined && !recorded
+      ? forkTarget({
+          units: unitsFrom(foldPlan, activities),
+          carried: carry.map((row) => row.name),
+          cfg,
+        })
+      : undefined
+  if (target?.status === 'error')
+    throw new Error(
+      `--import ${conversation?.written}: ${target.error.message}`,
+    )
   const run = startSession(cfg, args.runId, {
     carried: carry.map((row) => row.name),
     resume: args.resume,
@@ -458,10 +477,18 @@ export const runWorkflow = async (
         ? [lastWait.activity]
         : []
 
+    const fork =
+      target?.status === 'ok'
+        ? {
+            activity: target.data,
+            sessionId: reserveForkSession(run, resolveAgent(cfg, target.data)),
+          }
+        : undefined
     const imported = importing
       ? await runImport()({
           run,
           sources: args.imports,
+          fork,
           carry,
           chain: names,
         })

@@ -24,7 +24,7 @@ export const runArgSpec = {
     repeatable: true,
     usage: '--import <source>',
     description:
-      'earlier work: an issue, markdown document or run id; repeat for several sources',
+      'earlier work: an issue, markdown document, run id or pi conversation (session id or .jsonl path); repeat for several sources',
     schema: z.array(z.string()).default([]),
   },
   config: configArg,

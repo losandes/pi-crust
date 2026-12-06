@@ -32,6 +32,7 @@ export const runImport =
   (
     params: Readonly<{
       run: TRun
+      fork: Readonly<{ activity: string; sessionId: string }> | undefined
       sources: readonly TWorkReference[]
       carry: readonly TActivityRunState[]
       chain: readonly string[]
@@ -57,6 +58,7 @@ export const runImport =
           }),
         }
         const result = importWork(resolved)({
+          fork: params.fork,
           sources: params.sources,
           chain: params.chain,
           cwd: process.cwd(),

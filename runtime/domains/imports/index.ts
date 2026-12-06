@@ -1,10 +1,12 @@
-export { liveImport } from './src/data/live-import'
+export { liveImport, liveSessionStore } from './src/data/live-import'
 export type {
   TDocumentSource,
   TImportPorts,
   TIssueComment,
   TIssueSource,
   TRunSource,
+  TSessionName,
+  TSessionSource,
   TWorkReference,
 } from './src/typedefs/work-source'
 export { classifyImportSource } from './src/use-cases/classify-import-source'
@@ -18,9 +20,14 @@ export type { TImportPlan, TImportPlanInput } from './src/use-cases/plan-import'
 export {
   planImport,
   QUESTION_CODE,
+  SESSION_NOTE,
   TRUSTED_ASSOCIATIONS,
 } from './src/use-cases/plan-import'
 export { renderImportReport } from './src/use-cases/render-import-report'
+export {
+  resolveSessionFile,
+  sessionStoreDir,
+} from './src/use-cases/resolve-session-file'
 export type {
   THandoffSection,
   THandoffSplit,

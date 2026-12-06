@@ -6,12 +6,18 @@ import {
   type TImportSource,
 } from '../../../../lib/contracts'
 import type { TRunSource } from '../typedefs/work-source'
-import { NOTES, recordedFile, type TImportPlan } from './plan-import'
+import {
+  NOTES,
+  recordedFile,
+  SESSION_NOTE,
+  type TImportPlan,
+} from './plan-import'
 import { IMPORTED_UNATTRIBUTED_FILE } from './split-handoff-sections'
 
 export type TPlannedSource =
   | Readonly<{ kind: 'text'; source: TImportSource; plan: TImportPlan }>
   | Readonly<{ kind: 'run'; source: TImportSource; run: TRunSource }>
+  | Readonly<{ kind: 'session'; source: TImportSource }>
 export type TMergedImport = Readonly<{
   writes: readonly Readonly<{ path: string; content: string }>[]
   seeds: readonly string[]
@@ -30,9 +36,11 @@ export const mergeImportPlans = (
   const creations = input.planned.flatMap((item) =>
     (item.kind === 'text'
       ? item.plan.writes.map((write) => write.path)
-      : item.run.files
-          .map((file) => join(input.handoffDir, file))
-          .filter((file) => !input.exists(file))
+      : item.kind === 'run'
+        ? item.run.files
+            .map((file) => join(input.handoffDir, file))
+            .filter((file) => !input.exists(file))
+        : []
     )
       .filter((path) => path !== unattributed)
       .map((path) => ({ path, source: item.source })),
@@ -79,19 +87,21 @@ export const mergeImportPlans = (
   const allDocuments = input.planned.flatMap((item) =>
     item.kind === 'text'
       ? (item.plan.record?.documents ?? [])
-      : item.run.files.map((file) =>
-          importedDocumentSchema.parse({
-            activity: '',
-            document: recordedFile(input, file),
-            status: input.exists(join(input.handoffDir, file))
-              ? 'present'
-              : 'imported',
-            address: `${item.run.run_id}:${file}`,
-            source: item.run.run_id,
-            versions: [],
-            appended: [],
-          }),
-        ),
+      : item.kind === 'run'
+        ? item.run.files.map((file) =>
+            importedDocumentSchema.parse({
+              activity: '',
+              document: recordedFile(input, file),
+              status: input.exists(join(input.handoffDir, file))
+                ? 'present'
+                : 'imported',
+              address: `${item.run.run_id}:${file}`,
+              source: item.run.run_id,
+              versions: [],
+              appended: [],
+            }),
+          )
+        : [],
   )
   const documents = allDocuments.filter(
     (document, index) =>
@@ -128,7 +138,11 @@ export const mergeImportPlans = (
         ]),
       ],
       summary: `Imported work from ${input.planned.map((item) => item.source.written).join(', ')}: ${documents.filter((document) => document.status === 'imported').length} imported documents, ${documents.filter((document) => document.status === 'present').length} present documents, ${comments.length} comments and ${material.length} unattributed blocks.`,
-      notes_for_next_agent: NOTES,
+      notes_for_next_agent: input.planned.some(
+        (item) => item.kind === 'session',
+      )
+        ? `${NOTES} ${SESSION_NOTE}`
+        : NOTES,
     },
   })
 }

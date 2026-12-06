@@ -10,6 +10,8 @@ export type TPiRequest = Readonly<{
   /** pi --session-id: creates or continues */
   sessionId: string
   sessionDir: string
+  /** Absolute pi session file to branch from while this session has no file. */
+  forkFrom?: string
   /** JSONL stream lands here */
   rawOutputPath: string
   tools: readonly string[] | undefined

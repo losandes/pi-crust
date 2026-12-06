@@ -739,7 +739,12 @@ export const ghIssueOutput = envelopeSpec('GhIssueOutput', ghIssueOutputSchema)
  * contract an Activity can name and never receive.
  */
 
-export const IMPORT_SOURCE_KINDS = ['github-issue', 'document', 'run'] as const
+export const IMPORT_SOURCE_KINDS = [
+  'github-issue',
+  'document',
+  'run',
+  'pi-session',
+] as const
 export const UNATTRIBUTED_REASONS = [
   'outside-sections',
   'unknown-label',
@@ -762,6 +767,9 @@ export const importSourceSchema = z.object({
   sha256: z.string().default(''),
   head: z.string().default(''),
   differs_from_head: z.boolean().default(false),
+  session_id: z.string().default(''),
+  forked_session_id: z.string().default(''),
+  forked_activity: z.string().default(''),
 })
 export const importedVersionSchema = z.object({
   address: z.string(),

@@ -1,11 +1,16 @@
 import { fail, succeed, type TSettlement } from '../../../../../lib/typedefs'
-import type { TWorkReference } from '../typedefs/work-source'
+import type { TSessionName, TWorkReference } from '../typedefs/work-source'
 
 const FORMS =
-  'Accepted forms: #<number> or a GitHub issue URL; a path ending in .md; the eight-character id of an earlier run.'
+  'Accepted forms: #<number> or a GitHub issue URL; a path ending in .md; the eight-character id of an earlier run; a pi session id or a path ending in .jsonl.'
 
 export const classifyImportSource =
-  (ports: Readonly<{ runExists: (runId: string) => boolean }>) =>
+  (
+    ports: Readonly<{
+      runExists: (runId: string) => boolean
+      sessionFile: (name: TSessionName) => TSettlement<string, Error>
+    }>,
+  ) =>
   (value: string): TSettlement<TWorkReference, Error> => {
     const number = /^#(\d+)$/.exec(value) ?? undefined
     const url =
@@ -30,10 +35,15 @@ export const classifyImportSource =
       /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
         value,
       )
-    )
-      return fail(
-        new Error(`--import ${value}: session import is not available yet.`),
-      )
+    ) {
+      const file = ports.sessionFile({
+        form: /\.jsonl$/i.test(value) ? 'path' : 'id',
+        value,
+      })
+      return file.status === 'error'
+        ? file
+        : succeed({ kind: 'pi-session', written: value, path: file.data })
+    }
     return fail(
       new Error(
         `--import ${value}: not a source this command can import. ${FORMS}`,

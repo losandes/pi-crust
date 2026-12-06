@@ -17,6 +17,7 @@ export {
   type TConsultPorts,
 } from './src/use-cases/consult-activity'
 export { createRun } from './src/use-cases/create-run'
+export { importRecorded } from './src/use-cases/imported-run'
 export {
   earlierVersionReason,
   INVOCATION_FILENAME,

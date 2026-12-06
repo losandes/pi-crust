@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs'
+import { homedir } from 'node:os'
 import {
   errorMessage,
   fail,
@@ -9,10 +10,17 @@ import {
 import { loadConfigWithNotes } from '../../domains/config'
 import {
   classifyImportSource,
+  liveSessionStore,
+  resolveSessionFile,
+  sessionStoreDir,
   type TWorkReference,
 } from '../../domains/imports'
 import { plannedActivities } from '../../domains/planning'
-import type { runWorkflow, TWorkflowArgs } from '../../domains/runs'
+import {
+  importRecorded,
+  type runWorkflow,
+  type TWorkflowArgs,
+} from '../../domains/runs'
 import { readRunState } from '../../domains/trace'
 import { resolveLookupPaths } from '../../domains/workspace'
 import { EXIT } from '../../lib/contracts'
@@ -24,6 +32,8 @@ export const NOTHING_TO_DO =
   'a request or an import is required — give the request as text or with --file <path>, or name earlier work with --import <source>'
 export const ONE_RUN_ONLY = (first: string, second: string): string =>
   `--import names two earlier runs, ${first} and ${second} — a run continues from one earlier run`
+export const ONE_CONVERSATION_ONLY = (first: string, second: string): string =>
+  `--import names two pi conversations, ${first} and ${second} — a run can branch from only one conversation`
 export const runRequest =
   (ports: Readonly<Pick<TCommandPorts, 'env' | 'repositoryRoot'>>) =>
   (args: Readonly<TRunArgs>): TSettlement<TWorkflowArgs, TUsageError> => {
@@ -45,7 +55,31 @@ export const runRequest =
         ).db,
         id,
       ) !== undefined
-    const classified = args.imports.map(classifyImportSource({ runExists }))
+    const recorded = () =>
+      args.resume &&
+      importRecorded({
+        readState: (id) =>
+          readRunState(
+            resolveLookupPaths(
+              loadConfigWithNotes(config, ports.env).config,
+              ports.repositoryRoot ?? process.cwd(),
+              ports.env,
+            ).db,
+            id,
+          ),
+      })({ runId: args.runId, resume: args.resume })
+    const resolveSession = resolveSessionFile({
+      ...liveSessionStore,
+      store: sessionStoreDir(ports.env, homedir()),
+      cwd: ports.repositoryRoot ?? process.cwd(),
+    })
+    const classified = args.imports.map(
+      classifyImportSource({
+        runExists,
+        sessionFile: (name) =>
+          recorded() ? succeed('') : resolveSession(name),
+      }),
+    )
     const invalid = classified.find((item) => item.status === 'error')
     if (invalid?.status === 'error') return usage(invalid.error.message)
     const imports = classified.flatMap((item): readonly TWorkReference[] =>
@@ -58,6 +92,11 @@ export const runRequest =
     ]
     if (runs.length > 1)
       return usage(ONE_RUN_ONLY(runs[0] ?? '', runs[1] ?? ''))
+    const conversations = imports.filter((item) => item.kind === 'pi-session')
+    const first = conversations[0]
+    const second = conversations.find((item) => item.path !== first?.path)
+    if (first !== undefined && second !== undefined && !recorded())
+      return usage(ONE_CONVERSATION_ONLY(first.written, second.written))
     if (text.data === '' && imports.length === 0) return usage(NOTHING_TO_DO)
     return succeed({
       imports,

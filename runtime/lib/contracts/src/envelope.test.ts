@@ -8,6 +8,7 @@ import {
   envelopeNamed,
   genericOutputSchema,
   ghIssueOutputSchema,
+  importSourceSchema,
   narrowEnvelope,
   planOutputSchema,
   questionSchema,
@@ -17,6 +18,33 @@ import {
   type TEnvelopeBase,
   triageFeedbackOutputSchema,
 } from './envelope'
+
+for (const fields of [
+  {},
+  {
+    session_id: 'source',
+    forked_session_id: 'fork',
+    forked_activity: 'identify',
+  },
+]) {
+  test(
+    [
+      'given pi conversation provenance',
+      'when parsing an import source',
+      'it should retain the session fields and default older records',
+    ].join(', '),
+    () => {
+      // given
+      const source = { kind: 'pi-session', ...fields }
+      // when
+      const actual = importSourceSchema.parse(source)
+      // then
+      expect(actual.session_id).toBe(fields.session_id ?? '')
+      expect(actual.forked_session_id).toBe(fields.forked_session_id ?? '')
+      expect(actual.forked_activity).toBe(fields.forked_activity ?? '')
+    },
+  )
+}
 
 const review = {
   status: 'success',

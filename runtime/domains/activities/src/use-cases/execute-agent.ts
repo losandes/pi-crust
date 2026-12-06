@@ -48,6 +48,7 @@ import {
   packageExtensionPath,
   promptFile,
   readSteering,
+  resolvePiSessionFileById,
   revisePromptPath,
 } from '../../../agents'
 import { resolveAgent } from '../../../config'
@@ -68,6 +69,7 @@ import type { TRoots, TTreeSnapshot } from '../../../workspace'
 import { activityCatalogue } from './activity-catalogue'
 import { liveAgent } from './execute-agent-live'
 import { extractJson } from './extract-json'
+import { forkSource } from './fork-source'
 import { listAnnotatingHandoffs } from './list-annotating-handoffs'
 import { listSupersedingHandoffs } from './list-superseding-handoffs'
 import { envelopeHistoryPath } from './read-envelope'
@@ -205,6 +207,23 @@ const agentSessionId = (run: TRun, agent: TAgentConfig): string => {
   return entry && entry.model === agent.model
     ? entry.session_id
     : `crust-${run.runId}-${agent.name}-${newId(4)}`
+}
+
+export const reserveForkSession = (run: TRun, agent: TAgentConfig): string => {
+  const entry = run.agentMap()[agent.name]
+  const sessionId =
+    entry?.model === agent.model &&
+    resolvePiSessionFileById(join(run.sessionDir, agent.name, 'pi_sessions'))(
+      entry.session_id,
+    ) === undefined
+      ? entry.session_id
+      : `crust-${run.runId}-${agent.name}-${newId(4)}`
+  run.saveAgentMap(agent.name, {
+    session_id: sessionId,
+    model: agent.model,
+    coding_agent: agent.coding_agent,
+  })
+  return sessionId
 }
 
 /** One tool_call event per real tool call, with its exact args and result. */
@@ -621,6 +640,13 @@ export const executeAgent = async <TEnvelope extends TEnvelopeBase>(
   let stopDelivery: () => void = () => undefined
 
   const send: TSend = async (promptText) => {
+    const sessionDir = resolve(join(agentDir, 'pi_sessions'))
+    const source = forkSource(call.upstream ?? [], agent.name)
+    const forkFrom =
+      source !== undefined &&
+      resolvePiSessionFileById(sessionDir)(sessionId) === undefined
+        ? source
+        : undefined
     const result = await ports.run(
       {
         prompt: promptText,
@@ -629,7 +655,8 @@ export const executeAgent = async <TEnvelope extends TEnvelopeBase>(
         thinking: agent.thinking,
         sessionId,
         // absolute: read by the pi subprocess, which runs in repoRoot
-        sessionDir: resolve(join(agentDir, 'pi_sessions')),
+        sessionDir,
+        ...(forkFrom === undefined ? {} : { forkFrom }),
         rawOutputPath: resolve(join(agentDir, 'raw_output.jsonl')),
         tools: agent.tools,
         /*

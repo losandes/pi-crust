@@ -13,13 +13,16 @@ export type TImportedDocument = Readonly<{
   appended: readonly string[]
 }>
 export type TImportedSource = Readonly<{
-  kind: 'github-issue' | 'document' | 'run'
+  kind: 'github-issue' | 'document' | 'run' | 'pi-session'
   written: string
   address: string
   readAt: string
   number: number
   sha256: string
   runId: string
+  sessionId: string
+  forkedSessionId: string
+  forkedActivity: string
   documents: readonly TImportedDocument[]
 }>
 export type TImportRecord = Readonly<{
@@ -27,13 +30,16 @@ export type TImportRecord = Readonly<{
   files: readonly string[]
 }>
 const sourceSchema = z.object({
-  kind: z.enum(['github-issue', 'document', 'run']),
+  kind: z.enum(['github-issue', 'document', 'run', 'pi-session']),
   written: z.string().default(''),
   address: z.string().default(''),
   read_at: z.string().default(''),
   number: z.number().default(0),
   sha256: z.string().default(''),
   run_id: z.string().default(''),
+  session_id: z.string().default(''),
+  forked_session_id: z.string().default(''),
+  forked_activity: z.string().default(''),
 })
 const recordSchema = z.object({
   sources: z.array(z.unknown()),
@@ -88,6 +94,9 @@ export const importRecordOf = (
           number: item.number,
           sha256: item.sha256,
           runId: item.run_id,
+          sessionId: item.session_id,
+          forkedSessionId: item.forked_session_id,
+          forkedActivity: item.forked_activity,
           documents: record.documents
             .filter((document) => document.source === item.address)
             .map((document) => ({

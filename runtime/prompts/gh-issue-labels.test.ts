@@ -84,6 +84,9 @@ test(
         sha256: '',
         head: '',
         differs_from_head: false,
+        session_id: '',
+        forked_session_id: '',
+        forked_activity: '',
       },
       body: { address, posted_at: '', text },
     })

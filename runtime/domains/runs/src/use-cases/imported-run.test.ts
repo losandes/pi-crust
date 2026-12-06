@@ -1,6 +1,36 @@
 import { expect, test } from 'bun:test'
 import type { TActivityRunState, TRunState } from '../../../../lib/contracts'
-import { carriedFrom, importedRunCarry } from './imported-run'
+import { carriedFrom, importedRunCarry, importRecorded } from './imported-run'
+
+for (const mode of [
+  'recorded',
+  'incomplete',
+  'missing',
+  'fresh',
+  'unnamed',
+] as const) {
+  test(
+    [
+      `given ${mode} import completion`,
+      'when checking replay eligibility',
+      'it should require resume a run id and completed import',
+    ].join(', '),
+    () => {
+      // given
+      const readState = () =>
+        mode === 'missing'
+          ? undefined
+          : state(mode === 'incomplete' ? [] : ['import'])
+      // when
+      const actual = importRecorded({ readState })({
+        runId: mode === 'unnamed' ? undefined : 'destination',
+        resume: mode !== 'fresh',
+      })
+      // then
+      expect(actual).toBe(mode === 'recorded')
+    },
+  )
+}
 
 const rows = ['request', 'import', 'plan', 'build'].map(
   (name, seq): TActivityRunState => ({

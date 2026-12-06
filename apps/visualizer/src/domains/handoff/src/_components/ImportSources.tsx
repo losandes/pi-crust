@@ -25,6 +25,12 @@ export const ImportSources = ({
             <>
               issue #{source.number}: {source.address}
             </>
+          ) : source.kind === 'pi-session' ? (
+            <>
+              pi conversation {source.sessionId}: {source.address} — SHA-256{' '}
+              {source.sha256} — branched into {source.forkedSessionId} for{' '}
+              {source.forkedActivity}
+            </>
           ) : (
             <>
               {source.address} — SHA-256 {source.sha256}

@@ -15,6 +15,45 @@ import { envelopeHistoryPath } from '../../../activities'
 import type { TImportPorts } from '../../../imports'
 import { runImport } from './run-import'
 
+test(
+  [
+    'given a conversation and reserved fork',
+    'when importing into a run',
+    'it should save both session identities',
+  ].join(', '),
+  async () => {
+    // given
+    using given = fixture()
+    const ports = {
+      ...memory().ports,
+      session: () => succeed({ session_id: 'original', sha256: 'sha' }),
+    }
+    // when
+    const actual = await runImport(ports)({
+      run: given.run,
+      sources: [
+        { kind: 'pi-session', written: 'source.jsonl', path: '/source.jsonl' },
+      ],
+      fork: { activity: 'identify', sessionId: 'reserved' },
+      carry: [],
+      chain: ['identify'],
+    })
+    // then
+    expect(actual?.sources[0]).toMatchObject({
+      session_id: 'original',
+      forked_session_id: 'reserved',
+      forked_activity: 'identify',
+    })
+    expect(
+      JSON.parse(readFileSync(envelopeHistoryPath(given.run, 'import'), 'utf8'))
+        .sources[0],
+    ).toMatchObject({
+      forked_session_id: 'reserved',
+      forked_activity: 'identify',
+    })
+  },
+)
+
 const activities = shippedConfig().activities
 const memory = (): Readonly<{ ports: TImportPorts }> => ({
   ports: {
@@ -31,6 +70,7 @@ const memory = (): Readonly<{ ports: TImportPorts }> => ({
         comments: [],
       }),
     document: () => fail(new Error('not a document test')),
+    session: () => fail(new Error('not a session test')),
     exists: () => false,
     write: () => succeed(undefined),
     remove: () => succeed(undefined),
@@ -55,6 +95,7 @@ test.skipIf(SKIP_INTEGRATION)(
       sources: [{ kind: 'document', written: path, path }],
       carry: [],
       chain: ['build'],
+      fork: undefined,
     })
     // then
     expect(actual?.documents[0]?.activity).toBe('plan')
@@ -99,6 +140,7 @@ test(
       ],
       carry: [],
       chain: ['build'],
+      fork: undefined,
     })
     // then
     expect(actual?.documents[0]?.activity).toBe('plan')
@@ -138,6 +180,7 @@ test(
         ],
         carry: [],
         chain: ['build'],
+        fork: undefined,
       }),
     ).rejects.toThrow('cannot import #150: denied')
     expect(given.run.tracer.activityRunsFor(given.run.runId)[0]).toMatchObject({
@@ -173,6 +216,7 @@ for (const mode of ['stored', 'absent', 'invalid'] as const) {
               ],
               carry: [],
               chain: ['build'],
+              fork: undefined,
             })
       if (mode === 'invalid')
         writeFileSync(envelopeHistoryPath(given.run, 'import'), 'invalid')
@@ -185,6 +229,7 @@ for (const mode of ['stored', 'absent', 'invalid'] as const) {
         repository: never,
         issue: never,
         document: never,
+        session: never,
         exists: never,
         write: never,
         remove: never,
@@ -203,6 +248,7 @@ for (const mode of ['stored', 'absent', 'invalid'] as const) {
         ],
         carry: [],
         chain: ['build'],
+        fork: undefined,
       })
       if (mode === 'invalid') await expect(actual).rejects.toThrow()
       else expect(await actual).toEqual(original)
