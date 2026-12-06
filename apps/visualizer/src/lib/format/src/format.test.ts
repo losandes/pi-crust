@@ -246,7 +246,7 @@ test(
     const actual = axisTicks(spanMs)
 
     // then
-    expect(actual[0]).toEqual({ pct: 0, label: '0s' })
+    expect(actual[0]).toEqual({ pct: 0, label: '0s', offsetMs: 0 })
   },
 )
 
@@ -265,6 +265,26 @@ test(
 
     // then
     expect(actual[1].label).toBe('1h')
+  },
+)
+
+test(
+  [
+    'given an hourly timeline @SC3',
+    'when generating ticks over nine and a half hours',
+    'it should expose each real elapsed offset',
+  ].join(', '),
+  () => {
+    // given
+    const h = 3_600_000
+
+    // when
+    const ticks = axisTicks(9.5 * h, 7)
+
+    // then
+    expect(ticks.map((tick) => tick.offsetMs)).toEqual(
+      Array.from({ length: 10 }, (_, index) => index * h),
+    )
   },
 )
 

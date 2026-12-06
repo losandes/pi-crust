@@ -3,15 +3,17 @@ import type { ActivityRunDots as LiveActivityRunDots } from '@/domains/activity-
 import { agentColor, dotColor, eventLabel } from '@/domains/events'
 import { StatChip, StatusChip } from '@/lib/_components'
 import { cx } from '@/lib/cx'
-import { axisTicks, fmtDate, fmtOffset, ts } from '@/lib/format'
+import { fmtDate, fmtOffset, ts } from '@/lib/format'
 import { paletteColor } from '@/lib/palette'
 import { hrefFor } from '@/lib/router'
 import type { archiveSession as liveArchiveSession } from '../io/send-archive-session'
 import type { SessionSummary } from '../typedefs/session'
+import { compressTimeline, projectOffset } from '../usecases/compress-timeline'
 import { currentColorOf } from '../usecases/current-colors'
 import { resolveBranchLabel } from '../usecases/resolve-branch-label'
 import { resolveRepositoryLabel } from '../usecases/resolve-repository-label'
 import type { useCardEvents as liveUseCardEvents } from '../usecases/use-card-events'
+import { occupiedIntervals } from '../usecases/waterfall'
 
 /**
  * The timeline shows at most MAX_VISIBLE_ROWS slots. An overflowing roster
@@ -30,7 +32,7 @@ const TONE: Readonly<Partial<Record<string, string>>> = {
 
 type TTimelineDot = Readonly<{
   id: string
-  xPct: number
+  at: number
   color: string
   title: string
   latest: boolean
@@ -131,8 +133,6 @@ export const createSessionCard =
       return { t0, span: Math.max(t1 - t0, 1000) }
     }, [session.started_at, session.ended_at, events, running, nowMs])
 
-    const ticks = useMemo(() => axisTicks(range.span, 5), [range.span])
-
     /** Per-agent rows: events attribute to an agent through their activity-run's owner. */
     const rows = useMemo<readonly TTimelineRow[]>(() => {
       let owners: string[] = []
@@ -145,7 +145,7 @@ export const createSessionCard =
       }
       if (owners.length === 0) return []
 
-      const { t0, span } = range
+      const { t0 } = range
       const byOwner = new Map<string, TTimelineDot[]>(
         owners.map((o) => [o, []]),
       )
@@ -162,7 +162,7 @@ export const createSessionCard =
         if (!Number.isFinite(at)) continue
         byOwner.get(owner)?.push({
           id: event.event_id,
-          xPct: Math.min(Math.max(((at - t0) / span) * 100, 0), 100),
+          at,
           color,
           title: `${event.type} ${eventLabel(event)} at ${fmtOffset(at - t0)}`,
           latest: false,
@@ -217,6 +217,30 @@ export const createSessionCard =
     const overflowing = rows.length > MAX_VISIBLE_ROWS
     const visibleRows = overflowing ? rows.slice(0, MIN_VISIBLE_ROWS) : rows
     const hiddenRowCount = overflowing ? rows.length - MIN_VISIBLE_ROWS : 0
+    const timeline = compressTimeline({
+      spanMs: range.span,
+      maxTicks: 5,
+      occupied: [
+        ...occupiedIntervals(
+          session.activityRuns.filter((run) => run.kind !== 'engineer'),
+          { originMs: range.t0, nowMs },
+        ),
+        ...visibleRows.flatMap((row) =>
+          row.dots.map((dot) => ({
+            startMs: dot.at - range.t0,
+            endMs: dot.at - range.t0,
+          })),
+        ),
+      ],
+    })
+    const project = projectOffset(timeline)
+    const positionedRows = visibleRows.map((row) => ({
+      ...row,
+      dots: row.dots.map((dot) => ({
+        ...dot,
+        xPct: Math.min(Math.max(project(dot.at - range.t0) * 100, 0), 100),
+      })),
+    }))
 
     return (
       <a
@@ -279,9 +303,10 @@ export const createSessionCard =
             <div className="mb-1.5 flex h-7 items-end">
               <span className="w-24 flex-none truncate pr-2" />
               <span className="relative h-full min-w-0 flex-1 border-b-[length:var(--border-width)] border-border">
-                {ticks.map((tick) => (
+                {timeline.ticks.map((tick) => (
                   <span
                     key={tick.label}
+                    data-testid="timeline-heading"
                     className={cx(
                       'absolute bottom-1 font-mono text-base whitespace-nowrap text-faint',
                       tick.pct === 0 ? 'translate-x-0' : '-translate-x-1/2',
@@ -293,7 +318,7 @@ export const createSessionCard =
                 ))}
               </span>
             </div>
-            {visibleRows.map((row) => (
+            {positionedRows.map((row) => (
               <div key={row.owner} className="flex h-10 items-center">
                 <span
                   className="w-24 flex-none truncate pr-2 text-base text-dim"

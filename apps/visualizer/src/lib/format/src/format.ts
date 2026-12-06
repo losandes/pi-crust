@@ -64,14 +64,14 @@ const TICK_STEPS_MS = [
 export function axisTicks(
   spanMs: number,
   maxTicks = 8,
-): { pct: number; label: string }[] {
+): { pct: number; label: string; offsetMs: number }[] {
   const span = Math.max(spanMs, 1)
   const activity = TICK_STEPS_MS.find((s) => span / s <= maxTicks) ?? 3_600_000
   // One tick at every step up to and including the span, which is the last
   // index the old `t <= span` loop reached.
   return Array.from({ length: Math.floor(span / activity) + 1 }, (_, index) => {
     const t = index * activity
-    return { pct: (t / span) * 100, label: fmtOffset(t) }
+    return { pct: (t / span) * 100, label: fmtOffset(t), offsetMs: t }
   })
 }
 

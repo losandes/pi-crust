@@ -766,6 +766,263 @@ test(
   },
 )
 
+const timelineActivity = (name: string, start: number, end: number) => ({
+  ...activity(
+    name,
+    'agent',
+    'success',
+    (9.5 - start) * 3600,
+    (9.5 - end) * 3600,
+  ),
+  owner: name,
+})
+const gapTrace = (): TTrace => {
+  const base = fixture('success')
+  return {
+    ...base,
+    session: base.session
+      ? { ...base.session, started_at: at(9.5 * 3600), ended_at: at(0) }
+      : undefined,
+    activityRuns: [
+      timelineActivity('early', 0, 5),
+      timelineActivity('resumed', 8, 9.5),
+    ],
+    events: [],
+  }
+}
+const headings = (container: HTMLDivElement) => [
+  ...container.querySelectorAll<HTMLSpanElement>(
+    '[data-testid="timeline-heading"]',
+  ),
+]
+const headingLeft = (container: HTMLDivElement, label: string) =>
+  Number.parseFloat(
+    headings(container).find((heading) => heading.textContent === label)?.style
+      .left ?? '',
+  )
+const blockLeft = (container: HTMLDivElement, name: string) =>
+  Number.parseFloat(block(container, name)?.style.left ?? '')
+
+for (const normalise of [false, true]) {
+  test(
+    [
+      `given a gap run ${normalise ? 'with floor normalisation' : 'without normalisation'} @SC1 @SC2 @SC3 @SC4 @SC5`,
+      'when drawing headings and blocks',
+      'it should compress idle columns on one exact scale',
+    ].join(', '),
+    async () => {
+      // given
+      const base = gapTrace()
+      const trace = {
+        ...base,
+        activityRuns: [
+          ...base.activityRuns,
+          ...(normalise
+            ? [
+                timelineActivity('fraction', 8 + 1 / 6, 9),
+                timelineActivity('last', 9.5, 9.5),
+              ]
+            : []),
+        ],
+      }
+
+      // when
+      await withTrace(trace, (container) => {
+        // then
+        expect(
+          headings(container).map((heading) => heading.textContent),
+        ).toEqual(['0s', '1h', '2h', '3h', '4h', '...8h', '9h'])
+        expect(
+          headingLeft(container, '...8h') - headingLeft(container, '4h'),
+        ).toBeCloseTo(
+          headingLeft(container, '4h') - headingLeft(container, '3h'),
+          3,
+        )
+        expect(blockLeft(container, 'resumed')).toBe(
+          headingLeft(container, '...8h'),
+        )
+        expect(blockLeft(container, 'resumed')).toBeLessThan(
+          headingLeft(container, '9h'),
+        )
+        expect(blockLeft(container, 'early')).toBeGreaterThanOrEqual(
+          headingLeft(container, '0s'),
+        )
+        if (normalise) {
+          expect(headingLeft(container, '9h')).toBeLessThan(91.9)
+          expect(blockLeft(container, 'fraction')).toBeGreaterThan(
+            headingLeft(container, '...8h'),
+          )
+          expect(blockLeft(container, 'fraction')).toBeLessThan(
+            headingLeft(container, '9h'),
+          )
+          expect(
+            blockLeft(container, 'last') +
+              Number.parseFloat(block(container, 'last')?.style.width ?? ''),
+          ).toBeLessThanOrEqual(100)
+        } else {
+          expect(headingLeft(container, '...8h')).toBeCloseTo(76.615, 3)
+        }
+      })
+    },
+  )
+}
+
+test(
+  [
+    'given work at eight hours ten minutes @SC3 @SC5',
+    'when clicking its compressed block',
+    'it should retain its position and open its detail',
+  ].join(', '),
+  async () => {
+    // given
+    const base = gapTrace()
+    const trace = {
+      ...base,
+      activityRuns: [
+        ...base.activityRuns,
+        timelineActivity('fraction', 8 + 1 / 6, 9.5),
+      ],
+    }
+
+    // when
+    await withTrace(trace, async (container) => {
+      await act(() => block(container, 'fraction')?.click())
+
+      // then
+      expect(blockLeft(container, 'fraction')).toBeGreaterThan(
+        headingLeft(container, '...8h'),
+      )
+      expect(blockLeft(container, 'fraction')).toBeLessThan(
+        headingLeft(container, '9h'),
+      )
+      expect(window.location.hash).toContain('fraction')
+    })
+  },
+)
+
+test(
+  [
+    'given an engineer action during the wait @SC1 @SC5',
+    'when drawing the compressed timeline',
+    'it should keep its hour and draw the action under it',
+  ].join(', '),
+  async () => {
+    // given
+    const base = gapTrace()
+    const secondsAgo = (9.5 - 6 - 1 / 3) * 3600
+    const trace = {
+      ...base,
+      events: [
+        {
+          ...taskEvent(20, 'engineer_action', '', secondsAgo, secondsAgo, ''),
+          payload_json: JSON.stringify({
+            action: 'message',
+            text: 'continue',
+            from: 'tester',
+          }),
+        },
+      ],
+    }
+
+    // when
+    await withTrace(trace, (container) => {
+      // then
+      expect(headings(container).map((heading) => heading.textContent)).toEqual(
+        ['0s', '1h', '2h', '3h', '4h', '...6h', '...8h', '9h'],
+      )
+      expect(blockLeft(container, 'message')).toBeGreaterThanOrEqual(
+        headingLeft(container, '...6h'),
+      )
+      expect(blockLeft(container, 'message')).toBeLessThan(
+        headingLeft(container, '...8h'),
+      )
+    })
+  },
+)
+
+for (const { name, start, end, span, expected } of [
+  {
+    name: 'continuous work @SC1 @SC2',
+    start: 0,
+    end: 4.5,
+    span: 4.5,
+    expected: ['0s', '1h', '2h', '3h', '4h'],
+  },
+  {
+    name: 'a long activity @SC5',
+    start: 1.5,
+    end: 4.5,
+    span: 5,
+    expected: ['...1h', '2h', '3h', '4h'],
+  },
+  {
+    name: 'leading idle hours @SC2',
+    start: 2 + 1 / 6,
+    end: 4.5,
+    span: 4.5,
+    expected: ['...2h', '3h', '4h'],
+  },
+  {
+    name: 'trailing idle hours @SC1',
+    start: 0,
+    end: 2 / 3,
+    span: 5,
+    expected: ['0s'],
+  },
+]) {
+  test(
+    [
+      `given ${name}`,
+      'when rendering a timeline without a request row',
+      'it should retain exactly the occupied columns and one unbroken item',
+    ].join(', '),
+    async () => {
+      // given
+      const base = gapTrace()
+      const trace = {
+        ...base,
+        session: base.session
+          ? {
+              ...base.session,
+              status: name.startsWith('trailing')
+                ? ('running' as const)
+                : ('success' as const),
+              started_at: at(span * 3600),
+              ended_at: at(0),
+            }
+          : undefined,
+        activityRuns: [
+          {
+            ...timelineActivity('work', start, end),
+            started_at: at((span - start) * 3600),
+            ended_at: at((span - end) * 3600),
+          },
+        ],
+      }
+
+      // when
+      await withTrace(trace, (container) => {
+        // then
+        expect(
+          headings(container).map((heading) => heading.textContent),
+        ).toEqual(expected)
+        expect(
+          container.querySelectorAll('button[title^="work —"]'),
+        ).toHaveLength(1)
+        expect(blockLeft(container, 'work')).toBeGreaterThanOrEqual(
+          Number.parseFloat(headings(container)[0]?.style.left ?? ''),
+        )
+        if (name.startsWith('leading')) {
+          expect(headings(container)[0]?.style.left).toBe('0%')
+          expect(
+            headings(container)[0]?.classList.contains('translate-x-0'),
+          ).toBe(true)
+        }
+      })
+    },
+  )
+}
+
 const Decision = () => <div>decision</div>
 const Context = () => <div>session context</div>
 const Warnings = () => <div>tree warnings</div>
