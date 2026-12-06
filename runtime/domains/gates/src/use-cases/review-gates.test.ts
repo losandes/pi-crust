@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
 import type { TEnvelopeBase, TRun } from '../../../../lib/contracts'
 import { reportPassed, violationsOf } from '../../../../lib/contracts'
-import { verdictConsistent } from './verdict-gates'
+import { verdictConsistent } from './review-gates'
 
 const anyRun = {} as TRun
 

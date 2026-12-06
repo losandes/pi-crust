@@ -1,85 +1,10 @@
 import { expect, test } from 'bun:test'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { TEnvelopeBase, TRun } from '../../../../lib/contracts'
 import { violationsOf } from '../../../../lib/contracts'
-import {
-  artifactsExist,
-  diffMatchesClaims,
-  filesNonEmpty,
-  jsonParses,
-} from './claim-gates'
-
-for (const { name, artifacts, content, gate } of [
-  {
-    name: 'missing artifact',
-    artifacts: ['missing.md'],
-    content: undefined,
-    gate: artifactsExist,
-  },
-  {
-    name: 'empty artifact',
-    artifacts: ['empty.md'],
-    content: '',
-    gate: filesNonEmpty,
-  },
-  {
-    name: 'invalid JSON artifact',
-    artifacts: ['broken.json'],
-    content: '{broken',
-    gate: jsonParses,
-  },
-]) {
-  test(
-    [
-      `given a report with a ${name}`,
-      'when judging its artifact check',
-      'it should reject the claim and name the artifact',
-    ].join(', '),
-    () => {
-      // given
-      const dir = mkdtempSync(join(tmpdir(), 'crust-artifact-failure-'))
-      if (content !== undefined)
-        writeFileSync(join(dir, artifacts[0] ?? ''), content)
-      try {
-        // when
-        const actual = gate.check(
-          envelopeWithArtifacts(artifacts),
-          runWithRepoRoot(dir),
-          [],
-        )
-        // then
-        expect(violationsOf(actual)).toHaveLength(1)
-        expect(actual.checks[0]).toMatchObject({
-          item: artifacts[0],
-          ok: false,
-        })
-      } finally {
-        rmSync(dir, { recursive: true, force: true })
-      }
-    },
-  )
-}
-
-for (const gate of [artifactsExist, filesNonEmpty, jsonParses]) {
-  test(
-    [
-      `given no artifacts for ${gate.name}`,
-      'when judging the report',
-      'it should pass without inventing any item',
-    ].join(', '),
-    () => {
-      // given
-      const envelope = envelopeWithArtifacts([])
-      // when
-      const actual = gate.check(envelope, runWithRepoRoot('/unused'), [])
-      // then
-      expect(actual.checks).toEqual([])
-      expect(violationsOf(actual)).toEqual([])
-    },
-  )
-}
+import { diffMatchesClaims } from './build-gates'
 
 const traced = (): {
   run: TRun
@@ -116,15 +41,6 @@ const envelopeClaiming = (changed: readonly string[]): TEnvelopeBase =>
     artifacts: [],
     notes_for_next_agent: '',
     changed_files: changed,
-  }) as unknown as TEnvelopeBase
-
-const envelopeWithArtifacts = (artifacts: readonly string[]): TEnvelopeBase =>
-  ({
-    status: 'success',
-    summary: 'built it',
-    artifacts,
-    notes_for_next_agent: '',
-    changed_files: [],
   }) as unknown as TEnvelopeBase
 
 const runWithoutRepoRoot = (): TRun => {
@@ -306,111 +222,6 @@ test(
     expect(violationsOf(report)).toHaveLength(0)
     expect(report.checks[0]?.ok).toBe(true)
     expect(report.checks[0]?.note).toContain('gone from the tree')
-  },
-)
-
-test(
-  [
-    'given use-cases/gates::artifactsExist',
-    'when the claimed artifact is relative to run.repoRoot but absent under process.cwd()',
-    'it should resolve the claim against run.repoRoot',
-  ].join(', '),
-  () => {
-    // given
-    const repoRoot = mkdtempSync(join(tmpdir(), 'crust-artifacts-exist-'))
-    mkdirSync(join(repoRoot, 'out'), { recursive: true })
-    writeFileSync(join(repoRoot, 'out', 'result.txt'), 'done\n')
-
-    const subdir = join(repoRoot, '_newstack')
-    mkdirSync(subdir, { recursive: true })
-    const was = process.cwd()
-    process.chdir(subdir)
-
-    try {
-      const run = runWithRepoRoot(repoRoot)
-      const envelope = envelopeWithArtifacts(['out/result.txt'])
-
-      // when
-      const report = artifactsExist.check(envelope, run, [])
-
-      // then — the claim was actually checked, not silently skipped
-      expect(report.checks).toHaveLength(1)
-      expect(violationsOf(report)).toHaveLength(0)
-    } finally {
-      process.chdir(was)
-    }
-  },
-)
-
-test(
-  [
-    'given use-cases/gates::filesNonEmpty',
-    'when the claimed artifact is relative to run.repoRoot but absent under process.cwd()',
-    'it should resolve the claim against run.repoRoot',
-  ].join(', '),
-  () => {
-    // given
-    const repoRoot = mkdtempSync(join(tmpdir(), 'crust-files-non-empty-'))
-    mkdirSync(join(repoRoot, 'out'), { recursive: true })
-    writeFileSync(join(repoRoot, 'out', 'result.txt'), 'done\n')
-
-    const subdir = join(repoRoot, '_newstack')
-    mkdirSync(subdir, { recursive: true })
-    const was = process.cwd()
-    process.chdir(subdir)
-
-    try {
-      const run = runWithRepoRoot(repoRoot)
-      const envelope = envelopeWithArtifacts(['out/result.txt'])
-
-      // when
-      const report = filesNonEmpty.check(envelope, run, [])
-
-      // then — the claim was actually checked, not silently skipped
-      // (filesNonEmpty skips any path that isn't `isFile`, so a report with
-      // zero checks would mean the resolution against repoRoot never happened
-      // rather than that it passed)
-      expect(report.checks).toHaveLength(1)
-      expect(violationsOf(report)).toHaveLength(0)
-    } finally {
-      process.chdir(was)
-    }
-  },
-)
-
-test(
-  [
-    'given use-cases/gates::jsonParses',
-    'when the claimed artifact is relative to run.repoRoot but absent under process.cwd()',
-    'it should resolve the claim against run.repoRoot',
-  ].join(', '),
-  () => {
-    // given
-    const repoRoot = mkdtempSync(join(tmpdir(), 'crust-json-parses-'))
-    mkdirSync(join(repoRoot, 'out'), { recursive: true })
-    writeFileSync(join(repoRoot, 'out', 'result.json'), '{"ok":true}')
-
-    const subdir = join(repoRoot, '_newstack')
-    mkdirSync(subdir, { recursive: true })
-    const was = process.cwd()
-    process.chdir(subdir)
-
-    try {
-      const run = runWithRepoRoot(repoRoot)
-      const envelope = envelopeWithArtifacts(['out/result.json'])
-
-      // when
-      const report = jsonParses.check(envelope, run, [])
-
-      // then — the claim was actually checked, not silently skipped
-      // (jsonParses skips any path for which `fileExists` is false, so a
-      // report with zero checks would mean the resolution against repoRoot
-      // never happened rather than that it passed)
-      expect(report.checks).toHaveLength(1)
-      expect(violationsOf(report)).toHaveLength(0)
-    } finally {
-      process.chdir(was)
-    }
   },
 )
 

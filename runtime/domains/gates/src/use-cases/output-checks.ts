@@ -5,17 +5,17 @@ import type {
   TEnvelopeSpec,
   TGate,
 } from '../../../../lib/contracts'
-import { buildOutput, reviewOutput } from '../../../../lib/contracts'
+import { indexByName, type TPublication } from '../typedefs/publication'
+import { buildContract } from './build-gates'
+import { diagnosisContract } from './diagnosis-gates'
 import {
   artifactsExist,
-  diffMatchesClaims,
   filesNonEmpty,
   jsonParses,
-  reproductionSupported,
-} from './claim-gates'
-import { issueCreated } from './issue-gates'
-import { triageSupported } from './triage-gates'
-import { verdictConsistent } from './verdict-gates'
+} from './envelope-base-gates'
+import { ghIssueContract } from './gh-issue-gates'
+import { reviewContract } from './review-gates'
+import { triageFeedbackContract } from './triage-feedback-gates'
 
 /** Checks over declared artifacts. They run after every Activity. */
 export const ARTIFACT_CHECKS: readonly TGate[] = [
@@ -24,21 +24,21 @@ export const ARTIFACT_CHECKS: readonly TGate[] = [
   jsonParses,
 ]
 
-const SPEC_CHECKS: Readonly<Record<string, TGate>> = {
-  [reviewOutput.name]: verdictConsistent,
-  GhIssueOutput: issueCreated,
-  DiagnosisOutput: reproductionSupported,
-  TriageFeedbackOutput: triageSupported,
-  [buildOutput.name]: diffMatchesClaims,
-}
+/** A contract's checks are merged because it is in this list. */
+const PUBLICATIONS: readonly TPublication[] = [
+  buildContract,
+  diagnosisContract,
+  ghIssueContract,
+  reviewContract,
+  triageFeedbackContract,
+]
 
-/** Artifact checks, then the one check this spec implies. Never commands. */
+const OWN_CHECKS = indexByName(PUBLICATIONS)
+
+/** Artifact checks, then the checks this spec's contract publishes. Never commands. */
 export const outputChecks = (
   spec: TEnvelopeSpec<TEnvelopeBase>,
-): readonly TGate[] => {
-  const own = SPEC_CHECKS[spec.name]
-  return own === undefined ? ARTIFACT_CHECKS : [...ARTIFACT_CHECKS, own]
-}
+): readonly TGate[] => [...ARTIFACT_CHECKS, ...(OWN_CHECKS[spec.name] ?? [])]
 
 export const activityChecks = (
   activity: Readonly<{ name: string; spec: TEnvelopeSpec<TEnvelopeBase> }>,

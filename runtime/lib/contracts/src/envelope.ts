@@ -39,17 +39,35 @@ export type TEnvelopeSpec<TEnvelope extends TEnvelopeBase> = Readonly<{
   name: string
   schema: z.ZodType<TEnvelope>
   fieldNames: readonly string[]
+  /** what makes an envelope of this contract acceptable */
+  accepted: (envelope: TEnvelopeBase) => boolean
+  /** whether this contract rules on a change somebody else made */
+  judges: boolean
 }>
+
+/** The acceptance rule and judging flag one contract supplies. */
+type TEnvelopeBehaviour = Readonly<
+  Pick<TEnvelopeSpec<TEnvelopeBase>, 'accepted' | 'judges'>
+>
+
+/** What every contract takes unless it supplies its own. */
+const DEFAULT_BEHAVIOUR: TEnvelopeBehaviour = {
+  accepted: (envelope) => envelope.status === 'success',
+  judges: false,
+}
 
 export const envelopeSpec = <TShape extends z.ZodRawShape>(
   name: string,
   schema: Readonly<z.ZodObject<TShape>>,
+  behaviour: TEnvelopeBehaviour = DEFAULT_BEHAVIOUR,
 ): TEnvelopeSpec<Readonly<z.infer<z.ZodObject<TShape>>> & TEnvelopeBase> => ({
   name,
   schema: schema as unknown as z.ZodType<
     Readonly<z.infer<z.ZodObject<TShape>>> & TEnvelopeBase
   >,
   fieldNames: Object.keys(schema.shape),
+  accepted: behaviour.accepted,
+  judges: behaviour.judges,
 })
 
 // ── The context envelope ─────────────────────────────────────────────────────
@@ -518,7 +536,11 @@ export const reviewOutputSchema = contextEnvelopeSchema.extend({
   blocking: z.array(z.string()),
 })
 export type TReviewOutput = Readonly<z.infer<typeof reviewOutputSchema>>
-export const reviewOutput = envelopeSpec('ReviewOutput', reviewOutputSchema)
+export const reviewOutput = envelopeSpec('ReviewOutput', reviewOutputSchema, {
+  accepted: (envelope) =>
+    (envelope as Readonly<{ approved?: boolean }>).approved === true,
+  judges: true,
+})
 
 /**
  * 1.2 Identify — what outcome is wanted, and how success will be recognised.
@@ -879,11 +901,8 @@ export const envelopeNamed = (
 export const envelopeAccepted = (
   spec: TEnvelopeSpec<TEnvelopeBase>,
   envelope: TEnvelopeBase,
-): boolean =>
-  spec.name === reviewOutput.name
-    ? (envelope as Readonly<{ approved?: boolean }>).approved === true
-    : envelope.status === 'success'
+): boolean => spec.accepted(envelope)
 
 /** Does this contract rule on a change somebody else made? */
 export const envelopeJudges = (spec: TEnvelopeSpec<TEnvelopeBase>): boolean =>
-  spec.name === reviewOutput.name
+  spec.judges

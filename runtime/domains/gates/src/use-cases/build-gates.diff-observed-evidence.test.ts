@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { TEnvelopeBase, TRun } from '../../../../lib/contracts'
 import { violationsOf } from '../../../../lib/contracts'
-import { diffMatchesClaims } from './claim-gates'
+import { diffMatchesClaims } from './build-gates'
 
 /*
  * Independent coverage for
@@ -14,7 +14,7 @@ import { diffMatchesClaims } from './claim-gates'
  * kind of evidence settled it.
  *
  * These fixtures are deliberately separate from the pre-existing
- * `claim-gates.test.ts` file rather than extending it, so the two exert
+ * `build-gates.test.ts` file rather than extending it, so the two exert
  * independent pressure on the same gate.
  */
 

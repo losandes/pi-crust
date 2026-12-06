@@ -1,7 +1,8 @@
 /** Gates that check a review envelope against itself. */
 
 import type { TEnvelopeBase, TGate } from '../../../../lib/contracts'
-import { addCheck, emptyReport } from '../../../../lib/contracts'
+import { addCheck, emptyReport, reviewOutput } from '../../../../lib/contracts'
+import type { TPublication } from '../typedefs/publication'
 
 type TReviewShape = Readonly<{
   approved?: unknown
@@ -75,4 +76,10 @@ export const verdictConsistent: TGate = {
       emptyReport,
     )
   },
+}
+
+export const reviewContract: TPublication = {
+  contract: 'review',
+  envelopes: [reviewOutput],
+  gates: [verdictConsistent],
 }

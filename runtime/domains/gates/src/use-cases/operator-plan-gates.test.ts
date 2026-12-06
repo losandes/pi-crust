@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
 import type { TEnvelopeBase, TRun } from '../../../../lib/contracts'
 import { violationsOf } from '../../../../lib/contracts'
-import { stepsValid } from './plan-gates'
+import { stepsValid } from './operator-plan-gates'
 
 /*
  * The registry is the run's, because Activities are configuration: what

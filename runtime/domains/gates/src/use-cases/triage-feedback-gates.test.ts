@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
 import type { TRun } from '../../../../lib/contracts'
 import { envelopeNamed, violationsOf } from '../../../../lib/contracts'
-import { triageSupported } from './triage-gates'
+import { triageSupported } from './triage-feedback-gates'
 
 const finding = {
   id: 'F1',

@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test'
 import {
+  blockingQuestions,
   buildOutput,
   buildOutputSchema,
   contextEnvelopeSchema,
@@ -12,6 +13,7 @@ import {
   narrowEnvelope,
   planOutputSchema,
   questionSchema,
+  questionsOf,
   regressionOf,
   reviewFindingSchema,
   reviewOutput,
@@ -323,6 +325,82 @@ test(
     expect(actual.success).toBe(true)
   },
 )
+
+test(
+  [
+    'given a non-review contract',
+    'when an envelope reports failure',
+    'it should reject the envelope',
+  ].join(', '),
+  () => {
+    // given
+    const envelope = { ...build, status: 'fail' } as const
+    // when
+    const actual = envelopeAccepted(buildOutput, envelope)
+    // then
+    expect(actual).toBe(false)
+  },
+)
+
+const question = {
+  question: 'which version should ship?',
+  consequential: true,
+  beyond_this_run: false,
+  provisional_answer: 'the current version',
+}
+
+for (const { name, envelope, expected } of [
+  {
+    name: 'a context envelope',
+    envelope: { ...contextEnvelopeSchema.parse(build), unresolved: [question] },
+    expected: [question],
+  },
+  { name: 'no envelope', envelope: undefined, expected: [] },
+  {
+    name: 'a non-context envelope',
+    envelope: { ...build, facts: undefined },
+    expected: [],
+  },
+]) {
+  test(
+    [
+      'given questionsOf',
+      `when reading ${name}`,
+      'it should return only parsed context questions',
+    ].join(', '),
+    () => {
+      // given
+      // when
+      const actual = questionsOf(envelope)
+      // then
+      expect(actual).toEqual(expected)
+    },
+  )
+}
+
+for (const { level, expected } of [
+  { level: 20, expected: [question.question] },
+  { level: 50, expected: [] },
+]) {
+  test(
+    [
+      'given a consequential question with a reversible answer',
+      `when checking blockingQuestions at trust ${level}`,
+      'it should retain only questions gated at that level',
+    ].join(', '),
+    () => {
+      // given
+      const envelope = {
+        ...contextEnvelopeSchema.parse(build),
+        unresolved: [question],
+      }
+      // when
+      const actual = blockingQuestions(envelope, level)
+      // then
+      expect(actual).toEqual(expected)
+    },
+  )
+}
 
 const triageFields = {
   ...contextEnvelopeSchema.parse(build),

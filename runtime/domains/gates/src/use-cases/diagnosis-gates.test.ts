@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
 import type { TEnvelopeBase, TRun } from '../../../../lib/contracts'
-import { reproductionSupported } from './claim-gates'
+import { reproductionSupported } from './diagnosis-gates'
 
 /** This gate reads only the envelope, so the run is never touched. */
 const NO_RUN = {} as TRun

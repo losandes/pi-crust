@@ -13,7 +13,9 @@ import {
   addCheck,
   emptyReport,
   GITHUB_ISSUE_URL,
+  ghIssueOutput,
 } from '../../../../lib/contracts'
+import type { TPublication } from '../typedefs/publication'
 
 type TClaim = Readonly<{
   issue_url?: unknown
@@ -65,4 +67,10 @@ export const issueCreated: TGate = {
         : `repo '${String(claim.repo)}' does not match the URL`,
     )
   },
+}
+
+export const ghIssueContract: TPublication = {
+  contract: 'gh-issue',
+  envelopes: [ghIssueOutput],
+  gates: [issueCreated],
 }

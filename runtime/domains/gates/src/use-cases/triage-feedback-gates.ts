@@ -1,5 +1,10 @@
 import type { TGate } from '../../../../lib/contracts'
-import { addCheck, emptyReport } from '../../../../lib/contracts'
+import {
+  addCheck,
+  emptyReport,
+  triageFeedbackOutput,
+} from '../../../../lib/contracts'
+import type { TPublication } from '../typedefs/publication'
 
 type TFeedbackFinding = Readonly<{
   id: string
@@ -125,4 +130,10 @@ export const triageSupported: TGate = {
       ids(ambiguous),
     )
   },
+}
+
+export const triageFeedbackContract: TPublication = {
+  contract: 'triage-feedback',
+  envelopes: [triageFeedbackOutput],
+  gates: [triageSupported],
 }

@@ -15,7 +15,7 @@ import { judgeGates } from './run-activities'
 
 /*
  * https://github.com/losandes/pi-crust/issues/3, end to end: the gate's
- * logic is correct in isolation (claim-gates.test.ts), but its only
+ * logic is correct in isolation (build-gates.test.ts), but its only
  * production caller is `judgeGates`, which decides what `gate.check`'s
  * third argument actually is. These tests exercise `judgeGates` itself,
  * not `diffMatchesClaims.check` called directly, so a regression that
