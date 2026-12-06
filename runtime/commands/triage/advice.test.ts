@@ -14,6 +14,7 @@ const state = (
     request: '',
     status: 'ok',
     stopped: undefined,
+    ended: undefined,
     engineer: 'tester',
     started_at: undefined,
     ended_at: undefined,

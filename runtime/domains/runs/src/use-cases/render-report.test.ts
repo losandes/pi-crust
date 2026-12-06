@@ -1,6 +1,72 @@
 import { expect, test } from 'bun:test'
 import type { TRunState } from '../../../../lib/contracts'
-import { importOutputSchema } from '../../../../lib/contracts'
+import { importOutputSchema, RUN_END_STATUSES } from '../../../../lib/contracts'
+
+for (const status of RUN_END_STATUSES) {
+  test(
+    [
+      `given a run ended as ${status}`,
+      `when rendering its report`,
+      `it should identify the decision instead of offering resume`,
+    ].join(', '),
+    () => {
+      // given
+      const state = aState({
+        status,
+        ended: { status, from: 'person', at: 'now' },
+        stopped: undefined,
+        resume_from: 'deliver',
+        resumable: status !== 'success',
+      })
+      // when
+      const actual = renderReport(state)
+      // then
+      expect(actual).toContain('ended: decision by person at now')
+      expect(actual).toContain(
+        `ended by decision as ${status} — nothing to resume`,
+      )
+      for (const text of [
+        'resume from:',
+        'every activity run succeeded',
+        'stopped:',
+        'abort',
+        'SIGTERM',
+        'SIGINT',
+      ])
+        expect(actual).not.toContain(text)
+    },
+  )
+}
+
+test(
+  [
+    'given a signalled run without an end',
+    'when rendering its report',
+    'it should still offer resume',
+  ].join(', '),
+  () => {
+    // given
+    const state = aState({
+      status: 'stopped',
+      ended: undefined,
+      stopped: {
+        cause: 'SIGINT',
+        from: 'person',
+        at: 'now',
+        signalled: 0,
+        killed: 0,
+        survivors: [],
+      },
+    })
+    // when
+    const actual = renderReport(state)
+    // then
+    expect(actual).toContain('stopped: SIGINT at now')
+    expect(actual).toContain('crust run')
+    expect(actual).toContain('--resume')
+  },
+)
+
 import {
   restoreTerminal,
   silenceTerminal,

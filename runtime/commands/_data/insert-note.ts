@@ -1,6 +1,10 @@
 import { randomUUID } from 'node:crypto'
 import { openDatabase } from '../../../lib/sqlite'
-import { STEERING_EVENT, type TSteeringLabel } from '../../lib/contracts'
+import {
+  STEERING_EVENT,
+  type TRunEndStatus,
+  type TSteeringLabel,
+} from '../../lib/contracts'
 export const insertNote =
   ({ dbPath }: Readonly<{ dbPath: string }>) =>
   ({
@@ -10,6 +14,7 @@ export const insertNote =
     note,
     from,
     label,
+    status,
   }: Readonly<{
     runId: string
     at: string
@@ -17,6 +22,7 @@ export const insertNote =
     note: string
     from: string
     label: TSteeringLabel
+    status?: TRunEndStatus | undefined
   }>): void => {
     const db = openDatabase(dbPath)
     db.run('PRAGMA busy_timeout=5000;')
@@ -34,7 +40,14 @@ export const insertNote =
         runId,
         'log',
         STEERING_EVENT,
-        JSON.stringify({ label, note, from, at, recorded: filePath }),
+        JSON.stringify({
+          label,
+          note,
+          from,
+          at,
+          recorded: filePath,
+          ...(label === 'end' && status !== undefined ? { status } : {}),
+        }),
         at,
       ],
     )

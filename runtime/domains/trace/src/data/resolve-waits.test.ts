@@ -7,6 +7,51 @@ import { configurationFixture } from '../../../../testing/definition-fixture.tes
 import { resolveWaits } from './resolve-waits'
 import { createTracer } from './trace-db'
 
+for (const { label, status, expected } of [
+  { label: 'end', status: 'success', expected: 'success' },
+  { label: 'end', status: 'fail', expected: 'fail' },
+  { label: 'end', status: 'stopped', expected: 'stopped' },
+  { label: 'end', status: undefined, expected: undefined },
+  { label: 'end', status: 'running', expected: undefined },
+  { label: 'approve', status: 'success', expected: undefined },
+]) {
+  test(
+    [
+      `given ${label} with status ${status}`,
+      `when resolving waits`,
+      `it should expose ${expected}`,
+    ].join(', '),
+    () => {
+      // given
+      using f = configurationFixture()
+      const dbPath = join(f.root, 'trace.db')
+      const tracer = createTracer(dbPath, join(f.root, 'events.jsonl'))
+      try {
+        tracer.sessionStart('one', 'tester', 'test')
+        tracer.event({
+          run_id: 'one',
+          type: 'log',
+          name: 'human_gate_open',
+          payload: { kind: 'acceptance' },
+        })
+        tracer.event({
+          run_id: 'one',
+          type: 'log',
+          name: 'developer_note',
+          payload: { label, status, from: 'person', at: 'now' },
+        })
+        // when
+        const actual = resolveWaits(dbPath, 'one').at(-1)?.decisions.at(-1)
+        // then
+        expect(actual?.decision).toBe(label)
+        expect(actual?.status).toBe(expected)
+      } finally {
+        tracer.close()
+      }
+    },
+  )
+}
+
 test(
   [
     'given the wait-history notebook and an isolated trace',

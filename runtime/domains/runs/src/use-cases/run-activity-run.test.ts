@@ -14,6 +14,7 @@ import {
   activityRunParams,
   crustConfigSchema,
   EXIT,
+  RUN_END_STATUSES,
 } from '../../../../lib/contracts'
 import {
   restoreTerminal,
@@ -25,9 +26,76 @@ import { createRun } from './create-run'
 import {
   counts,
   finish,
+  finishEnded,
   finishWaiting,
   runActivityRun,
 } from './run-activity-run'
+
+for (const status of RUN_END_STATUSES) {
+  test(
+    [
+      `given mixed Activity results`,
+      `when ended as ${status}`,
+      `it should record and print only the chosen final status`,
+    ].join(', '),
+    () => {
+      // given
+      using _terminal = capture()
+      const { run, dbPath } = scratchRun()
+      const end = { status, from: 'person', at: 'now' }
+      for (const [seq, activityStatus] of [
+        [1, 'success'],
+        [2, 'fail'],
+      ] as const) {
+        run.tracer.activityRunUpsert({
+          activity_run_id: `row-${seq}`,
+          run_id: run.runId,
+          seq,
+          params: activityRunParams({
+            name: `work-${seq}`,
+            kind: 'code',
+            owner: 'test',
+            description: 'Record work',
+          }),
+          status: activityStatus,
+          error: undefined,
+          started_at: 'before',
+          ended_at: 'now',
+        })
+      }
+      try {
+        // when
+        const actual = finishEnded(run, end)
+        const output = terminalOutput()
+        // then
+        expect(actual).toBe(
+          status === 'success'
+            ? EXIT.SUCCESS
+            : status === 'fail'
+              ? EXIT.FAILED
+              : EXIT.STOPPED,
+        )
+        expect(
+          rowsOf<{ status: string }>(dbPath, 'SELECT status FROM sessions'),
+        ).toEqual([{ status }])
+        expect(run.tracer.eventsNamed(run.runId, 'run_ended')).toEqual([end])
+        expect(run.tracer.eventsNamed(run.runId, 'run_stopped')).toEqual([])
+        expect(
+          rowsOf(dbPath, "SELECT name FROM events WHERE type='error'"),
+        ).toEqual([])
+        const line = `ended as ${status} by person`
+        expect(output).toContain(line)
+        const closing = output.slice(output.indexOf(line))
+        for (const other of RUN_END_STATUSES.filter(
+          (value) => value !== status,
+        ))
+          expect(closing).not.toMatch(new RegExp(`\\b${other}\\b`))
+      } finally {
+        run.tracer.close()
+      }
+    },
+  )
+}
 
 const capture = () => {
   silenceTerminal()

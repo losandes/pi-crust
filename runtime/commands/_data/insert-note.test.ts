@@ -4,6 +4,41 @@ import { createTracer } from '../../domains/trace'
 import { configurationFixture } from '../../testing/definition-fixture.test'
 import { insertNote } from './insert-note'
 
+for (const status of ['success', 'fail', 'stopped', undefined] as const) {
+  test(
+    [
+      `given an end with status ${status}`,
+      `when inserted`,
+      `it should preserve the optional status`,
+    ].join(', '),
+    () => {
+      // given
+      using f = configurationFixture()
+      const dbPath = join(f.root, 'crust.db')
+      const tracer = createTracer(dbPath, join(f.root, 'events.jsonl'))
+      try {
+        tracer.sessionStart('one', 'tester', 'test')
+        // when
+        insertNote({ dbPath })({
+          runId: 'one',
+          label: 'end',
+          note: '',
+          from: 'person',
+          at: 'now',
+          filePath: '',
+          status,
+        })
+        const payload = tracer.eventsNamed('one', 'developer_note').at(-1)
+        // then
+        if (status === undefined) expect(payload).not.toHaveProperty('status')
+        else expect(payload?.status).toBe(status)
+      } finally {
+        tracer.close()
+      }
+    },
+  )
+}
+
 test(
   [
     'given a disposable trace',

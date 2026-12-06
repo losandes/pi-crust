@@ -14,7 +14,11 @@ import {
 } from '../../domains/runs'
 import { readRunState, resolveWaits } from '../../domains/trace'
 import { engineerName, resolveLookupPaths } from '../../domains/workspace'
-import { DECISION_LABELS, decisionLabelsFor } from '../../lib/contracts'
+import {
+  DECISION_LABELS,
+  decisionLabelsFor,
+  RUN_END_STATUSES,
+} from '../../lib/contracts'
 import { nowIso } from '../../lib/system'
 import { defineArgs } from '../_args/arg-specs'
 import {
@@ -36,10 +40,11 @@ export const resumeCommand = (
       summary:
         'pick a stopped run back up — the text is a standing note every later activity reads, or the text of a decision on a waiting run; reject sends the activity the run stopped at back to revise',
       usage:
-        '<run-id> [<text> | --file <path>] [--decision approve|answer|reject|end] [--detach]',
+        '<run-id> [<text> | --file <path>] [--decision approve|answer|reject|end] [--status success|fail|stopped] [--detach]',
       examples: [
         'crust resume 9d67c31f "I fixed the failing migration"',
         'crust resume 9d67c31f --decision reject "the retry path still drops the error"',
+        'crust resume 9d67c31f --decision end --status success',
       ],
       env: [],
       repository: true,
@@ -52,16 +57,34 @@ export const resumeCommand = (
         kind: 'value',
         flag: '--decision',
         usage: '--decision approve|answer|reject|end',
-        description: 'continue or end a waiting run',
+        description:
+          'continue or end a waiting run; end records the run as stopped unless --status names another status',
         schema: z
           .enum(DECISION_LABELS, {
             message: '--decision must be approve, answer, reject or end',
           })
           .optional(),
       },
+      status: {
+        kind: 'value',
+        flag: '--status',
+        usage: '--status success|fail|stopped',
+        description:
+          'the status an ended run is recorded with; accepted only with --decision end, where it defaults to stopped',
+        schema: z
+          .enum(RUN_END_STATUSES, {
+            message: '--status must be success, fail or stopped',
+          })
+          .optional(),
+      },
       detach: detachArg,
     }),
     handler: (ports) => async (args) => {
+      if (args.status !== undefined && args.decision !== 'end')
+        return reportUsage(
+          ports,
+          command,
+        )(['--status applies only with --decision end'])
       const cfg = loadConfig(resolveConfigPath(ports)(undefined))
       const { db: dbPath, dataDir } = resolveLookupPaths(
         cfg,
@@ -143,6 +166,8 @@ export const resumeCommand = (
         runDir,
         note: text.data,
         label: args.decision ?? 'note',
+        status:
+          args.decision === 'end' ? (args.status ?? 'stopped') : undefined,
       }).text
       const target =
         args.decision === 'reject' && wait !== undefined

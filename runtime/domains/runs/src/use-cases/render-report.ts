@@ -65,6 +65,9 @@ export const renderReport = (
       ? [`${paint('lifecycle:', 'bold')} ${state.lifecycle || '(unknown)'}`]
       : []),
     `${paint('status:', 'bold')} ${state.status}`,
+    ...(state.ended
+      ? [`ended: decision by ${state.ended.from} at ${state.ended.at}`]
+      : []),
     ...(state.stopped
       ? [
           `stopped: ${state.stopped.cause === 'abort' ? `abort requested by ${state.stopped.from}` : state.stopped.cause} at ${state.stopped.at}`,
@@ -90,20 +93,27 @@ export const renderReport = (
   const tail =
     state.status === 'waiting'
       ? decisionOptions(state.run_id, wait)
-      : state.resumable
-        ? state.resume_from === undefined
-          ? [
-              `  ${resumeCommand(state, invocation)}`,
-              paint(
-                'the run did not finish, even though every activity run it recorded was green',
-                'yellow',
-              ),
-            ]
-          : [
-              `${paint('resume from:', 'bold')} ${state.resume_from}`,
-              `  ${resumeCommand(state, invocation)}`,
-            ]
-        : [paint('every activity run succeeded — nothing to resume', 'green')]
+      : state.ended === undefined
+        ? state.resumable
+          ? state.resume_from === undefined
+            ? [
+                `  ${resumeCommand(state, invocation)}`,
+                paint(
+                  'the run did not finish, even though every activity run it recorded was green',
+                  'yellow',
+                ),
+              ]
+            : [
+                `${paint('resume from:', 'bold')} ${state.resume_from}`,
+                `  ${resumeCommand(state, invocation)}`,
+              ]
+          : [paint('every activity run succeeded — nothing to resume', 'green')]
+        : [
+            paint(
+              `ended by decision as ${state.ended.status} — nothing to resume`,
+              'yellow',
+            ),
+          ]
   /*
    * What the run saw and could not attribute, reported here as well as in the
    * terminal that ran it. A developer asking a finished run what happened is

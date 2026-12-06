@@ -120,7 +120,7 @@ resume from: build
   crust run "<the original request>" --lifecycle ship --run-id a1b2c3d4 --resume
 ```
 
-Exit codes: `0` the run succeeded, `1` it failed or is incomplete, `2` no such session or a usage error, `3` waiting for a person, `4` still running, `5` stopped. `TRunState.stopped`, when present, carries the last `run_stopped` payload; the plain report shows its cause, requester and time.
+Exit codes: `0` the run succeeded, `1` it failed or is incomplete, `2` no such session or a usage error, `3` waiting for a person, `4` still running, `5` stopped. `TRunState.stopped`, when present, carries the last `run_stopped` payload; the plain report shows its cause, requester and time. `TRunState.ended`, when present, carries the `run_ended` payload of a run a person ended with `crust resume <run-id> --decision end`. Such a run is recorded as `stopped` unless `--status success|fail|stopped` named another status, `--status` is accepted only with `--decision end`, and the report exits with that status's code: `0`, `1` or `5`.
 
 `--resume` works on every workflow. It skips the activity runs already recorded successful for that session, replaying each one's recorded result instead of re-running it, and starts at the first that is not. Resume and the report read the same function, so they cannot disagree about what is already done.
 

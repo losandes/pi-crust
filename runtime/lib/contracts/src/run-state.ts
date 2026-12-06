@@ -64,6 +64,8 @@ export type TRunState = Readonly<{
   request: string
   status: string
   stopped: TRunStop | undefined
+  /** Set when a person's end decision finalized the run; a run ended as `stopped` has this and no `stopped`. */
+  ended: TRunEnd | undefined
   engineer: string
   started_at: string | undefined
   ended_at: string | undefined
@@ -113,6 +115,23 @@ export const EXIT = {
 } as const
 
 export type TExitCode = (typeof EXIT)[keyof typeof EXIT]
+
+export const RUN_END_STATUSES = ['success', 'fail', 'stopped'] as const
+export type TRunEndStatus = (typeof RUN_END_STATUSES)[number]
+
+export const RUN_ENDED_EVENT = 'run_ended'
+const runEndSchema = z.object({
+  status: z.enum(RUN_END_STATUSES),
+  from: z.string(),
+  at: z.string(),
+})
+export type TRunEnd = Readonly<z.infer<typeof runEndSchema>>
+export const runEndFromPayload = (
+  payload: Readonly<Record<string, unknown>>,
+): TRunEnd | undefined => {
+  const parsed = runEndSchema.safeParse(payload)
+  return parsed.success ? parsed.data : undefined
+}
 
 export const RUN_STOPPED_EVENT = 'run_stopped'
 const runStopSchema = z.object({

@@ -1,5 +1,39 @@
 import { expect, test } from 'bun:test'
 
+for (const { kind, prefix, count } of [
+  { kind: 'escalated', prefix: '', count: 8 },
+  { kind: 'plan', prefix: 'none of the chain runs and ', count: 8 },
+  { kind: 'acceptance', prefix: 'no pull request is opened and ', count: 8 },
+  {
+    kind: 'delivery',
+    prefix: 'nothing further is pushed, no pull request is opened, and ',
+    count: 4,
+  },
+  { kind: '', prefix: '', count: 2 },
+]) {
+  test(
+    [
+      `given a ${kind} wait`,
+      `when rendering end instructions`,
+      `it should explain the default and chosen status`,
+    ].join(', '),
+    () => {
+      // given
+      // when
+      const lines = decisionOptions('one', {
+        kind,
+        activity: 'build',
+        revises: undefined,
+      })
+      // then
+      expect(lines).toHaveLength(count)
+      expect(lines[lines.indexOf('crust resume one --decision end') + 1]).toBe(
+        `    stop — ${prefix}the run ends as stopped; add --status success or --status fail to record that instead`,
+      )
+    },
+  )
+}
+
 for (const kind of ['escalated', 'plan', 'acceptance', 'delivery', 'other'])
   for (const revises of [
     undefined,

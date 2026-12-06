@@ -75,7 +75,7 @@ import type { TReviseLoopResult } from './revise-loop'
 import { loopAgents } from './revise-loop'
 import type { TTasksBlocked, TWaiting } from './run-activities'
 import { recordRequest } from './run-activities'
-import { counts, finish, finishWaiting } from './run-activity-run'
+import { counts, finish, finishEnded, finishWaiting } from './run-activity-run'
 import { runImport } from './run-import'
 import { runReviewSegments } from './run-review-segments'
 import { cancelTerminal, endedReason, runTerminal } from './run-terminal'
@@ -468,7 +468,11 @@ export const runWorkflow = async (
     if (lastDecision?.decision === 'end') {
       const reason = endedReason(lastDecision.from)
       if (terminal !== undefined) cancelTerminal(run, terminal, reason)
-      return finish(run, { accepted: false, reason })
+      return finishEnded(run, {
+        status: lastDecision.status ?? 'fail',
+        from: lastDecision.from,
+        at: lastDecision.at,
+      })
     }
     const approvedAskers =
       lastWait?.kind === 'escalated' &&

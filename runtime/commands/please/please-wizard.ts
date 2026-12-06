@@ -53,7 +53,7 @@ export const planResume =
       end: {
         value: 'end',
         label: 'end',
-        detail: 'stop — the run ends as not accepted',
+        detail: 'stop — the run ends as stopped',
       },
     } as const
     const selected = await ports.askOne(

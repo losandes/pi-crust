@@ -155,11 +155,20 @@ export type {
   TActivityRunState,
   TEnvelopeRecord,
   TGateOutcome,
+  TRunEnd,
+  TRunEndStatus,
   TRunState,
   TRunStop,
   TStopCause,
 } from './src/run-state'
-export { EXIT, RUN_STOPPED_EVENT, runStopFromPayload } from './src/run-state'
+export {
+  EXIT,
+  RUN_END_STATUSES,
+  RUN_ENDED_EVENT,
+  RUN_STOPPED_EVENT,
+  runEndFromPayload,
+  runStopFromPayload,
+} from './src/run-state'
 export type {
   TActivity,
   TActivityContext,

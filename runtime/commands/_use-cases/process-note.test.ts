@@ -5,6 +5,39 @@ import { createTracer, resolveWaits } from '../../domains/trace'
 import { configurationFixture } from '../../testing/definition-fixture.test'
 import { processNote } from './process-note'
 
+for (const status of ['success', 'fail', 'stopped', undefined] as const) {
+  test(
+    [
+      `given an end with status ${status}`,
+      `when processed`,
+      `it should store the optional status`,
+    ].join(', '),
+    () => {
+      // given
+      using f = configurationFixture()
+      const dbPath = join(f.root, 'crust.db')
+      const tracer = createTracer(dbPath, join(f.root, 'events.jsonl'))
+      try {
+        tracer.sessionStart('one', 'tester', 'test')
+        // when
+        processNote({ dbPath, from: 'person', say: () => undefined })({
+          runId: 'one',
+          runDir: f.root,
+          label: 'end',
+          note: '',
+          status,
+        })
+        const payload = tracer.eventsNamed('one', 'developer_note').at(-1)
+        // then
+        if (status === undefined) expect(payload).not.toHaveProperty('status')
+        else expect(payload?.status).toBe(status)
+      } finally {
+        tracer.close()
+      }
+    },
+  )
+}
+
 test(
   [
     'given a waiting run',

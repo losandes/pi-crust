@@ -34,7 +34,9 @@ import type {
   TTreeWarning,
 } from '../../../../lib/contracts'
 import {
+  RUN_ENDED_EVENT,
   RUN_STOPPED_EVENT,
+  runEndFromPayload,
   runStopFromPayload,
   standingWarnings,
   WARNING_EVENT,
@@ -197,6 +199,15 @@ export const readRunState = (
   const names = new Map(
     rows.activityRuns.map((row) => [row.activity_run_id, row.name] as const),
   )
+  const endIndex = rows.events.findLastIndex(
+    (event) => event.name === RUN_ENDED_EVENT && event.type === 'log',
+  )
+  const stopIndex = rows.events.findLastIndex(
+    (event) => event.name === RUN_STOPPED_EVENT && event.type === 'log',
+  )
+  const ended = runEndFromPayload(
+    asObject(rows.events.at(endIndex)?.payload_json ?? '{}'),
+  )
   return {
     run_id: rows.session.run_id,
     lifecycle: rows.session.lifecycle ?? '',
@@ -204,7 +215,7 @@ export const readRunState = (
     request: rows.session.request ?? '',
     status,
     stopped:
-      rows.session.status === 'stopped'
+      rows.session.status === 'stopped' && stopIndex > endIndex
         ? runStopFromPayload(
             asObject(
               rows.events.findLast(
@@ -213,6 +224,10 @@ export const readRunState = (
               )?.payload_json ?? '{}',
             ),
           )
+        : undefined,
+    ended:
+      endIndex > stopIndex && ended?.status === rows.session.status
+        ? ended
         : undefined,
     engineer: rows.session.engineer ?? '',
     started_at: rows.session.started_at ?? undefined,
