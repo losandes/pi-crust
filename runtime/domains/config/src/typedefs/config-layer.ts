@@ -9,7 +9,7 @@ export const ENTRY_SECTIONS = [
 export type TEntrySection = (typeof ENTRY_SECTIONS)[number]
 export const LAYER_FILE_KEYS: Readonly<Record<string, readonly string[]>> = {
   'crust.config.toml': ['defaults', 'poll_ms', 'ports', 'themes'],
-  'crust.activities.toml': ['activities', 'planners', 'terminal'],
+  'crust.activities.toml': ['activities', 'planners', 'terminal', 'lanes'],
   'crust.lifecycles.toml': ['lifecycles'],
 }
 export const REPOSITORY_FILE_KEYS = [

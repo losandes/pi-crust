@@ -15,6 +15,7 @@ import {
   plannerConfigSchema,
   terminalConfigSchema,
 } from './activity'
+import { lanesConfigSchema } from './lane'
 import { lifecycleConfigSchema } from './lifecycle'
 import { hasQuotedTaskVariable } from './task-command'
 
@@ -252,6 +253,7 @@ export const crustConfigSchema = z.object({
   planners: z.array(plannerConfigSchema).default([]),
   /** the closed set of terminal Activities, tuned by configuration and never extended */
   terminal: z.array(terminalConfigSchema).default([]),
+  lanes: lanesConfigSchema.prefault({}),
   lifecycles: z.array(lifecycleConfigSchema).default([]),
 })
 export type TPiCrustConfig = Readonly<z.infer<typeof crustConfigSchema>>

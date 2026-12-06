@@ -399,3 +399,85 @@ test(
     expect(loaded.warnings).toEqual([])
   },
 )
+
+for (const [name, files, expected] of [
+  [
+    'a machine code override',
+    {
+      'package/crust.activities.toml':
+        '[planners.operator]\nwrites = []\n[planners.triage]\nwrites = []\n[terminal.gh-pull-request]\nwrites = []\n[lanes.engineer]\ncolor = "amber"\n[lanes.code]\ncolor = "teal"\n',
+      'machine/crust.activities.toml': '[lanes.code]\ncolor = "green"\n',
+    },
+    { engineer: { color: 'amber' }, code: { color: 'green' } },
+  ],
+  [
+    'a repository engineer override',
+    {
+      'machine/crust.activities.toml': '[lanes.engineer]\ncolor = "rose"\n',
+      'repository/pi-crust.toml': '[lanes.engineer]\ncolor = "blue"\n',
+    },
+    { engineer: { color: 'blue' }, code: { color: '' } },
+  ],
+  [
+    'no lane tables and a default colour',
+    { 'machine/crust.config.toml': '[defaults]\ncolor = "cyan"\n' },
+    { engineer: { color: '' }, code: { color: '' } },
+  ],
+] as const) {
+  test(
+    [
+      `given #277 SC2 ${name}`,
+      'when loading layered configuration',
+      'it should merge lane colours without inheriting entry defaults',
+    ].join(', '),
+    () => {
+      // given
+      using f = layersFixture(files)
+      // when
+      const actual = loadConfigWithNotes(f.repositoryPath, f.env).config
+      // then
+      expect(actual.lanes).toEqual(expected)
+    },
+  )
+}
+
+for (const [file, text, messages] of [
+  [
+    'crust.activities.toml',
+    '[lanes.reviewer]\ncolor = "red"\n',
+    [
+      'the configuration cannot run:',
+      'reviewer',
+      'the lanes are engineer, code',
+    ],
+  ],
+  [
+    'crust.activities.toml',
+    '[lanes.engineer]\ncolour = "red"\n',
+    ['lanes.engineer', 'colour'],
+  ],
+  ...['crust.config.toml', 'crust.lifecycles.toml'].map(
+    (file) =>
+      [
+        file,
+        '[lanes.code]\ncolor = "red"\n',
+        ["unknown top-level key 'lanes'", 'crust.activities.toml'],
+      ] as const,
+  ),
+] as const) {
+  test(
+    [
+      `given #277 SC3 invalid lanes in machine ${file}: ${text.trim()}`,
+      'when loading configuration',
+      'it should explain the invalid lane, field or file placement',
+    ].join(', '),
+    () => {
+      // given
+      using f = layersFixture({ [`machine/${file}`]: text })
+      // when
+      const actual = () => loadConfigWithNotes(f.repositoryPath, f.env)
+      // then
+      for (const message of messages) expect(actual).toThrow(message)
+    },
+  )
+}

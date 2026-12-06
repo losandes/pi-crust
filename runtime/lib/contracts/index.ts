@@ -108,6 +108,13 @@ export {
 } from './src/envelope'
 export type { TAgentCall, TGate, TGateCheck, TGateReport } from './src/gate'
 export { addCheck, emptyReport, reportPassed, violationsOf } from './src/gate'
+export type { TLaneName, TLanesConfig } from './src/lane'
+export {
+  LANE_NAMES,
+  laneConfigSchema,
+  laneFaults,
+  lanesConfigSchema,
+} from './src/lane'
 export type {
   TLifecycleConfig,
   TLifecycleFault,
