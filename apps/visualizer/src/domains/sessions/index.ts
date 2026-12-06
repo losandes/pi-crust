@@ -12,6 +12,7 @@ import { createSessionTrace } from './src/_components/SessionTrace'
 import { fetchSessions } from './src/io/fetch-sessions'
 import { archiveSession } from './src/io/send-archive-session'
 import { useCardEvents } from './src/usecases/use-card-events'
+import { useCurrentColors } from './src/usecases/use-current-colors'
 import { useTrace } from './src/usecases/use-trace'
 
 export { FilterDropdown } from './src/_components/FilterDropdown'
@@ -21,9 +22,14 @@ export const SessionCard = createSessionCard({
   archiveSession,
   ActivityRunDots,
 })
-export const SessionsList = createSessionsList({ fetchSessions, SessionCard })
+export const SessionsList = createSessionsList({
+  fetchSessions,
+  SessionCard,
+  useCurrentColors,
+})
 export const SessionTrace = createSessionTrace({
   useTrace,
+  useCurrentColors,
   ActivityRunDetail,
   DecisionRequest,
   SessionContext,

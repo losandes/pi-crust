@@ -25,20 +25,29 @@ export function dotColor(type: string | null): string | null {
 }
 
 // ── Agent lane colors ────────────────────────────────────────────────────────
-// What an agent asked to look like: the config role (from the API, or the
-// agent_start payload for an agent still in flight), else one by position.
+// Current configuration, then the run's recorded colour, then its agent_start
+// payload, then a role by position. A blank colour at any step counts as absent.
 //
 // The value is a theme ROLE such as `amber`, not a colour — see lib/palette.
 // A database written before roles existed holds hex, which still resolves,
 // and one written before the column existed holds nothing, which falls back.
 
-export function agentColor(
-  configColor: string | null | undefined,
-  payloadColor: string | null | undefined,
-  index: number,
-): string {
-  return agentRole(configColor ?? payloadColor ?? undefined, index)
-}
+export type TAgentColors = Readonly<{
+  /** What configuration gives this name now. */
+  current: string | undefined
+  /** What the run recorded for it. */
+  recorded: string | undefined
+  /** What its `agent_start` announced. */
+  announced: string | undefined
+}>
+
+export const agentColor = (colors: TAgentColors, index: number): string =>
+  agentRole(
+    [colors.current, colors.recorded, colors.announced]
+      .map((color) => color?.trim())
+      .find((color) => color),
+    index,
+  )
 
 /**
  * A lane colour at some alpha, resolved against the theme.
@@ -67,13 +76,15 @@ export function parsePayload(
     : null
 }
 
-export function parseToolCall(e: EventRow): ToolCallPayload | null {
+export function parseToolCall(e: Readonly<EventRow>): ToolCallPayload | null {
   const payload = parsePayload(e.payload_json)
   if (!payload || typeof payload.tool !== 'string') return null
   return payload as ToolCallPayload
 }
 
-export function parseAgentStart(e: EventRow): AgentStartPayload | null {
+export function parseAgentStart(
+  e: Readonly<EventRow>,
+): AgentStartPayload | null {
   return parsePayload(e.payload_json) as AgentStartPayload | null
 }
 
@@ -118,7 +129,7 @@ export function argsSummary(args: Record<string, unknown> | undefined): string {
  * Rich tool_call → "bash: bun test src". Legacy payloads fall back to
  * the event name plus whatever hint the payload carries.
  */
-export function eventLabel(e: EventRow): string {
+export function eventLabel(e: Readonly<EventRow>): string {
   if (e.type === 'tool_call') {
     const call = parseToolCall(e)
     if (call?.tool) {

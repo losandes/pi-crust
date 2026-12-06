@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test'
+import { AGENT_ROLES } from '@/lib/palette'
 import type { EventRow } from '../typedefs/event'
 import {
   agentColor,
@@ -50,42 +51,80 @@ test(
   },
 )
 
-test(
-  [
-    'given lib/events::agentColor',
-    'when a config colour is given',
-    'it should win over the payload colour',
-  ].join(', '),
-  () => {
-    // given
-    const configColor = 'amber'
-    const payloadColor = 'blue'
-
-    // when
-    const actual = agentColor(configColor, payloadColor, 0)
-
-    // then
-    expect(actual).toBe('amber')
+for (const { name, current, recorded, announced, expected } of [
+  {
+    name: 'current over recorded and announced',
+    current: 'lime',
+    recorded: 'pink',
+    announced: 'cyan',
+    expected: 'lime',
   },
-)
-
-test(
-  [
-    'given lib/events::agentColor',
-    'when neither a config nor a payload colour is given',
-    'it should fall back to a role by position',
-  ].join(', '),
-  () => {
-    // given
-    const index = 1
-
-    // when
-    const actual = agentColor(null, undefined, index)
-
-    // then
-    expect(actual).toBe('amber')
+  {
+    name: 'recorded without current',
+    current: undefined,
+    recorded: 'pink',
+    announced: 'cyan',
+    expected: 'pink',
   },
-)
+  {
+    name: 'announced without current or recorded',
+    current: undefined,
+    recorded: undefined,
+    announced: 'cyan',
+    expected: 'cyan',
+  },
+  {
+    name: 'blank current',
+    current: '  ',
+    recorded: 'pink',
+    announced: 'cyan',
+    expected: 'pink',
+  },
+  {
+    name: 'blank recorded',
+    current: undefined,
+    recorded: '  ',
+    announced: 'cyan',
+    expected: 'cyan',
+  },
+  {
+    name: 'all absent or blank',
+    current: ' ',
+    recorded: undefined,
+    announced: '',
+    expected: AGENT_ROLES[1],
+  },
+  {
+    name: 'an unrecognised current value',
+    current: 'not-a-colour',
+    recorded: 'pink',
+    announced: undefined,
+    expected: 'not-a-colour',
+  },
+  {
+    name: 'surrounding spaces',
+    current: ' lime ',
+    recorded: undefined,
+    announced: undefined,
+    expected: 'lime',
+  },
+]) {
+  test(
+    [
+      `given agent colours with ${name}`,
+      'when choosing a lane colour',
+      'it should use the first non-blank value then position',
+    ].join(', '),
+    () => {
+      // given
+      const colors = { current, recorded, announced }
+      // when
+      const actual = agentColor(colors, 1)
+      // then
+      expect(actual).toBe(expected)
+    },
+  )
+}
 
 test(
   [

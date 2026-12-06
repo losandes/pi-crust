@@ -204,9 +204,10 @@ export interface AgentSession {
   model: string | null
   session_id: string | null
   /**
-   * The agent's lane color from pi-crust.toml, e.g. "#a78bfa". Null on dbs
+   * The lane colour the run recorded. The UI shows the currently configured
+   * colour when there is one, then this, then its own palette. Null on dbs
    * written by a tracer predating the column, and on agents with no configured
-   * color — fall back to the UI's own palette.
+   * colour.
    */
   color: string | null
   /**

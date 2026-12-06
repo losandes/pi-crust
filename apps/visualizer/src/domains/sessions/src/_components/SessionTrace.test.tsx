@@ -1,12 +1,260 @@
-import { expect, test } from 'bun:test'
+import { expect, mock, test } from 'bun:test'
 import { GlobalRegistrator } from '@happy-dom/global-registrator'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { ActivityRun, Envelope } from '@/domains/activity-runs'
 import type { EventRow } from '@/domains/events'
+import { AGENT_ROLES, paletteColor } from '@/lib/palette'
+import {
+  NO_COLORS,
+  noColors,
+  type TCurrentColors,
+} from '../typedefs/current-colors'
 import type { SessionStatus } from '../typedefs/session'
+import {
+  createUseCurrentColors,
+  type TUseCurrentColors,
+} from '../usecases/use-current-colors'
 import type { TTrace } from '../usecases/use-trace'
 import { createSessionTrace } from './SessionTrace'
+
+const laneColor = (container: HTMLDivElement, name: string) =>
+  [...container.querySelectorAll<HTMLSpanElement>('span[style]')].find(
+    (span) => span.textContent === name,
+  )?.style.color
+
+const colouredTrace = (
+  owner: string,
+  recorded: string | undefined,
+  announced?: string,
+  running = false,
+): TTrace => {
+  const base = fixture(running ? 'running' : 'success')
+  return {
+    ...base,
+    activityRuns: [
+      activity('request', 'engineer', 'success', 100, 90),
+      activity('prepare', 'code', 'success', 89, 85),
+      {
+        ...activity(owner, 'agent', running ? 'running' : 'success', 80, 20),
+        owner,
+      },
+    ],
+    agents:
+      recorded === undefined
+        ? []
+        : [
+            {
+              run_id: 'run',
+              agent: owner,
+              coding_agent: 'pi',
+              model: 'test-model',
+              session_id: 'session',
+              color: recorded,
+              context_tokens: 0,
+              context_window: 0,
+              created_at: at(80),
+              last_used_at: at(20),
+            },
+          ],
+    events:
+      announced === undefined
+        ? []
+        : [
+            {
+              ...taskEvent(10, owner, '', 80, 80, owner),
+              type: 'agent_start',
+              payload_json: JSON.stringify({ color: announced }),
+            },
+          ],
+  }
+}
+
+for (const { name, owner, recorded, announced, current, expected, running } of [
+  {
+    name: 'a finished Activity with current colour @SC1',
+    owner: 'build',
+    recorded: 'pink',
+    announced: undefined,
+    current: 'lime',
+    expected: 'lime',
+    running: false,
+  },
+  {
+    name: 'a running Activity with current colour @SC1',
+    owner: 'build',
+    recorded: undefined,
+    announced: 'pink',
+    current: 'lime',
+    expected: 'lime',
+    running: true,
+  },
+  {
+    name: 'a Planner with current colour @SC1',
+    owner: 'operator',
+    recorded: 'blue',
+    announced: undefined,
+    current: 'orange',
+    expected: 'orange',
+    running: false,
+  },
+  {
+    name: 'an Activity removed from configuration @SC2',
+    owner: 'survey',
+    recorded: 'violet',
+    announced: undefined,
+    current: undefined,
+    expected: 'violet',
+    running: false,
+  },
+  {
+    name: 'a running Activity with only an announcement @SC2',
+    owner: 'survey',
+    recorded: undefined,
+    announced: 'cyan',
+    current: undefined,
+    expected: 'cyan',
+    running: true,
+  },
+  {
+    name: 'a blank recorded colour with no announcement @SC2',
+    owner: 'survey',
+    recorded: ' ',
+    announced: undefined,
+    current: undefined,
+    expected: AGENT_ROLES[0],
+    running: false,
+  },
+]) {
+  test(
+    [
+      `given ${name}`,
+      'when rendering the trace',
+      'it should colour the lane from current then recorded then announced then position',
+    ].join(', '),
+    async () => {
+      // given
+      const trace = colouredTrace(owner, recorded, announced, running)
+      const colours: TCurrentColors = {
+        activities: current === undefined ? {} : { [owner]: current },
+        lanes: {},
+        problem: '',
+      }
+      // when
+      await withTrace(
+        trace,
+        (container) => {
+          // then
+          expect(laneColor(container, owner)).toBe(paletteColor(expected))
+        },
+        undefined,
+        () => new Map([['repository:/fixture', colours]]),
+      )
+    },
+  )
+}
+
+for (const { name, colours, code } of [
+  { name: 'no lane overrides', colours: NO_COLORS, code: 'teal' },
+  {
+    name: 'a configured code colour',
+    colours: { ...NO_COLORS, lanes: { code: 'green' } },
+    code: 'green',
+  },
+]) {
+  test(
+    [
+      `given ${name} @SC4`,
+      'when rendering the trace',
+      'it should show configured lanes or their shipped defaults',
+    ].join(', '),
+    async () => {
+      // given
+      const trace = colouredTrace('build', 'pink')
+      // when
+      await withTrace(
+        trace,
+        (container) => {
+          // then
+          expect(laneColor(container, 'tester')).toBe(paletteColor('amber'))
+          expect(laneColor(container, 'code')).toBe(paletteColor(code))
+        },
+        undefined,
+        () => new Map([['repository:/fixture', colours]]),
+      )
+    },
+  )
+}
+
+for (const pending of [true, false]) {
+  test(
+    [
+      `given ${pending ? 'a pending' : 'an unreadable'} colour answer @SC7`,
+      'when rendering the trace',
+      'it should retain the run and recorded colours without showing a colour problem',
+    ].join(', '),
+    async () => {
+      // given
+      const trace = colouredTrace('build', 'pink')
+      const answers = pending
+        ? new Map<string, TCurrentColors>()
+        : new Map([
+            ['repository:/fixture', noColors('colour configuration offline')],
+          ])
+      // when
+      await withTrace(
+        trace,
+        (container) => {
+          // then
+          expect(container.textContent).toContain('a request')
+          expect(laneColor(container, 'build')).toBe(paletteColor('pink'))
+          expect(laneColor(container, 'tester')).toBe(paletteColor('amber'))
+          expect(laneColor(container, 'code')).toBe(paletteColor('teal'))
+          expect(container.textContent).not.toContain(
+            'colour configuration offline',
+          )
+        },
+        undefined,
+        () => answers,
+      )
+    },
+  )
+}
+
+test(
+  [
+    'given a trace using the real colour hook @SC8',
+    'when twelve new trace snapshots are rendered',
+    'it should request once with the session address and recolour after the answer',
+  ].join(', '),
+  async () => {
+    // given
+    const trace = colouredTrace('build', 'pink')
+    const pending = Promise.withResolvers<TCurrentColors>()
+    const fetchColors = mock(
+      (_workspace: string, _runId: string) => pending.promise,
+    )
+    // when
+    await withTrace(
+      trace,
+      async (container, render) => {
+        for (const _ of Array.from({ length: 12 })) await render()
+        // then
+        expect(fetchColors.mock.calls).toEqual([['main', 'run']])
+        expect(laneColor(container, 'build')).toBe(paletteColor('pink'))
+        // when
+        await act(() =>
+          pending.resolve({ ...NO_COLORS, activities: { build: 'lime' } }),
+        )
+        // then
+        expect(laneColor(container, 'build')).toBe(paletteColor('lime'))
+        expect(fetchColors.mock.calls).toHaveLength(1)
+      },
+      undefined,
+      createUseCurrentColors(fetchColors),
+    )
+  },
+)
 
 for (const scenario of [
   'gate',
@@ -334,6 +582,7 @@ test(
     const complete = exhaustedTrace()
     let trace: TTrace = { ...complete, events: [] }
     const Component = createSessionTrace({
+      useCurrentColors: () => new Map(),
       useTrace: () => trace,
       ActivityRunDetail: Detail,
       DecisionRequest: Decision,
@@ -427,6 +676,7 @@ test(
       events: [] as readonly EventRow[],
     }
     const Trace = createSessionTrace({
+      useCurrentColors: () => new Map(),
       useTrace: () => polled,
       ActivityRunDetail: EngineerDetail,
       DecisionRequest: Decision,
@@ -608,12 +858,17 @@ const fixture = (status: SessionStatus = 'running'): TTrace => ({
 
 const withTrace = async (
   trace: TTrace,
-  check: (container: HTMLDivElement) => Promise<void> | void,
+  check: (
+    container: HTMLDivElement,
+    render: () => Promise<void>,
+  ) => Promise<void> | void,
   selected?: string,
+  useCurrentColors: TUseCurrentColors = () => new Map(),
 ) => {
   GlobalRegistrator.register()
   const Component = createSessionTrace({
-    useTrace: () => trace,
+    useCurrentColors,
+    useTrace: () => ({ ...trace }),
     ActivityRunDetail: Detail,
     DecisionRequest: Decision,
     SessionContext: Context,
@@ -637,7 +892,17 @@ const withTrace = async (
         />,
       ),
     )
-    await check(container)
+    await check(container, async () => {
+      await act(() =>
+        root.render(
+          <Component
+            runId="run"
+            activityRunId={selected}
+            workspace={undefined}
+          />,
+        ),
+      )
+    })
   } finally {
     await act(() => root.unmount())
     container.remove()
@@ -1028,6 +1293,7 @@ test(
       events: [],
     }
     const Component = createSessionTrace({
+      useCurrentColors: () => new Map(),
       useTrace: () => trace,
       ActivityRunDetail: Detail,
       DecisionRequest: Decision,
