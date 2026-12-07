@@ -303,11 +303,12 @@ for (const { toolName, path, intent } of protectedToolCases) {
             verb: 'block',
           }
         : undefined
-      const expected = {
+      const expected: TGoverned = {
         refusals: blocked
           ? [{ tool: toolName, ...blocked, bestEffort: false }]
           : [],
         blocked,
+        blockedVia: undefined,
       }
 
       // when
