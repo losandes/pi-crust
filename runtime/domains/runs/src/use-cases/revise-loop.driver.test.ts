@@ -13,7 +13,13 @@
  */
 
 import { expect, test } from 'bun:test'
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type {
@@ -23,6 +29,7 @@ import type {
   TRun,
 } from '../../../../lib/contracts'
 import {
+  buildOutputSchema,
   crustConfigSchema,
   DEFAULT_ACTIVITY_OPTIONS,
 } from '../../../../lib/contracts'
@@ -34,6 +41,73 @@ import {
 import { REPORT_FILENAME } from '../../../gates'
 import { attemptLedger } from './attempts'
 import { runReviseLoop } from './revise-loop'
+
+test(
+  [
+    'given a revision and two approving reviews planted in a resumed session',
+    'when the revise loop replays a concurrent re-ask',
+    'it should approve and retain the planted revision as the previous envelope',
+  ].join(', '),
+  async () => {
+    // given
+    using _terminal = capturedTerminal()
+    const reviewers = ['review', 'other-review']
+    const cfg = cfgWith([
+      {
+        name: 'build',
+        output: 'buildOutput',
+        purpose: 'Implement the plan',
+        prompts: PROMPT_ENGINEERING,
+      },
+      ...reviewers.map((name) => ({
+        name,
+        output: 'reviewOutput',
+        purpose: 'Confirm the work',
+        prompts: PROMPT_ENGINEERING,
+      })),
+    ])
+    const run = aRun(cfg, new Set(['revise', ...reviewers]))
+    using _cleanup = {
+      [Symbol.dispose]: () => {
+        run.tracer.close()
+        rmSync(run.repoRoot, { recursive: true, force: true })
+      },
+    }
+    const changedFile = join(run.sessionDir, 'fixed.ts')
+    mkdirSync(run.sessionDir, { recursive: true })
+    writeFileSync(changedFile, 'export const revised = true\n')
+    const revision = buildOutputSchema.parse(
+      buildEnvelope({ summary: 'revised', changed_files: [changedFile] }),
+    )
+    planted(run, 'build', revision)
+    for (const name of reviewers)
+      planted(run, name, reviewEnvelope({ approved: true }))
+    const rejected = reviewEnvelope({ blocking: ['guard the handler'] })
+    const ctx = contextFor(run, {
+      previous: rejected,
+      previousStep: 'review',
+      upstream: reviewers.map((activity) => ({ activity, envelope: rejected })),
+      outcomes: [
+        { activity: 'build', accepted: true },
+        ...reviewers.map((activity) => ({ activity, accepted: false })),
+      ],
+    })
+
+    // when
+    const actual = await runReviseLoop(run, {
+      names: ['build', ...reviewers],
+      options: DEFAULT_ACTIVITY_OPTIONS,
+      ctx,
+      fallbackReason: 'fallback',
+      reAskStrategy: 'concurrent',
+    })
+
+    // then
+    expect(actual.outcome).toBe('approved')
+    expect(actual.accepted).toBe(true)
+    expect(actual.ctx.previous).toEqual(revision)
+  },
+)
 
 const capturedTerminal = () => {
   silenceTerminal()

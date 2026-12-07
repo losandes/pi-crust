@@ -19,6 +19,7 @@ import {
   crustConfigSchema,
   planOutputSchema,
   reviewOutputSchema,
+  WARNING_EVENT,
 } from '../../../../lib/contracts'
 import { runWithTracer } from '../../../../testing/fake-activity'
 import {
@@ -31,6 +32,7 @@ import { runnableActivities } from '../../../activities'
 import { emptyUsage } from '../../../agents'
 import { readLedger, roundRecord, writeLedger } from '../../../gates'
 import { asSingleStage, unitsFrom } from '../../../planning'
+import { observationsIn } from '../../../policy'
 import type { TAttemptLedger } from './attempts'
 import { attemptLedger } from './attempts'
 import { reviseActivity } from './revise-loop'
@@ -84,6 +86,11 @@ const verdict = (approved: boolean, finding = 'name the files') =>
 
 const fixtureWith = (
   response: (name: string, attempt: number) => TEnvelopeBase,
+  options: Readonly<{
+    hold?: (name: string, attempt: number) => Promise<void>
+    writes?: Readonly<Record<string, readonly string[]>>
+    documents?: Readonly<Record<string, string>>
+  }> = {},
 ) => {
   const dir = mkdtempSync(join(tmpdir(), 'crust-review-segments-'))
   mkdirSync(join(dir, 'src'))
@@ -101,7 +108,7 @@ const fixtureWith = (
     model: `fixture/${entry.name}`,
     purpose: `Exercise ${entry.name} against the preceding work`,
     prompts: entry.name,
-    writes: [],
+    writes: options.writes?.[entry.name] ?? [],
   }))
   const created = runWithTracer(
     dir,
@@ -117,18 +124,26 @@ const fixtureWith = (
   const attempts = new Map<string, number>()
   let calls: readonly string[] = []
   let prompts: readonly string[] = []
+  let log: readonly string[] = []
+  let tree: Readonly<Record<string, string>> = {}
   let renders: readonly Readonly<{
     path: string
     variables: Readonly<Record<string, string>>
   }>[] = []
   const ports: TAgentPorts = {
-    run: (request) => {
+    run: async (request) => {
       const name = request.model.slice('fixture/'.length)
       const attempt = (attempts.get(name) ?? 0) + 1
       attempts.set(name, attempt)
       calls = [...calls, name]
       prompts = [...prompts, request.prompt]
-      return Promise.resolve({
+      log = [...log, `${name}#${attempt}:start`]
+      const document = options.documents?.[name]
+      if (document !== undefined)
+        tree = { ...tree, [document]: `${name} v${attempt}` }
+      await options.hold?.(name, attempt)
+      log = [...log, `${name}#${attempt}:end`]
+      return {
         text: JSON.stringify(response(name, attempt)),
         returncode: 0,
         sessionId: 'fixture',
@@ -137,7 +152,7 @@ const fixtureWith = (
         usage: emptyUsage,
         contextTokens: 0,
         contextWindow: 0,
-      })
+      }
     },
     changed: () => [],
     untracked: () => [],
@@ -146,7 +161,7 @@ const fixtureWith = (
       return path
     },
     savePrompt: (directory, name) => join(directory, name),
-    snapshot: () => ({}),
+    snapshot: () => tree,
     rev: () => '',
     head: () => '',
     history: () => () => [],
@@ -157,6 +172,7 @@ const fixtureWith = (
     run,
     ports,
     calls: () => calls,
+    log: () => log,
     prompts: () => prompts,
     renders: () => renders,
     [Symbol.dispose]: () => {
@@ -166,6 +182,33 @@ const fixtureWith = (
     },
   }
 }
+
+const turns = async (count: number): Promise<void> => {
+  for (let at = 0; at < count; at += 1)
+    await new Promise<void>((resolve) => setImmediate(resolve))
+}
+
+const reviewHold = (count = 2) => {
+  const entered = new Map<number, Set<string>>()
+  return async (name: string, attempt: number): Promise<void> => {
+    if (name === 'plan') {
+      await turns(5)
+      return
+    }
+    const names = entered.get(attempt) ?? new Set<string>()
+    names.add(name)
+    entered.set(attempt, names)
+    for (let at = 0; at < 50 && names.size < count; at += 1) await turns(1)
+  }
+}
+
+const reviewNames = ['plan-comprehension', 'plan-readiness'] as const
+const concurrentStages: readonly TStage[] = [
+  { name: 'plan', strategy: 'serial', activities: ['plan'] },
+  { name: 'review-plan', strategy: 'concurrent', activities: reviewNames },
+  { name: 'build', strategy: 'serial', activities: ['build'] },
+]
+const concurrentNames = ['plan', ...reviewNames, 'build']
 
 const contextFor = (run: TRun): TActivityContext => ({
   run,
@@ -245,6 +288,470 @@ const execute = (
     ...(params.ledger === undefined ? {} : { ledger: params.ledger }),
     ...(params.onWaiting === undefined ? {} : { onWaiting: params.onWaiting }),
   })
+
+test(
+  [
+    'given one concurrent review Stage @SC1 @SC4',
+    'when readiness rejects once and the writer revises',
+    'it should finish the revision before re-asking both reviewers together',
+  ].join(', '),
+  async () => {
+    // given
+    using fixture = fixtureWith(
+      (name, attempt) => {
+        if (name === 'plan') return plan(attempt)
+        if (name === 'build') return work('built')
+        return verdict(name === 'plan-comprehension' || attempt > 1)
+      },
+      { hold: reviewHold() },
+    )
+
+    // when
+    await execute(fixture, concurrentNames, { stages: concurrentStages })
+
+    // then
+    const log = fixture.log()
+    for (const name of reviewNames) {
+      for (const other of reviewNames)
+        expect(log.indexOf(`${name}#2:start`)).toBeLessThan(
+          log.indexOf(`${other}#2:end`),
+        )
+      expect(log.indexOf('plan#2:end')).toBeLessThan(
+        log.indexOf(`${name}#2:start`),
+      )
+      expect(fixture.calls().filter((one) => one === name)).toHaveLength(2)
+    }
+    const rows = fixture.run.tracer.activityRunsFor(fixture.run.runId)
+    const revised = rows.find((row) => row.params.name === 'revise-plan')
+    const reviews = reviewNames.map(
+      (name) => rows.filter((row) => row.params.name === name)[1],
+    )
+    expect(revised?.ended_at).toBeDefined()
+    for (const row of reviews) {
+      expect(row?.started_at).toBeDefined()
+      expect(row?.ended_at).toBeDefined()
+      for (const other of reviews)
+        expect(Date.parse(row?.started_at ?? '')).toBeLessThanOrEqual(
+          Date.parse(other?.ended_at ?? ''),
+        )
+      expect(Date.parse(revised?.ended_at ?? '')).toBeLessThanOrEqual(
+        Date.parse(row?.started_at ?? ''),
+      )
+    }
+  },
+)
+
+for (const { label, stages, members, through, strategy } of [
+  {
+    label: 'exactly one concurrent Stage',
+    stages: concurrentStages,
+    members: reviewNames,
+    through: 1,
+    strategy: 'concurrent',
+  },
+  {
+    label: 'two serial Stages',
+    stages: concurrentNames.map((name) => ({
+      name,
+      strategy: 'serial' as const,
+      activities: [name],
+    })),
+    members: reviewNames,
+    through: 2,
+    strategy: 'serial',
+  },
+  {
+    label: 'one serial Stage',
+    stages: concurrentStages.map((stage) => ({
+      ...stage,
+      strategy: 'serial' as const,
+    })),
+    members: reviewNames,
+    through: 2,
+    strategy: 'serial',
+  },
+  ...(['serial', 'concurrent'] as const).map((strategy) => ({
+    label: `a concurrent Stage followed by a ${strategy} review Stage`,
+    stages: [
+      ...concurrentStages.slice(0, 2),
+      { name: 'review-code', strategy, activities: ['code-review'] },
+      ...concurrentStages.slice(2),
+    ],
+    members: [...reviewNames, 'code-review'],
+    through: 2,
+    strategy: 'serial',
+  })),
+  {
+    label: 'a boundary missing from the Unit list',
+    stages: [],
+    members: reviewNames,
+    through: -1,
+    strategy: 'serial',
+  },
+]) {
+  test(
+    [
+      `given reviewers from ${label} @SC1 @SC3`,
+      'when review boundaries are calculated',
+      `it should re-ask with the ${strategy} strategy without moving the boundary`,
+    ].join(', '),
+    () => {
+      // given
+      using fixture = fixtureWith(() => verdict(true))
+      const names = ['plan', ...members, 'build']
+      const activities = runnableActivities(
+        names,
+        fixture.run.cfg,
+        {},
+        fixture.ports,
+      )
+
+      // when
+      const actual = reviewBoundaries(
+        unitsFrom(stages, activities),
+        names,
+        fixture.run.cfg,
+      )
+
+      // then
+      expect(actual).toEqual([
+        { through, group: { at: 1, members }, reAskStrategy: strategy },
+      ])
+    },
+  )
+}
+
+test(
+  [
+    'given concurrent reviewers with separate findings documents @SC7',
+    'when readiness rejects once and both reviewers write again together',
+    'it should attribute only each reviewer’s own document without an overstep',
+  ].join(', '),
+  async () => {
+    // given
+    const documents = {
+      'plan-comprehension': 'reviews/plan-comprehension.md',
+      'plan-readiness': 'reviews/plan-readiness.md',
+    }
+    using fixture = fixtureWith(
+      (name, attempt) => {
+        if (name === 'plan') return plan(attempt)
+        if (name === 'build') return work('built')
+        return verdict(name === 'plan-comprehension' || attempt > 1)
+      },
+      {
+        hold: reviewHold(),
+        documents,
+        writes: Object.fromEntries(
+          Object.entries(documents).map(([name, path]) => [name, [path]]),
+        ),
+      },
+    )
+
+    // when
+    await execute(fixture, concurrentNames, { stages: concurrentStages })
+
+    // then
+    for (const name of reviewNames) {
+      for (const other of reviewNames)
+        expect(fixture.log().indexOf(`${name}#2:start`)).toBeLessThan(
+          fixture.log().indexOf(`${other}#2:end`),
+        )
+      expect(
+        observationsIn(fixture.run).findLast((one) => one.activity === name)
+          ?.touched,
+      ).toEqual([documents[name]])
+    }
+    expect(
+      fixture.run.tracer
+        .eventsNamed(fixture.run.runId, WARNING_EVENT)
+        .filter((one) => one.kind === 'overstep'),
+    ).toEqual([])
+  },
+)
+
+test(
+  [
+    'given concurrent reviewers re-asked after a revision @SC8',
+    'when readiness leaves a question only a person can answer',
+    'it should wait without deciding the group or recording a completed round',
+  ].join(', '),
+  async () => {
+    // given
+    using fixture = fixtureWith((name, attempt) => {
+      if (name === 'plan') return plan(attempt)
+      if (name === 'plan-readiness' && attempt === 2)
+        return reviewOutputSchema.parse({
+          ...verdict(false),
+          status: 'fail',
+          unresolved: [
+            {
+              question: 'Which retention window is authorised?',
+              consequential: true,
+              beyond_this_run: false,
+              provisional_answer: '',
+            },
+          ],
+        })
+      return verdict(name === 'plan-comprehension')
+    })
+    let waiting: TWaiting | undefined
+
+    // when
+    const actual = await execute(fixture, concurrentNames, {
+      stages: concurrentStages,
+      onWaiting: (stopped) => {
+        waiting = stopped
+      },
+    })
+
+    // then
+    expect(waiting?.reason).toMatchObject({
+      kind: 'escalated',
+      activity: 'plan-readiness',
+    })
+    expect(actual.accepted).toBe(false)
+    expect(['approved', 'deadlocked', 'exhausted']).not.toContain(
+      actual.outcome,
+    )
+    expect(fixture.calls()).not.toContain('build')
+    expect(
+      fixture.run.tracer.eventsNamed(fixture.run.runId, 'activities_blocked'),
+    ).toEqual([expect.objectContaining({ activities: ['build'] })])
+    expect(readLedger(fixture.run, 'revise-plan')).toEqual([])
+  },
+)
+
+test(
+  [
+    'given concurrent reviewers that reject two versions @SC2 @SC5',
+    'when the writer revises twice before both approve',
+    'it should re-ask concurrently each round and carry every latest finding',
+  ].join(', '),
+  async () => {
+    // given
+    using fixture = fixtureWith(
+      (name, attempt) => {
+        if (name === 'plan') return plan(attempt)
+        if (name === 'build') return work('built')
+        return verdict(attempt > 2, `${name} finding v${attempt}`)
+      },
+      { hold: reviewHold() },
+    )
+
+    // when
+    const actual = await execute(fixture, concurrentNames, {
+      stages: concurrentStages,
+    })
+
+    // then
+    expect(actual.accepted).toBe(true)
+    for (const attempt of [2, 3])
+      for (const name of reviewNames)
+        for (const other of reviewNames)
+          expect(
+            fixture.log().indexOf(`${name}#${attempt}:start`),
+          ).toBeLessThan(fixture.log().indexOf(`${other}#${attempt}:end`))
+    const writerPrompts = fixture
+      .prompts()
+      .filter((_, at) => fixture.calls()[at] === 'plan')
+    expect(writerPrompts[2]).toContain('plan-comprehension finding v2')
+    expect(writerPrompts[2]).toContain('plan-readiness finding v2')
+  },
+)
+
+test(
+  [
+    'given reviewers in separate serial Stages @SC3',
+    'when readiness rejects once',
+    'it should re-ask in declared order with no overlap',
+  ].join(', '),
+  async () => {
+    // given
+    using fixture = fixtureWith(
+      (name, attempt) => {
+        if (name === 'plan') return plan(attempt)
+        if (name === 'build') return work('built')
+        return verdict(name === 'plan-comprehension' || attempt > 1)
+      },
+      { hold: reviewHold() },
+    )
+    const stages: readonly TStage[] = concurrentNames.map((name) => ({
+      name,
+      strategy: 'serial',
+      activities: [name],
+    }))
+
+    // when
+    await execute(fixture, concurrentNames, { stages })
+
+    // then
+    expect(
+      fixture
+        .log()
+        .filter((entry) =>
+          reviewNames.some((name) => entry.startsWith(`${name}#2:`)),
+        ),
+    ).toEqual([
+      'plan-comprehension#2:start',
+      'plan-comprehension#2:end',
+      'plan-readiness#2:start',
+      'plan-readiness#2:end',
+    ])
+    const rows = fixture.run.tracer.activityRunsFor(fixture.run.runId)
+    const comprehension = rows.filter(
+      (row) => row.params.name === 'plan-comprehension',
+    )[1]
+    const readiness = rows.filter(
+      (row) => row.params.name === 'plan-readiness',
+    )[1]
+    expect(Date.parse(comprehension?.ended_at ?? '')).toBeLessThanOrEqual(
+      Date.parse(readiness?.started_at ?? ''),
+    )
+  },
+)
+
+test(
+  [
+    'given a concurrent review Stage followed by another reviewer @SC3',
+    'when code-review rejects once',
+    'it should retain first-pass overlap but re-ask the whole group serially',
+  ].join(', '),
+  async () => {
+    // given
+    using fixture = fixtureWith(
+      (name, attempt) => {
+        if (name === 'plan') return plan(attempt)
+        if (name === 'build') return work('built')
+        return verdict(name !== 'code-review' || attempt > 1)
+      },
+      { hold: reviewHold() },
+    )
+    const members = [...reviewNames, 'code-review']
+    const names = ['plan', ...members, 'build']
+    const stages: readonly TStage[] = [
+      ...concurrentStages.slice(0, 2),
+      { name: 'review-code', strategy: 'serial', activities: ['code-review'] },
+      ...concurrentStages.slice(2),
+    ]
+
+    // when
+    await execute(fixture, names, { stages })
+
+    // then
+    expect(fixture.log().indexOf('plan-readiness#1:start')).toBeLessThan(
+      fixture.log().indexOf('plan-comprehension#1:end'),
+    )
+    expect(
+      fixture
+        .log()
+        .filter((entry) =>
+          members.some((name) => entry.startsWith(`${name}#2:`)),
+        ),
+    ).toEqual([
+      'plan-comprehension#2:start',
+      'plan-comprehension#2:end',
+      'plan-readiness#2:start',
+      'plan-readiness#2:end',
+      'code-review#2:start',
+      'code-review#2:end',
+    ])
+  },
+)
+
+test(
+  [
+    'given one concurrent review Stage and a shared attempt ledger @SC5 @SC6',
+    'when readiness rejects once and both reviewers then approve',
+    'it should build only after approval and charge each participant once per round',
+  ].join(', '),
+  async () => {
+    // given
+    using fixture = fixtureWith((name, attempt) => {
+      if (name === 'plan') return plan(attempt)
+      if (name === 'build') return work('built')
+      return verdict(name === 'plan-comprehension' || attempt > 1)
+    })
+    const ledger = attemptLedger()
+
+    // when
+    const actual = await execute(fixture, concurrentNames, {
+      stages: concurrentStages,
+      ledger,
+    })
+
+    // then
+    expect(actual.accepted).toBe(true)
+    expect(fixture.calls().indexOf('build')).toBeGreaterThan(
+      fixture.calls().lastIndexOf('plan-readiness'),
+    )
+    expect(
+      fixture.calls().filter((name) => name === 'plan-readiness'),
+    ).toHaveLength(2)
+    expect(ledger.causes('plan')).toEqual([
+      'first attempt',
+      'revise round 1 after a review that did not approve',
+    ])
+    for (const name of reviewNames)
+      expect(ledger.causes(name)).toEqual([
+        'first attempt',
+        'judged again after revise round 1',
+      ])
+  },
+)
+
+test(
+  [
+    'given concurrent reviewers repeating a disputed finding @SC5',
+    'when the writer repeats its dispute without new evidence',
+    'it should deadlock without building',
+  ].join(', '),
+  async () => {
+    // given
+    using fixture = fixtureWith((name, attempt) =>
+      name === 'plan' ? plan(attempt, true) : verdict(false),
+    )
+
+    // when
+    const actual = await execute(fixture, concurrentNames, {
+      stages: concurrentStages,
+    })
+
+    // then
+    expect(actual.outcome).toBe('deadlocked')
+    expect(fixture.calls()).not.toContain('build')
+  },
+)
+
+test(
+  [
+    'given one concurrent reviewer with no attempts left @SC6',
+    'when both reviewers reject the initial plan',
+    'it should refuse the whole round before spending another writer attempt',
+  ].join(', '),
+  async () => {
+    // given
+    using fixture = fixtureWith((name, attempt) =>
+      name === 'plan' ? plan(attempt) : verdict(false),
+    )
+    const ledger = attemptLedger(['plan-readiness', 'plan-readiness'])
+
+    // when
+    const actual = await execute(fixture, concurrentNames, {
+      stages: concurrentStages,
+      ledger,
+    })
+
+    // then
+    expect(actual.outcome).toBe('exhausted')
+    expect(fixture.calls()).toEqual(['plan', ...reviewNames])
+    expect(ledger.spent('plan')).toBe(1)
+    expect(actual.reason).toContain(
+      ledger.refusal('plan-readiness', 3, 'judged again after revise round 1')
+        ?.account ?? 'missing refusal',
+    )
+  },
+)
 
 for (const rejectAgain of [false, true]) {
   test(
@@ -772,6 +1279,7 @@ test(
       {
         through: 2,
         group: { at: 1, members: ['plan-comprehension', 'plan-readiness'] },
+        reAskStrategy: 'serial',
       },
     ])
   },
