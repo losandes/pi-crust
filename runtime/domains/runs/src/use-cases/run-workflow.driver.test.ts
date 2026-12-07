@@ -2105,6 +2105,7 @@ test(
      */
     const { createRun } = await import('./create-run')
     const resumedRun = createRun({
+      workspaceRoot: run.repoRoot,
       cfg,
       runId: run.runId,
       tracer: run.tracer,

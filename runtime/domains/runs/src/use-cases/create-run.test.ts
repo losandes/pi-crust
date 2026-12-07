@@ -1,24 +1,23 @@
 import { expect, test } from 'bun:test'
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, realpathSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { activityRunParams, crustConfigSchema } from '../../../../lib/contracts'
 import { SKIP_INTEGRATION } from '../../../../testing/integration'
 import { createTracer } from '../../../trace'
+import { repoRoot } from '../../../workspace'
 import { createRun } from './create-run'
 
 const git = (cwd: string, ...args: readonly string[]): string =>
   execFileSync('git', args, { cwd, encoding: 'utf8' }).trim()
 
-/** A run, stamped by creating `.pi-crust/` where `createRun` is meant to find it. */
+/** A run rooted at the workspace the caller states. */
 const aRun = (workspace: string) => {
   const tracer = createTracer(
     join(workspace, 'crust.db'),
     join(workspace, 'events.jsonl'),
   )
-  mkdirSync(join(workspace, '.pi-crust'), { recursive: true })
-
   return createRun({
     cfg: crustConfigSchema.parse({
       defaults: { data_dir: join(workspace, '.pi-crust', 'data') },
@@ -28,18 +27,8 @@ const aRun = (workspace: string) => {
     runId: 'aaaa1111',
     tracer,
     engineer: 'tester',
+    workspaceRoot: workspace,
   })
-}
-
-/** `repoRoot()`/`vcsRoot()` both read `process.cwd()`, so tests chdir there. */
-const inDir = <TResult>(dir: string, body: () => TResult): TResult => {
-  const was = process.cwd()
-  process.chdir(dir)
-  try {
-    return body()
-  } finally {
-    process.chdir(was)
-  }
 }
 
 test.skipIf(SKIP_INTEGRATION)(
@@ -58,7 +47,7 @@ test.skipIf(SKIP_INTEGRATION)(
     git(dir, 'config', 'user.name', 'tester')
 
     // when
-    const run = inDir(dir, () => aRun(dir))
+    const run = aRun(dir)
 
     // then
     expect(run.repoRoot).toEqual(dir)
@@ -85,7 +74,7 @@ test.skipIf(SKIP_INTEGRATION)(
     mkdirSync(workspace, { recursive: true })
 
     // when
-    const run = inDir(workspace, () => aRun(workspace))
+    const run = aRun(workspace)
 
     // then — repoRoot (where configuration resolves) is unmoved by this fix;
     // vcsRoot (where git's own output is relative to) is the toplevel above it
@@ -102,15 +91,16 @@ test(
     'it should fall back to vcsRoot equal to repoRoot, covering 1.1.2 and 1.6.4',
   ].join(', '),
   () => {
-    // given — a stamped workspace with no `git init` anywhere above it
+    // given — a workspace with no `git init` anywhere above it
     const dir = realpathSync(
       mkdtempSync(join(tmpdir(), 'crust-create-run-no-git-')),
     )
 
     // when
-    const run = inDir(dir, () => aRun(dir))
+    const run = aRun(dir)
 
     // then
+    expect(run.repoRoot).toEqual(dir)
     expect(run.vcsRoot).toEqual(run.repoRoot)
   },
 )
@@ -131,7 +121,7 @@ test.skipIf(SKIP_INTEGRATION)(
     git(vcsRootDir, 'config', 'user.name', 'tester')
     const workspace = join(vcsRootDir, '_newstack')
     mkdirSync(workspace, { recursive: true })
-    const run = inDir(workspace, () => aRun(workspace))
+    const run = aRun(workspace)
 
     // when — the process cwd moves elsewhere after the run exists; nothing
     // in TRun re-invokes `git rev-parse --show-toplevel` to notice
@@ -158,7 +148,7 @@ test(
     const dir = realpathSync(
       mkdtempSync(join(tmpdir(), 'crust-create-run-state-')),
     )
-    const run = inDir(dir, () => aRun(dir))
+    const run = aRun(dir)
     const params = activityRunParams({
       name: 'build',
       kind: 'code',
@@ -204,7 +194,7 @@ test(
     const dir = realpathSync(
       mkdtempSync(join(tmpdir(), 'crust-create-run-missing-')),
     )
-    const run = inDir(dir, () => aRun(dir))
+    const run = aRun(dir)
 
     // when, then
     expect(() =>
@@ -224,7 +214,6 @@ test(
     const workspace = realpathSync(
       mkdtempSync(join(tmpdir(), 'crust-create-run-handoff-')),
     )
-    mkdirSync(join(workspace, '.pi-crust'), { recursive: true })
     const handoffDir = mkdtempSync(
       join(tmpdir(), 'crust-create-run-handoff-dir-'),
     )
@@ -234,20 +223,19 @@ test(
     )
 
     // when
-    const run = inDir(workspace, () =>
-      createRun({
-        cfg: crustConfigSchema.parse({
-          defaults: { data_dir: join(workspace, '.pi-crust', 'data') },
-          observability: {},
-          agents: [],
-        }),
-        runId: 'bbbb2222',
-        tracer,
-        engineer: 'tester',
-        resume: new Set(['build']),
-        handoffDir,
+    const run = createRun({
+      cfg: crustConfigSchema.parse({
+        defaults: { data_dir: join(workspace, '.pi-crust', 'data') },
+        observability: {},
+        agents: [],
       }),
-    )
+      runId: 'bbbb2222',
+      tracer,
+      engineer: 'tester',
+      workspaceRoot: workspace,
+      resume: new Set(['build']),
+      handoffDir,
+    })
 
     // then
     expect(run.contextHandoffDir).toEqual(handoffDir)
@@ -270,20 +258,18 @@ test(
       join(workspace, 'crust.db'),
       join(workspace, 'events.jsonl'),
     )
-    mkdirSync(join(workspace, '.pi-crust'), { recursive: true })
-    const run = inDir(workspace, () =>
-      createRun({
-        cfg: crustConfigSchema.parse({
-          defaults: { data_dir: join(workspace, '.pi-crust', 'data') },
-          observability: {},
-          agents: [],
-        }),
-        runId: 'cccc3333',
-        tracer,
-        engineer: 'tester',
-        resume: new Set(['build']),
+    const run = createRun({
+      cfg: crustConfigSchema.parse({
+        defaults: { data_dir: join(workspace, '.pi-crust', 'data') },
+        observability: {},
+        agents: [],
       }),
-    )
+      runId: 'cccc3333',
+      tracer,
+      engineer: 'tester',
+      workspaceRoot: workspace,
+      resume: new Set(['build']),
+    })
 
     // when, then — the one credit this name has is spent on its first claim
     expect(run.claimResume('build')).toBe(true)
@@ -296,5 +282,80 @@ test(
     // `run.resume` still answers the static question every other reader asks
     expect(run.resume.has('build')).toBe(true)
     expect(run.resume).toEqual(new Set(['build']))
+  },
+)
+
+for (const { name, root } of [
+  { name: 'omitted', root: undefined },
+  { name: 'empty', root: '' },
+  { name: 'relative', root: 'relative/root' },
+]) {
+  test(
+    [
+      `given an ${name} workspaceRoot`,
+      'when creating a run without changing the current directory',
+      'it should reject the root instead of inheriting the checkout',
+    ].join(', '),
+    () => {
+      // given
+      const dir = mkdtempSync(join(tmpdir(), 'crust-create-run-invalid-'))
+      const tracer = createTracer(
+        join(dir, 'crust.db'),
+        join(dir, 'events.jsonl'),
+      )
+      const params = {
+        cfg: crustConfigSchema.parse({
+          defaults: { data_dir: join(dir, 'data') },
+        }),
+        runId: 'invalid1',
+        tracer,
+        engineer: 'tester',
+        ...(root === undefined ? {} : { workspaceRoot: root }),
+      }
+
+      try {
+        // when, then
+        // @ts-expect-error exercise the runtime guard for callers that omit the required root
+        expect(() => createRun(params)).toThrow(/absolute workspaceRoot/)
+      } finally {
+        tracer.close()
+        rmSync(dir, { recursive: true, force: true })
+      }
+    },
+  )
+}
+
+test(
+  [
+    'given the checkout explicitly stated as workspaceRoot',
+    'when creating a run with an absolute scratch data directory',
+    'it should report the checkout as its root without writing there',
+  ].join(', '),
+  () => {
+    // given
+    const checkout = resolve(repoRoot())
+    const dir = mkdtempSync(join(tmpdir(), 'crust-create-run-checkout-'))
+    const tracer = createTracer(
+      join(dir, 'crust.db'),
+      join(dir, 'events.jsonl'),
+    )
+    try {
+      // when
+      const run = createRun({
+        cfg: crustConfigSchema.parse({
+          defaults: { data_dir: join(dir, 'data') },
+        }),
+        runId: 'checkout',
+        tracer,
+        engineer: 'tester',
+        workspaceRoot: checkout,
+      })
+
+      // then
+      expect(run.repoRoot).toEqual(checkout)
+    } finally {
+      tracer.close()
+      rmSync(dir, { recursive: true, force: true })
+    }
   },
 )

@@ -30,6 +30,7 @@ test.skipIf(SKIP_INTEGRATION)(
     silenceTerminal()
     try {
       const original = createRun({
+        workspaceRoot: root,
         cfg: crustConfigSchema.parse({
           defaults: { data_dir: join(root, 'data') },
           observability: {},

@@ -78,7 +78,13 @@ const seededRun = () => {
     const tracer = createTracer(dbPath, eventsPath)
     using _seed = { [Symbol.dispose]: () => tracer.close() }
     tracer.sessionStart(RUN_ID, 'tester', 'plan')
-    const run = createRun({ cfg, runId: RUN_ID, tracer, engineer: 'tester' })
+    const run = createRun({
+      workspaceRoot: dir,
+      cfg,
+      runId: RUN_ID,
+      tracer,
+      engineer: 'tester',
+    })
     const path = join(run.contextHandoffDir, 'plan.md')
     writeFileSync(path, 'plan v1')
     chmodSync(path, 0o444)
@@ -91,7 +97,13 @@ const seededRun = () => {
     })
   }
   const tracer = createTracer(dbPath, eventsPath)
-  const run = createRun({ cfg, runId: RUN_ID, tracer, engineer: 'tester' })
+  const run = createRun({
+    workspaceRoot: dir,
+    cfg,
+    runId: RUN_ID,
+    tracer,
+    engineer: 'tester',
+  })
   silenceTerminal()
   return {
     run,

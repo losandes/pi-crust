@@ -18,6 +18,7 @@ const aRun = (): TRun & Disposable => {
   const tracer = createTracer(join(dir, 'crust.db'), join(dir, 'events.jsonl'))
   silenceTerminal()
   const run = createRun({
+    workspaceRoot: dir,
     cfg: crustConfigSchema.parse({
       defaults: { data_dir: join(dir, 'runtime') },
       observability: {},
@@ -94,6 +95,7 @@ test(
       join(resumedDir, 'events.jsonl'),
     )
     const resumed = createRun({
+      workspaceRoot: resumedDir,
       cfg: crustConfigSchema.parse({
         defaults: { data_dir: join(resumedDir, 'runtime') },
         observability: {},
@@ -133,6 +135,7 @@ for (const mode of ['first', 'resume', 'join'] as const) {
       // when
       if (mode !== 'first') {
         const next = createRun({
+          workspaceRoot: run.repoRoot,
           cfg: run.cfg,
           runId: run.runId,
           tracer: run.tracer,

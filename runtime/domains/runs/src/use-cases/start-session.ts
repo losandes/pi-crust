@@ -241,6 +241,7 @@ export const startSession = (
     trust: options.trust ?? TRUST_DEFAULT,
     handoffDir,
     sessionDir,
+    workspaceRoot,
   })
   if (recordedHandoffDir(sessionDir) === undefined) {
     writeHandoffPointer(sessionDir, handoffDir)

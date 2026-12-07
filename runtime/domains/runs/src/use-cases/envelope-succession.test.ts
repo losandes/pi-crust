@@ -592,6 +592,7 @@ test(
     expect(restored.previous?.summary).toBe('revised work')
     expect(restored.previousStep).toBe('revise')
     const resuming = createRun({
+      workspaceRoot: run.repoRoot,
       cfg: run.cfg,
       runId: run.runId,
       tracer: run.tracer,

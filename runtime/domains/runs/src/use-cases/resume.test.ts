@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, test } from 'bun:test'
+import { expect, test } from 'bun:test'
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -11,19 +11,24 @@ import {
 import { createTracer } from '../../../trace'
 import { createRun } from './create-run'
 import {
+  isReplayedActivityRunId,
   recordStepResult,
+  replayedActivityRunId,
   replayStepResult,
   resumableActivityRun,
   skipIfDone,
 } from './resume'
 
-beforeEach(silenceTerminal)
-afterEach(restoreTerminal)
+const captureTerminal = () => {
+  silenceTerminal()
+  return { [Symbol.dispose]: restoreTerminal }
+}
 
 const runWith = (completed: readonly string[]): TRun => {
   const dir = mkdtempSync(join(tmpdir(), 'crust-resume-'))
   const tracer = createTracer(join(dir, 'crust.db'), join(dir, 'events.jsonl'))
   return createRun({
+    workspaceRoot: dir,
     cfg: crustConfigSchema.parse({
       defaults: { data_dir: join(dir, 'runtime') },
       observability: {},
@@ -53,6 +58,7 @@ test(
     'it should run the body and open an activity run row',
   ].join(', '),
   async () => {
+    using _terminal = captureTerminal()
     // given
     const given = runWith([])
 
@@ -74,6 +80,7 @@ test(
     'it should replay it and count it, without opening a second db row',
   ].join(', '),
   async () => {
+    using _terminal = captureTerminal()
     // given a duplicate DB row would corrupt the completed set the next
     // resume reads — but the run still has to know the activityRun succeeded
     const given = runWith(['build'])
@@ -100,6 +107,7 @@ test(
     'it should return the same payload, keyed by the activityRun\u2019s name',
   ].join(', '),
   () => {
+    using _terminal = captureTerminal()
     // given
     const given = runWith([])
     given.tracer.sessionStart(given.runId, 'tester', 'sdlc')
@@ -140,6 +148,7 @@ test(
     'it should answer undefined rather than throw',
   ].join(', '),
   () => {
+    using _terminal = captureTerminal()
     // given
     const given = runWith([])
 
@@ -158,6 +167,7 @@ test(
     'it should behave exactly like skipIfDone, running the body',
   ].join(', '),
   async () => {
+    using _terminal = captureTerminal()
     // given
     const given = runWith([])
 
@@ -176,6 +186,7 @@ test(
     'it should execute the body for real, per requirement 1.1.2',
   ].join(', '),
   async () => {
+    using _terminal = captureTerminal()
     // given — the credit a resumed session grants 'build' is spent on the
     // first call; the second call stands for a gate-triggered retry the
     // run itself decides to make
@@ -194,5 +205,55 @@ test(
     expect(first).toEqual('replayed')
     expect(second).toEqual('ran-again')
     expect(bodyRuns).toEqual(1)
+  },
+)
+
+test(
+  [
+    'given a waiting Activity Run from an earlier process',
+    'when skipIfDone executes the same name without resume credit',
+    'it should supersede the waiting row and record a successful replacement',
+  ].join(', '),
+  async () => {
+    using _terminal = captureTerminal()
+    // given
+    const given = runWith([])
+    given.tracer.sessionStart(given.runId, 'tester', 'sdlc')
+    given.tracer.activityRunUpsert({
+      activity_run_id: `${given.runId}_waiting_build`,
+      run_id: given.runId,
+      seq: 1,
+      params,
+      status: 'waiting',
+      error: undefined,
+      started_at: new Date().toISOString(),
+      ended_at: undefined,
+    })
+
+    // when
+    await skipIfDone(given, params, run, replay)
+
+    // then
+    expect(
+      given.tracer.activityRunsFor(given.runId).map((one) => one.status),
+    ).toEqual(['superseded', 'success'])
+  },
+)
+
+test(
+  [
+    'given an id minted for a replay',
+    'when checking it alongside a real Activity Run id',
+    'it should recognise only the replayed id',
+  ].join(', '),
+  () => {
+    using _terminal = captureTerminal()
+    // given
+    const runId = 'aaaa1111'
+    const replayed = replayedActivityRunId(runId, 'build')
+
+    // when, then
+    expect(isReplayedActivityRunId(runId, replayed)).toBe(true)
+    expect(isReplayedActivityRunId(runId, `${runId}_01_build`)).toBe(false)
   },
 )

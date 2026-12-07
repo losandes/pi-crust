@@ -5,7 +5,7 @@
  * holds a mutable record, so no layer can be handed a value and change it.
  */
 
-import { join, resolve } from 'node:path'
+import { isAbsolute, join, resolve } from 'node:path'
 import {
   resolveRunDirectory,
   sessionsDirIn,
@@ -24,7 +24,7 @@ import {
   readText,
   writeText,
 } from '../../../../lib/system'
-import { repoRoot, resolveDataPaths, vcsRoot } from '../../../workspace'
+import { resolveDataPaths, vcsRoot } from '../../../workspace'
 import { createConsole } from './report-to-console'
 
 export type TCreateRunParams = Readonly<{
@@ -32,6 +32,15 @@ export type TCreateRunParams = Readonly<{
   runId: string
   tracer: TTracer
   engineer: string
+  /**
+   * Absolute root of the codebase this run works in.
+   *
+   * Stated by the caller and never discovered here. `startSession` passes the
+   * root it found from the process's current directory; a test passes its own
+   * scratch directory, or names the checkout itself when the checkout is what
+   * it means.
+   */
+  workspaceRoot: string
   /** activityRun names already successful in this session; empty unless resuming */
   resume?: ReadonlySet<string>
   /** echo agent narration to the terminal (`--stream`); off unless watched */
@@ -43,13 +52,23 @@ export type TCreateRunParams = Readonly<{
   sessionDir?: string
 }>
 
+const statedRoot = (root: string): string => {
+  if (typeof root !== 'string' || !isAbsolute(root)) {
+    throw new Error(
+      `createRun needs an absolute workspaceRoot and was given ${JSON.stringify(root)}. ` +
+        "A run is rooted where its caller states, never at the process's current directory.",
+    )
+  }
+  return resolve(root)
+}
+
 export const createRun = (params: TCreateRunParams): TRun => {
   const { cfg, runId, tracer, engineer } = params
-  // Resolved once, here, rather than wherever a consumer happens to need it:
-  // a worktree switched mid-run would make two calls at different moments
-  // disagree, and a root that changes underneath a comparison is worse than
-  // one that is wrong consistently.
-  const workspaceRoot = resolve(repoRoot())
+  // Stated by the caller and resolved once, here, rather than wherever a
+  // consumer happens to need it: a worktree switched mid-run would make two
+  // calls at different moments disagree, and a root that changes underneath a
+  // comparison is worse than one that is wrong consistently.
+  const workspaceRoot = statedRoot(params.workspaceRoot)
   const { dataDir, db } = resolveDataPaths(cfg, workspaceRoot)
   const sessionDir = ensureDir(
     params.sessionDir ??

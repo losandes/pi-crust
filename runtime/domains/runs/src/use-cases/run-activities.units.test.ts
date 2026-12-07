@@ -51,6 +51,7 @@ const aRun = (
   const dir = mkdtempSync(join(tmpdir(), 'crust-units-'))
   const tracer = createTracer(join(dir, 'crust.db'), join(dir, 'events.jsonl'))
   const run = createRun({
+    workspaceRoot: dir,
     cfg: crustConfigSchema.parse({
       defaults: { data_dir: join(dir, 'runtime') },
       observability: {},
@@ -67,12 +68,9 @@ const aRun = (
 }
 
 /**
- * `aRun()`'s workspace is its own scratch dir, resolved from `process.cwd()`
- * at creation -- ordinarily that IS the repository a test cares about, but a
- * handful of tests below build a SEPARATE git repository with `aRepo()` and
- * chdir into it only after `aRun()` already ran. Both roots are pinned to
- * that repository here, the way `createRun` would have resolved them had the
- * chdir happened first.
+ * `aRun()` roots its run at its own scratch directory. Tests that build a
+ * separate repository with `aRepo()` use `atRoot` to re-pin both roots to
+ * that repository.
  */
 const atRoot = (run: TRun, dir: string): TRun => {
   const next = { ...run, repoRoot: dir, vcsRoot: dir }

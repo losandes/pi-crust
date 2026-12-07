@@ -152,7 +152,13 @@ export const deliveryFixture = () => {
     join(cfg.defaults.data_dir, 'crust.db'),
     join(dir, 'events.jsonl'),
   )
-  const run = createRun({ cfg, runId: 'eecc125a', tracer, engineer: 'tester' })
+  const run = createRun({
+    workspaceRoot: dir,
+    cfg,
+    runId: 'eecc125a',
+    tracer,
+    engineer: 'tester',
+  })
   tracer.sessionStart(run.runId, run.engineer, 'deliver')
   return {
     dir,

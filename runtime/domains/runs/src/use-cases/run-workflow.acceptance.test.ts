@@ -177,6 +177,7 @@ export const acceptanceFixture = (
     refuseCommit: () =>
       refuseBuildCommit(
         createRun({
+          workspaceRoot: repository.dir,
           cfg: { ...run.cfg, defaults: { ...run.cfg.defaults, data_dir: dir } },
           runId,
           tracer: run.tracer,

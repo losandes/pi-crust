@@ -138,9 +138,10 @@ export const fakeActivity = (
  * attempt counts, gate rows and events are read back rather than mocked.
  *
  * `dir` is the caller's own scratch directory (one per test, so a reader can
- * inspect `crust.db` after a failure); `cfg` is passed straight to
- * `createRun`, which is where `repoRoot()`/`vcsRoot()` are resolved from the
- * process's current working directory, exactly as a real run would.
+ * inspect `crust.db` after a failure). It is also the run's root: `createRun`
+ * is given `dir` as its workspace root, so `run.repoRoot` is `dir`, and
+ * `run.vcsRoot` is `dir` unless `dir` sits inside a Git repository. A run
+ * built here is never rooted at the checkout the suite runs from.
  */
 export const runWithTracer = (
   dir: string,
@@ -154,6 +155,7 @@ export const runWithTracer = (
     runId: 'fake0001',
     tracer,
     engineer: 'tester',
+    workspaceRoot: dir,
     ...(resume === undefined ? {} : { resume }),
   })
 }
