@@ -1,12 +1,10 @@
 import { expect, test } from 'bun:test'
 import type { ActivityRun } from '@/domains/activity-runs'
-import { compressTimeline, projectOffset } from './compress-timeline'
 import {
   blockLayout,
   contextLabel,
   laneContext,
   MIN_BLOCK_PCT,
-  occupiedIntervals,
   originMs,
   timeRange,
   toolTickPositions,
@@ -14,8 +12,8 @@ import {
 
 const activityRun = (
   id: string,
-  startedAt: string | null | undefined,
-  endedAt: string | null | undefined,
+  startedAt: string | null,
+  endedAt: string | null,
   overrides: Partial<ActivityRun> = {},
 ): ActivityRun =>
   ({
@@ -23,7 +21,7 @@ const activityRun = (
     name: id,
     kind: 'agent',
     owner: 'builder',
-    status: endedAt == null ? 'running' : 'success',
+    status: endedAt === null ? 'running' : 'success',
     started_at: startedAt,
     ended_at: endedAt,
     seq: 0,
@@ -54,9 +52,9 @@ test(
     // when
     const layout = blockLayout(blocks, {
       originMs: Date.parse(at(0)),
-      project: (offsetMs) => offsetMs / 100_000,
+      spanMs: 100_000,
       nowMs: Date.parse(at(100)),
-    }).blocks
+    })
     // then
     expect(layout.request?.left).toBe(0)
     expect(layout.request?.width).toBeCloseTo(layout.answer?.left ?? Number.NaN)
@@ -66,152 +64,6 @@ test(
       (id) => layout[id]?.left ?? Number.NaN,
     )
     expect(starts).toEqual(starts.toSorted((a, b) => a - b))
-  },
-)
-
-for (const { name, run, expected } of [
-  {
-    name: 'an engineer with a later end',
-    run: () => activityRun('engineer', at(1), at(90), { kind: 'engineer' }),
-    expected: [{ startMs: 1000, endMs: 1000 }],
-  },
-  {
-    name: 'a running activity',
-    run: () => activityRun('running', at(1), undefined),
-    expected: [{ startMs: 1000, endMs: 100_000 }],
-  },
-  {
-    name: 'a finished activity without an end',
-    run: () => activityRun('finished', at(1), undefined, { status: 'fail' }),
-    expected: [{ startMs: 1000, endMs: 1000 }],
-  },
-  {
-    name: 'an activity without a start',
-    run: () => activityRun('queued', undefined, undefined),
-    expected: [],
-  },
-  {
-    name: 'an end before its start',
-    run: () => activityRun('backwards', at(2), at(1)),
-    expected: [{ startMs: 2000, endMs: 2000 }],
-  },
-]) {
-  test(
-    [
-      `given ${name} @SC1 @SC5`,
-      'when finding occupied intervals',
-      'it should use the same endpoints as blocks',
-    ].join(', '),
-    () => {
-      // given
-      const runs = [run()]
-
-      // when
-      const occupied = occupiedIntervals(runs, {
-        originMs: Date.parse(at(0)),
-        nowMs: Date.parse(at(100)),
-      })
-
-      // then
-      expect(occupied).toEqual(expected)
-    },
-  )
-}
-
-for (const normalise of [false, true]) {
-  test(
-    [
-      `given compressed columns ${normalise ? 'with floor normalisation' : 'without normalisation'} @SC3 @SC5`,
-      'when placing boundary and fractional starts',
-      'it should share the exact track scale with headings',
-    ].join(', '),
-    () => {
-      // given
-      const h = 3_600_000
-      const timeline = compressTimeline({
-        spanMs: 9.5 * h,
-        maxTicks: 7,
-        occupied: [
-          { startMs: 0, endMs: 5 * h },
-          { startMs: 8 * h, endMs: 9.5 * h },
-        ],
-      })
-      const project = projectOffset(timeline)
-      const runs = [
-        activityRun(
-          'boundary',
-          at(8 * 3600),
-          at((normalise ? 8 + 1 / 12 : 9.5) * 3600),
-          { owner: 'a' },
-        ),
-        activityRun(
-          'fraction',
-          at((8 + 1 / 6) * 3600),
-          at((normalise ? 9 : 9.5) * 3600),
-          { owner: 'b' },
-        ),
-        ...(normalise
-          ? [
-              activityRun('last', at(9.5 * 3600), at(9.5 * 3600), {
-                owner: 'c',
-              }),
-            ]
-          : []),
-      ]
-
-      // when
-      const { blocks, trackPct } = blockLayout(runs, {
-        originMs: Date.parse(at(0)),
-        nowMs: Date.parse(at(9.5 * 3600)),
-        project,
-      })
-
-      // then
-      expect(blocks.boundary.left).toBe(trackPct(project(8 * h)))
-      expect(blocks.boundary.left).toBeLessThan(trackPct(project(9 * h)))
-      expect(blocks.fraction.left).toBeGreaterThan(trackPct(project(8 * h)))
-      expect(blocks.fraction.left).toBeLessThan(trackPct(project(9 * h)))
-      if (normalise) {
-        expect(trackPct(1)).toBeLessThan(99.6)
-        expect(blocks.last.left + blocks.last.width).toBeLessThanOrEqual(100)
-      } else {
-        expect(trackPct(1)).toBeCloseTo(99.6, 6)
-        expect(blocks.boundary.left).toBeCloseTo(76.615, 3)
-      }
-    },
-  )
-}
-
-test(
-  [
-    'given an engineer before the compressed origin @SC5',
-    'when laying out its instant',
-    'it should start at the first heading',
-  ].join(', '),
-  () => {
-    // given
-    const project = projectOffset(
-      compressTimeline({
-        spanMs: 9.5 * 3_600_000,
-        maxTicks: 7,
-        occupied: [
-          { startMs: 0, endMs: 5 * 3_600_000 },
-          { startMs: 8 * 3_600_000, endMs: 9.5 * 3_600_000 },
-        ],
-      }),
-    )
-    const runs = [activityRun('engineer', at(-1), at(90), { kind: 'engineer' })]
-
-    // when
-    const layout = blockLayout(runs, {
-      originMs: Date.parse(at(0)),
-      nowMs: Date.parse(at(100)),
-      project,
-    })
-
-    // then
-    expect(layout.blocks.engineer.left).toBe(0)
-    expect(layout.blocks.engineer.left).toBe(layout.trackPct(project(0)))
   },
 )
 
@@ -235,9 +87,9 @@ test(
     // when
     const layout = blockLayout(activityRuns, {
       originMs: Date.parse(at(0)),
-      project: (offsetMs) => offsetMs / 120_000,
+      spanMs: 120_000,
       nowMs: Date.parse(at(120)),
-    }).blocks
+    })
 
     // then — the floor makes it clickable; `follow-up` still starts when it
     // started, because nudging it right would be the render inventing time
@@ -269,9 +121,9 @@ test(
     // when
     const layout = blockLayout(activityRuns, {
       originMs: Date.parse(at(0)),
-      project: (offsetMs) => offsetMs / 60_000,
+      spanMs: 60_000,
       nowMs: Date.parse(at(60)),
-    }).blocks
+    })
 
     // then — the second starts INSIDE the first, which is what happened
     const review = layout.review
@@ -299,9 +151,9 @@ test(
     // when
     const layout = blockLayout(activityRuns, {
       originMs: Date.parse(at(0)),
-      project: (offsetMs) => offsetMs / 8000,
+      spanMs: 8000,
       nowMs: Date.parse(at(8)),
-    }).blocks
+    })
 
     // then — 8 × 3.5% exceeds the track, so everything squeezes rather than
     // the tail running off the end
@@ -416,9 +268,9 @@ test(
     // when
     const layout = blockLayout(activityRuns, {
       originMs: Date.parse(at(0)),
-      project: (offsetMs) => offsetMs / span,
+      spanMs: span,
       nowMs: Date.parse(at(1769)),
-    }).blocks
+    })
 
     // then — adjacent, never covering
     const first = layout.build_1
@@ -444,9 +296,9 @@ test(
     // when
     const layout = blockLayout(activityRuns, {
       originMs: Date.parse(at(0)),
-      project: (offsetMs) => offsetMs / 1769_000,
+      spanMs: 1769_000,
       nowMs: Date.parse(at(1769)),
-    }).blocks
+    })
 
     // then
     const commit = layout.commit
@@ -472,9 +324,9 @@ test(
     // when
     const layout = blockLayout(activityRuns, {
       originMs: Date.parse(at(0)),
-      project: (offsetMs) => offsetMs / 1769_000,
+      spanMs: 1769_000,
       nowMs: Date.parse(at(1769)),
-    }).blocks
+    })
 
     // then
     const build = layout.build
