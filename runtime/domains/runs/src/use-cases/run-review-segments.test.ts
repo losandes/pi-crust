@@ -205,7 +205,7 @@ const reviewHold = (count = 2) => {
 const reviewNames = ['plan-comprehension', 'plan-readiness'] as const
 const concurrentStages: readonly TStage[] = [
   { name: 'plan', strategy: 'serial', activities: ['plan'] },
-  { name: 'review-plan', strategy: 'concurrent', activities: reviewNames },
+  { name: 'review-plan', strategy: 'concurrent', activities: [...reviewNames] },
   { name: 'build', strategy: 'serial', activities: ['build'] },
 ]
 const concurrentNames = ['plan', ...reviewNames, 'build']
@@ -347,7 +347,7 @@ for (const { label, stages, members, through, strategy } of [
     stages: concurrentStages,
     members: reviewNames,
     through: 1,
-    strategy: 'concurrent',
+    strategy: 'concurrent' as const,
   },
   {
     label: 'two serial Stages',
@@ -358,7 +358,7 @@ for (const { label, stages, members, through, strategy } of [
     })),
     members: reviewNames,
     through: 2,
-    strategy: 'serial',
+    strategy: 'serial' as const,
   },
   {
     label: 'one serial Stage',
@@ -368,7 +368,7 @@ for (const { label, stages, members, through, strategy } of [
     })),
     members: reviewNames,
     through: 2,
-    strategy: 'serial',
+    strategy: 'serial' as const,
   },
   ...(['serial', 'concurrent'] as const).map((strategy) => ({
     label: `a concurrent Stage followed by a ${strategy} review Stage`,
@@ -379,14 +379,14 @@ for (const { label, stages, members, through, strategy } of [
     ],
     members: [...reviewNames, 'code-review'],
     through: 2,
-    strategy: 'serial',
+    strategy: 'serial' as const,
   })),
   {
     label: 'a boundary missing from the Unit list',
     stages: [],
     members: reviewNames,
     through: -1,
-    strategy: 'serial',
+    strategy: 'serial' as const,
   },
 ]) {
   test(
