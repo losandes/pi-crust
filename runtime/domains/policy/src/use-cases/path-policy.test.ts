@@ -1002,7 +1002,7 @@ for (const toolName of ['read', 'edit', 'write', 'multiedit']) {
     () => {
       // given
       const intent = toolName === 'read' ? 'read' : 'write'
-      const blocked = {
+      const blocked: TGoverned['blocked'] = {
         path: 'private/secret.txt',
         intent,
         reason: 'protected',
@@ -1040,7 +1040,7 @@ for (const toolName of ['read', 'write']) {
       // given
       const intent = toolName === 'read' ? 'read' : 'write'
       const verb = toolName === 'read' ? 'warn' : 'block'
-      const decision = {
+      const decision: NonNullable<TGoverned['blocked']> = {
         path: 'ignored/secret.txt',
         intent,
         reason: 'ignored',
@@ -1150,7 +1150,7 @@ for (const { name, path, dataDir, entries, expected, via } of canonicalCases) {
       })
 
       // then
-      expect(actual.refusals.map((one) => one.path)).toEqual(expected)
+      expect(actual.refusals.map((one) => one.path)).toEqual([...expected])
       expect(actual.blocked?.path).toBe(expected[0])
       expect(actual.blockedVia).toBe(via)
     },
@@ -1176,7 +1176,7 @@ for (const path of [
         dataDir: 'data-link',
         handoffDir: 'handoff-link',
       })
-      const blocked = path.startsWith('ignored-')
+      const blocked: TGoverned['blocked'] = path.startsWith('ignored-')
         ? { path, intent: 'write', reason: 'ignored', verb: 'block' }
         : undefined
       const canonicalOf = (absolutePath: string): string =>
