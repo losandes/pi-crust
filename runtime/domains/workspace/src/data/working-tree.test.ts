@@ -59,7 +59,7 @@ test.skipIf(SKIP_INTEGRATION)(
   [
     'given edited tracked filenames that Git quotes or whitespace trimming alters',
     'when snapshotting the working tree',
-    'it should preserve every filename and its numstat counts',
+    'it should preserve every filename with its numstat counts and content digest',
   ].join(', '),
   () => {
     // given
@@ -76,7 +76,12 @@ test.skipIf(SKIP_INTEGRATION)(
 
       // then
       expect(actual).toEqual(
-        Object.fromEntries(NAMES.map((name) => [name, '1,1'])),
+        Object.fromEntries(
+          NAMES.map((name) => [
+            name,
+            `1,1:${createHash('sha256').update('b\n').digest('hex')}`,
+          ]),
+        ),
       )
     } finally {
       rmSync(dir, { recursive: true, force: true })
@@ -106,7 +111,163 @@ test.skipIf(SKIP_INTEGRATION)(
       // then
       expect(actual).toEqual({
         'src/old.ts': '0,3',
-        'src/renamed.ts': '3,0',
+        'src/renamed.ts': `3,0:${createHash('sha256').update('1\n2\n3\n').digest('hex')}`,
+      })
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  },
+)
+
+test.skipIf(SKIP_INTEGRATION)(
+  [
+    'given an already-dirty tracked text file',
+    'when rewriting it without changing its line counts',
+    'it should fingerprint each version by its counts and bytes',
+  ].join(', '),
+  () => {
+    // given
+    const dir = aRepo()
+    try {
+      const roots = { workspaceRoot: dir, vcsRoot: dir }
+      writeFileSync(join(dir, 'README.md'), 'second\n')
+      const before = snapshotTree(roots)
+
+      // when
+      writeFileSync(join(dir, 'README.md'), 'third\n')
+      const after = snapshotTree(roots)
+
+      // then
+      expect(before['README.md']).toBe(
+        `1,1:${createHash('sha256').update('second\n').digest('hex')}`,
+      )
+      expect(after['README.md']).toBe(
+        `1,1:${createHash('sha256').update('third\n').digest('hex')}`,
+      )
+      expect(after['README.md']).not.toBe(before['README.md'])
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  },
+)
+
+test.skipIf(SKIP_INTEGRATION)(
+  [
+    'given an already-dirty tracked binary file',
+    'when rewriting its bytes',
+    'it should retain binary counts and fingerprint each version by its bytes',
+  ].join(', '),
+  () => {
+    // given
+    const dir = aRepo()
+    try {
+      const roots = { workspaceRoot: dir, vcsRoot: dir }
+      const path = join(dir, 'blob.bin')
+      writeFileSync(path, Buffer.from([0, 1, 2, 3]))
+      git(dir, 'add', '-A')
+      git(dir, 'commit', '-qm', 'add binary file')
+      const first = Buffer.from([0, 9, 9, 9])
+      const second = Buffer.from([0, 7, 7, 7, 7, 7])
+      writeFileSync(path, first)
+      const before = snapshotTree(roots)
+
+      // when
+      writeFileSync(path, second)
+      const after = snapshotTree(roots)
+
+      // then
+      expect(before['blob.bin']).toBe(
+        `-,-:${createHash('sha256').update(first).digest('hex')}`,
+      )
+      expect(after['blob.bin']).toBe(
+        `-,-:${createHash('sha256').update(second).digest('hex')}`,
+      )
+      expect(after['blob.bin']).not.toBe(before['blob.bin'])
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  },
+)
+
+test.skipIf(SKIP_INTEGRATION)(
+  [
+    'given a dirty tracked file',
+    'when snapshotting twice without changing its bytes',
+    'it should return equal snapshots',
+  ].join(', '),
+  () => {
+    // given
+    const dir = aRepo()
+    try {
+      const roots = { workspaceRoot: dir, vcsRoot: dir }
+      writeFileSync(join(dir, 'README.md'), 'second\n')
+
+      // when
+      const before = snapshotTree(roots)
+      const after = snapshotTree(roots)
+
+      // then
+      expect(after).toEqual(before)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  },
+)
+
+test.skipIf(SKIP_INTEGRATION)(
+  [
+    'given a dirty tracked file in the first snapshot',
+    'when restoring its HEAD content before the second snapshot',
+    'it should omit the restored path from the second snapshot',
+  ].join(', '),
+  () => {
+    // given
+    const dir = aRepo()
+    try {
+      const roots = { workspaceRoot: dir, vcsRoot: dir }
+      writeFileSync(join(dir, 'README.md'), 'second\n')
+      const before = snapshotTree(roots)
+
+      // when
+      writeFileSync(join(dir, 'README.md'), 'before\n')
+      const after = snapshotTree(roots)
+
+      // then
+      expect(Object.keys(before)).toContain('README.md')
+      expect(Object.keys(after)).not.toContain('README.md')
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  },
+)
+
+test.skipIf(SKIP_INTEGRATION)(
+  [
+    'given a nested workspace with dirty tracked files inside and above it',
+    'when snapshotting the working tree',
+    'it should read both files from the VCS root and normalize their names',
+  ].join(', '),
+  () => {
+    // given
+    const dir = aRepo()
+    try {
+      const workspaceRoot = join(dir, 'workspace')
+      mkdirSync(workspaceRoot)
+      writeFileSync(join(workspaceRoot, 'inside.ts'), 'a\n')
+      writeFileSync(join(dir, 'above.ts'), 'a\n')
+      git(dir, 'add', '-A')
+      git(dir, 'commit', '-qm', 'add nested files')
+      writeFileSync(join(workspaceRoot, 'inside.ts'), 'b\n')
+      writeFileSync(join(dir, 'above.ts'), 'b\n')
+
+      // when
+      const actual = snapshotTree({ workspaceRoot, vcsRoot: dir })
+
+      // then
+      const fingerprint = `1,1:${createHash('sha256').update('b\n').digest('hex')}`
+      expect(actual).toEqual({
+        'inside.ts': fingerprint,
+        [join(dir, 'above.ts')]: fingerprint,
       })
     } finally {
       rmSync(dir, { recursive: true, force: true })

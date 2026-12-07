@@ -34,6 +34,15 @@ export const historyPaths =
           ),
         ).map((path) => normaliseFromGit(roots, path))
 
+const trackedFingerprint = (
+  roots: TRoots,
+  printed: string,
+  counts: string,
+): string => {
+  const digest = contentDigest(fromGit(roots, printed))
+  return digest === undefined ? counts : `${counts}:${digest}`
+}
+
 const untrackedFingerprint = (roots: TRoots, printed: string): string => {
   const digest = contentDigest(fromGit(roots, printed))
   return digest === undefined ? 'untracked' : `untracked:${digest}`
@@ -42,8 +51,12 @@ const untrackedFingerprint = (roots: TRoots, printed: string): string => {
 /**
  * Fingerprint every path the working tree currently differs on.
  *
- * Tracked files carry their numstat counts, so an edit to an already-dirty file
- * still registers as a change. Untracked files carry `untracked:<sha256>` of
+ * Tracked files carry `<added>,<removed>:<sha256>`: their numstat counts
+ * against `HEAD`, then the SHA-256 of their working-tree bytes, so a rewrite
+ * of an already-dirty file registers as a change whatever its line counts. A
+ * tracked path whose bytes cannot be read as a file (deleted, a submodule, a
+ * symbolic link to a directory or to nothing) carries the counts alone.
+ * Untracked files carry `untracked:<sha256>` of
  * their bytes, or `untracked` when those bytes cannot be read. Gitignored
  * paths never appear, which is why the session runtime under `data_dir` — where
  * handoff files legitimately land — needs no special case.
@@ -68,7 +81,12 @@ export const snapshotTree = (roots: TRoots): TTreeSnapshot => {
       NUMSTAT_RECORD.exec(record) ?? []
     return path === ''
       ? []
-      : [[normaliseFromGit(roots, path), `${added},${removed}`] as const]
+      : [
+          [
+            normaliseFromGit(roots, path),
+            trackedFingerprint(roots, path, `${added},${removed}`),
+          ] as const,
+        ]
   })
   const untracked = records(
     gitOutput(

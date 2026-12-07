@@ -177,3 +177,84 @@ test.skipIf(SKIP_INTEGRATION)(
     }
   },
 )
+
+test.skipIf(SKIP_INTEGRATION)(
+  [
+    'given an already-dirty tracked TypeScript file matching a change task',
+    'when rewriting it without changing its line counts',
+    'it should select the task for the rewritten path',
+  ].join(', '),
+  async () => {
+    // given
+    const root = mkdtempSync(join(tmpdir(), 'crust-task-discovery-'))
+    const git = (...args: readonly string[]) =>
+      execFileSync('git', args, { cwd: root })
+    try {
+      git('init', '-q')
+      mkdirSync(join(root, 'src'))
+      writeFileSync(join(root, 'src/tracked.ts'), 'export const value = 1;\n')
+      git('add', '-A')
+      git(
+        '-c',
+        'user.name=test',
+        '-c',
+        'user.email=test@example.com',
+        '-c',
+        'commit.gpgsign=false',
+        'commit',
+        '-qm',
+        'initial',
+      )
+      const roots = { workspaceRoot: root, vcsRoot: root }
+      const cfg = crustConfigSchema.parse({
+        tasks: {
+          lint: {
+            when: [{ on: 'change' }],
+            match: ['src/*.ts'],
+            run: 'lint {{changed_paths}}',
+          },
+        },
+      })
+      const execute = (paths: readonly string[]) =>
+        runChangeTasks({
+          runShell: async () => ({
+            returncode: 0,
+            timedOut: false,
+            stdout: '',
+            stderr: '',
+            durationSeconds: 0,
+          }),
+          writeArtifact: () => undefined,
+          exists: existsSync,
+        })({
+          cfg,
+          root,
+          baseRef: '',
+          contributions: [{ instance: 'build', activity: 'build', paths }],
+          artifactFor: () => join(root, '.git/task.log'),
+          onCommandStart: () => undefined,
+          onCommandEnd: () => undefined,
+        })
+      writeFileSync(join(root, 'src/tracked.ts'), 'export const value = 2;\n')
+      const before = snapshotTree(roots)
+
+      // when
+      writeFileSync(join(root, 'src/tracked.ts'), 'export const value = 999;\n')
+      const rewritten = snapshotTree(roots)
+      const rewrittenPaths = Object.entries(rewritten)
+        .filter(([path, value]) => before[path] !== value)
+        .map(([path]) => path)
+      const outcome = await execute(rewrittenPaths)
+
+      // then
+      expect(rewrittenPaths).toEqual(['src/tracked.ts'])
+      expect(
+        outcome.results.flatMap((result) =>
+          result.commands.map(({ command }) => command),
+        ),
+      ).toEqual(['lint src/tracked.ts'])
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  },
+)

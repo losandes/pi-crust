@@ -1729,6 +1729,16 @@ const historyScenarios: readonly THistoryScenario[] = [
     overstep: ['src/app.ts'],
     noteExcludes: 'HEAD moved',
   },
+  {
+    id: 'T17',
+    criterion: 4,
+    name: 'an already dirty file rewritten with unchanged line counts',
+    before: (dir) => writeFileSync(join(dir, 'src/app.ts'), 'second\n'),
+    during: (dir) => writeFileSync(join(dir, 'src/app.ts'), 'third\n'),
+    touched: ['src/app.ts'],
+    overstep: ['src/app.ts'],
+    noteExcludes: 'HEAD moved',
+  },
 ]
 
 for (const scenario of historyScenarios) {
