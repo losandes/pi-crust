@@ -44,6 +44,7 @@ import type {
   TReviewOutput,
   TRevises,
   TRun,
+  TUnit,
 } from '../../../../lib/contracts'
 import {
   acceptedExcluding,
@@ -360,6 +361,8 @@ export const runReviseLoop = (
     rejection?: TRejection
     /** the boundary being settled; defaults to the last group for direct callers */
     group?: TReviewGroup
+    /** how each round re-asks the group; omitted means one at a time */
+    reAskStrategy?: TUnit['strategy']
     options: Readonly<Partial<TActivityOptions>>
     ctx: TActivityContext
     fallbackReason: string
@@ -622,17 +625,22 @@ export const runReviseLoop = (
     )
     /*
      * One Unit, so every member of the group judges the SAME context — the
-     * revise that just ran — rather than the member before it. Serial within
-     * the Unit: they are re-asked in the order the chain named them, and a
-     * concurrent Unit here would attribute writes by declarations this loop
-     * never validated as a Stage.
+     * revise that just ran — rather than the member before it.
+     *
+     * The Unit runs with the strategy the caller established. `concurrent` is
+     * passed only for a group that is exactly one concurrent Stage: the
+     * write-overlap check at configuration load already passed for those
+     * Activities, so attributing their writes by declared path is as sound
+     * here as on their first pass. Any other group — one that crosses Stages,
+     * or comes from serial Stages — was never checked as a Stage, and is
+     * re-asked one at a time in the order the chain named it.
      */
     const reviewed = await runUnits({
       run,
       units: [
         {
           stage: name,
-          strategy: 'serial' as const,
+          strategy: params.reAskStrategy ?? 'serial',
           activities: reviewsToAsk,
           endsStage: true,
         },

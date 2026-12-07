@@ -18,9 +18,28 @@ import { groupApproved, reviewGroups, runReviseLoop } from './revise-loop'
 import type { TRunUnitsParams } from './run-activities'
 import { runUnits } from './run-activities'
 
-type TReviewBoundary = Readonly<{ through: number; group: TReviewGroup }>
+type TReviewBoundary = Readonly<{
+  through: number
+  group: TReviewGroup
+  /** how every revise round re-asks this group */
+  reAskStrategy: TUnit['strategy']
+}>
 
-/** A review group may cross Stages, but never end inside a concurrent Unit. */
+/** Concurrent only when the group is exactly one concurrent Unit. */
+const reAskStrategyOf = (
+  unit: TUnit | undefined,
+  group: TReviewGroup,
+): TUnit['strategy'] =>
+  unit?.strategy === 'concurrent' &&
+  unit.activities.length === group.members.length &&
+  unit.activities.every((activity, at) => activity.name === group.members[at])
+    ? 'concurrent'
+    : 'serial'
+
+/**
+ * A review group may cross Stages, but never end inside a concurrent Unit.
+ * Re-ask concurrently only when the group is exactly one concurrent Unit.
+ */
 export const reviewBoundaries = (
   units: readonly TUnit[],
   names: readonly string[],
@@ -31,10 +50,14 @@ export const reviewBoundaries = (
       .slice(0, at + 1)
       .reduce((count, unit) => count + unit.activities.length, 0),
   )
-  return reviewGroups(names, cfg).map((group) => ({
-    through: ends.indexOf(group.at + group.members.length),
-    group,
-  }))
+  return reviewGroups(names, cfg).map((group) => {
+    const through = ends.indexOf(group.at + group.members.length)
+    return {
+      through,
+      group,
+      reAskStrategy: reAskStrategyOf(units[through], group),
+    }
+  })
 }
 
 export const runReviewSegments = async (
@@ -68,6 +91,7 @@ export const runReviewSegments = async (
       const result = await runReviseLoop(run, {
         names,
         group: boundary.group,
+        reAskStrategy: boundary.reAskStrategy,
         options,
         ctx,
         fallbackReason,
