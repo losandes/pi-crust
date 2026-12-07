@@ -113,6 +113,7 @@ export const gateFixture = (
     join(dir, 'events.jsonl'),
   )
   const run = createRun({
+    workspaceRoot: dir,
     cfg,
     runId: 'wait0117',
     tracer,

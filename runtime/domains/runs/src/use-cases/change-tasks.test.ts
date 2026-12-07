@@ -39,6 +39,7 @@ test.skipIf(SKIP_INTEGRATION)(
       mkdirSync(workspace, { recursive: true })
       const run: TRun = {
         ...createRun({
+          workspaceRoot: root,
           cfg: crustConfigSchema.parse({
             defaults: { data_dir: join(root, 'data') },
             activities: [
@@ -225,6 +226,7 @@ test.skipIf(SKIP_INTEGRATION)(
     silenceTerminal()
     try {
       const run = createRun({
+        workspaceRoot: root,
         cfg: crustConfigSchema.parse({
           defaults: { data_dir: join(root, 'data') },
           tasks: {

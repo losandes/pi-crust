@@ -27,6 +27,7 @@ test(
     )
     tracer.sessionStart('aaaa1111', 'tester', 'compose')
     const run = createRun({
+      workspaceRoot: dir,
       cfg: crustConfigSchema.parse({
         defaults: { data_dir: join(dir, 'data') },
         agents: [],

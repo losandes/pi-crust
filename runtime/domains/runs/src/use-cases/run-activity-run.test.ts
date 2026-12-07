@@ -116,7 +116,13 @@ const scratchRun = (): Readonly<{ run: TRun; dbPath: string }> => {
   )
   tracer.sessionStart('test0001', 'tester', 'quality')
   return {
-    run: createRun({ cfg, runId: 'test0001', tracer, engineer: 'tester' }),
+    run: createRun({
+      workspaceRoot: dir,
+      cfg,
+      runId: 'test0001',
+      tracer,
+      engineer: 'tester',
+    }),
     dbPath,
   }
 }
@@ -496,6 +502,7 @@ test(
     )
     firstTracer.sessionStart('test0002', 'tester', 'quality')
     const firstRun = createRun({
+      workspaceRoot: dir,
       cfg,
       runId: 'test0002',
       tracer: firstTracer,
@@ -518,6 +525,7 @@ test(
       join(dir, 'data', 'sessions', 'test0002', 'events.jsonl'),
     )
     const secondRun = createRun({
+      workspaceRoot: dir,
       cfg,
       runId: 'test0002',
       tracer: secondTracer,

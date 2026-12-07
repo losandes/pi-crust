@@ -44,6 +44,7 @@ const fixture = async (
   try {
     const run = {
       ...createRun({
+        workspaceRoot: root,
         cfg: crustConfigSchema.parse({
           defaults: { data_dir: join(root, 'data') },
           tasks: {

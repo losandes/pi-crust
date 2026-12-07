@@ -45,7 +45,13 @@ const aRun = () => {
     defaults: { data_dir: data },
     agents: [],
   })
-  const run = createRun({ cfg, runId: RUN_ID, tracer, engineer: 'tester' })
+  const run = createRun({
+    workspaceRoot: root,
+    cfg,
+    runId: RUN_ID,
+    tracer,
+    engineer: 'tester',
+  })
   silenceTerminal()
   return {
     run,

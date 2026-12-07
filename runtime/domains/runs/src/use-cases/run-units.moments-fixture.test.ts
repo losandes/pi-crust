@@ -41,6 +41,7 @@ export const fixture = (
   silenceTerminal()
   const run: TRun = {
     ...createRun({
+      workspaceRoot: root,
       cfg: crustConfigSchema.parse({
         defaults: { data_dir: join(root, 'data') },
         tasks,

@@ -439,6 +439,7 @@ for (const scenario of scenarios) {
           .at(-1)?.variables
         if (scenario.resume) {
           const resumed = createRun({
+            workspaceRoot: dir,
             cfg,
             runId: run.runId,
             tracer: run.tracer,
