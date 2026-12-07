@@ -24,6 +24,10 @@
  * run's record of itself is gitignored by design, and handoff documents,
  * envelopes, prompts and raw output legitimately land there.
  *
+ * Structured paths are ruled on under their name and their symlink target;
+ * resolution arrives through the `canonicalOf` port. Shell tokens are not
+ * resolved.
+ *
  * LIMIT, stated here because it is the limit of the mechanism: `bash` is
  * best-effort. `read`, `write` and `edit` carry a structured path and are
  * matched exactly; a shell command is a string, and `cat .env`,
@@ -271,7 +275,15 @@ export const bashPaths = (command: string): readonly string[] =>
     .reduce<TShellScan>(scanSegment, { cwd: undefined, paths: [] }).paths
 
 /** What the agent is told, in the turn where it asked. */
-export const refusalMessage = (decision: TPathDecision): string =>
+export const refusalMessage = (
+  decision: TPathDecision,
+  via?: string,
+): string =>
+  via === undefined
+    ? directRefusalMessage(decision)
+    : `${via} resolves through a symbolic link to ${decision.path}. ${directRefusalMessage(decision)}`
+
+const directRefusalMessage = (decision: TPathDecision): string =>
   decision.reason === 'protected'
     ? `${decision.path} is a protected path in this repository's ` +
       `pi-crust.toml, and may not be ${decision.intent === 'read' ? 'read' : 'written'}. ` +
@@ -342,6 +354,8 @@ export type TGoverned = Readonly<{
   refusals: readonly TRefusal[]
   /** present only for `block`, which is the only verb that refuses */
   blocked: TPathDecision | undefined
+  /** the call's path, present only when blocked rules on its symlink target */
+  blockedVia: string | undefined
 }>
 
 /**
@@ -356,18 +370,51 @@ export const governToolCall = (
     call: TToolCall
     settings: TPathSettings
     isIgnored: (path: string) => boolean
+    /** absolute path in, the absolute path the filesystem opens for it out; never throws */
+    canonicalOf: (absolutePath: string) => string
   }>,
 ): TGoverned => {
-  const ruled = targetsOf(params.call).map((target) => ({
-    target,
-    decision: decidePath({
+  const ruled = targetsOf(params.call).flatMap((target) => {
+    const decision = decidePath({
       path: target.path,
       intent: target.intent,
       settings: params.settings,
       isIgnored: params.isIgnored,
-    }),
-  }))
+    })
+    const asGiven: Readonly<{
+      target: typeof target
+      decision: TPathDecision
+      via: string | undefined
+    }> = { target, decision, via: undefined }
+    if (target.bestEffort) return [asGiven]
+
+    const root = params.canonicalOf(resolve(params.settings.repoRoot))
+    const canonicalDir = (dir: string): string =>
+      repoRelative(
+        root,
+        params.canonicalOf(resolve(params.settings.repoRoot, dir)),
+      ).replace(/\/+$/, '')
+    const canonical = decidePath({
+      path: params.canonicalOf(resolve(params.settings.repoRoot, target.path)),
+      intent: target.intent,
+      settings: {
+        ...params.settings,
+        repoRoot: root,
+        dataDir: canonicalDir(params.settings.dataDir),
+        handoffDir:
+          params.settings.handoffDir === ''
+            ? ''
+            : canonicalDir(params.settings.handoffDir),
+      },
+      isIgnored: params.isIgnored,
+    })
+
+    return canonical.path === decision.path
+      ? [asGiven]
+      : [asGiven, { target, decision: canonical, via: decision.path }]
+  })
   const governed = ruled.filter((one) => one.decision.verb !== 'allow')
+  const blocked = governed.find((one) => one.decision.verb === 'block')
 
   return {
     refusals: governed.map((one) => ({
@@ -378,6 +425,7 @@ export const governToolCall = (
       verb: one.decision.verb,
       bestEffort: one.target.bestEffort,
     })),
-    blocked: governed.find((one) => one.decision.verb === 'block')?.decision,
+    blocked: blocked?.decision,
+    blockedVia: blocked?.via,
   }
 }

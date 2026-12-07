@@ -19,6 +19,7 @@ import {
   governToolCall,
   pathsFromInput,
   refusalLine,
+  refusalMessage,
   repoRelative,
 } from './path-policy'
 import {
@@ -302,17 +303,19 @@ for (const { toolName, path, intent } of protectedToolCases) {
             verb: 'block',
           }
         : undefined
-      const expected = {
+      const expected: TGoverned = {
         refusals: blocked
           ? [{ tool: toolName, ...blocked, bestEffort: false }]
           : [],
         blocked,
+        blockedVia: undefined,
       }
 
       // when
       const actual = governToolCall({
         call: { toolName, input: { path } },
         settings: given,
+        canonicalOf: (path) => path,
         isIgnored: () => false,
       })
 
@@ -455,6 +458,7 @@ test(
     const actual = governToolCall({
       call,
       settings: given,
+      canonicalOf: (path) => path,
       isIgnored: (path) => path.includes('.pi-crust/data'),
     })
 
@@ -496,6 +500,7 @@ const governing = (dir: string) => {
     governToolCall({
       call: { toolName, input },
       settings: resolved,
+      canonicalOf: (path) => path,
       // Membership is git's answer, exactly as the extension asks it.
       isIgnored: (path) =>
         spawnSync('git', ['check-ignore', '--quiet', '--', path], {
@@ -930,6 +935,7 @@ test.skipIf(SKIP_INTEGRATION)(
     const actual = governToolCall({
       call,
       settings: resolved,
+      canonicalOf: (path) => path,
       isIgnored: () => false,
     })
     // and the same call with the exemption disabled, which is what keeps the
@@ -937,6 +943,7 @@ test.skipIf(SKIP_INTEGRATION)(
     const without = governToolCall({
       call,
       settings: { ...resolved, dataDir: join(tmpdir(), 'no-such-store') },
+      canonicalOf: (path) => path,
       isIgnored: () => false,
     })
 
@@ -980,3 +987,283 @@ test.skipIf(SKIP_INTEGRATION)(
     expect(resolved.dataDir.startsWith('..')).toBe(false)
   },
 )
+
+const canonicalLookup =
+  (entries: Readonly<Record<string, string>>) =>
+  (path: string): string =>
+    entries[path] ?? path
+
+for (const toolName of ['read', 'edit', 'write', 'multiedit']) {
+  test(
+    [
+      'given an ordinary alias to a protected target',
+      `when ${toolName} names the alias`,
+      'it should block the target and retain the supplied name',
+    ].join(', '),
+    () => {
+      // given
+      const intent = toolName === 'read' ? 'read' : 'write'
+      const blocked: TGoverned['blocked'] = {
+        path: 'private/secret.txt',
+        intent,
+        reason: 'protected',
+        verb: 'block',
+      }
+
+      // when
+      const actual = governToolCall({
+        call: { toolName, input: { path: 'public-alias.txt' } },
+        settings: settings({ protectedFiles: ['private/'] }),
+        isIgnored: never,
+        canonicalOf: canonicalLookup({
+          '/repo/public-alias.txt': '/repo/private/secret.txt',
+        }),
+      })
+
+      // then
+      expect(actual).toEqual({
+        refusals: [{ tool: toolName, ...blocked, bestEffort: false }],
+        blocked,
+        blockedVia: 'public-alias.txt',
+      })
+    },
+  )
+}
+
+for (const toolName of ['read', 'write']) {
+  test(
+    [
+      'given an alias to an ignored target',
+      `when ${toolName} names the alias`,
+      'it should apply the ignored policy to the target',
+    ].join(', '),
+    () => {
+      // given
+      const intent = toolName === 'read' ? 'read' : 'write'
+      const verb = toolName === 'read' ? 'warn' : 'block'
+      const decision: NonNullable<TGoverned['blocked']> = {
+        path: 'ignored/secret.txt',
+        intent,
+        reason: 'ignored',
+        verb,
+      }
+
+      // when
+      const actual = governToolCall({
+        call: { toolName, input: { path: 'alias.txt' } },
+        settings: settings({ protectedFiles: ['private/'] }),
+        isIgnored: (path) => path.startsWith('ignored/'),
+        canonicalOf: canonicalLookup({
+          '/repo/alias.txt': '/repo/ignored/secret.txt',
+        }),
+      })
+
+      // then
+      expect(actual).toEqual({
+        refusals: [{ tool: toolName, ...decision, bestEffort: false }],
+        blocked: verb === 'block' ? decision : undefined,
+        blockedVia: verb === 'block' ? 'alias.txt' : undefined,
+      })
+    },
+  )
+}
+
+const canonicalCases: readonly Readonly<{
+  name: string
+  path: string
+  dataDir?: string
+  entries: Readonly<Record<string, string>>
+  expected: readonly string[]
+  via: string | undefined
+}>[] = [
+  {
+    name: 'an alias inside data pointing out to a protected file',
+    path: 'data/alias.txt',
+    dataDir: 'data',
+    entries: { '/repo/data/alias.txt': '/repo/private/secret.txt' },
+    expected: ['private/secret.txt'],
+    via: 'data/alias.txt',
+  },
+  {
+    name: 'a canonical root and an ordinary file',
+    path: 'ordinary.txt',
+    entries: {
+      '/repo': '/real/repo',
+      '/repo/ordinary.txt': '/real/repo/ordinary.txt',
+    },
+    expected: [],
+    via: undefined,
+  },
+  {
+    name: 'a canonical root and a protected target',
+    path: 'alias.txt',
+    entries: {
+      '/repo': '/real/repo',
+      '/repo/alias.txt': '/real/repo/private/secret.txt',
+    },
+    expected: ['private/secret.txt'],
+    via: 'alias.txt',
+  },
+  {
+    name: 'a target outside the repository',
+    path: 'alias.txt',
+    entries: { '/repo/alias.txt': '/outside/secret.txt' },
+    expected: [],
+    via: undefined,
+  },
+  {
+    name: 'a protected name and a protected target',
+    path: 'private/alias.txt',
+    entries: { '/repo/private/alias.txt': '/repo/private/secret.txt' },
+    expected: ['private/alias.txt', 'private/secret.txt'],
+    via: undefined,
+  },
+  {
+    name: 'a protected name pointing into data',
+    path: 'private/alias.txt',
+    dataDir: 'data',
+    entries: { '/repo/private/alias.txt': '/repo/data/result.txt' },
+    expected: ['private/alias.txt'],
+    via: undefined,
+  },
+]
+
+for (const { name, path, dataDir, entries, expected, via } of canonicalCases) {
+  test(
+    [
+      `given ${name}`,
+      'when governing a structured read',
+      'it should preserve the as-given ruling and add only governed canonical targets',
+    ].join(', '),
+    () => {
+      // given
+      const policy = settings({
+        protectedFiles: ['private/'],
+        dataDir: dataDir ?? 'run-data',
+      })
+
+      // when
+      const actual = governToolCall({
+        call: { toolName: 'read', input: { path } },
+        settings: policy,
+        isIgnored: never,
+        canonicalOf: canonicalLookup(entries),
+      })
+
+      // then
+      expect(actual.refusals.map((one) => one.path)).toEqual([...expected])
+      expect(actual.blocked?.path).toBe(expected[0])
+      expect(actual.blockedVia).toBe(via)
+    },
+  )
+}
+
+for (const path of [
+  'data-link/result.txt',
+  'handoff-link/plan.md',
+  'ignored-data/result.txt',
+  'ignored-handoff/plan.md',
+]) {
+  test(
+    [
+      'given data and handoff directories configured through links',
+      `when writing ${path}`,
+      'it should keep configured spellings exempt without lifting existing canonical-spelling refusals',
+    ].join(', '),
+    () => {
+      // given
+      const policy = settings({
+        protectedFiles: ['private/'],
+        dataDir: 'data-link',
+        handoffDir: 'handoff-link',
+      })
+      const blocked: TGoverned['blocked'] = path.startsWith('ignored-')
+        ? { path, intent: 'write', reason: 'ignored', verb: 'block' }
+        : undefined
+      const canonicalOf = (absolutePath: string): string =>
+        absolutePath
+          .replace(/^\/repo\/data-link(?=\/|$)/, '/repo/ignored-data')
+          .replace(/^\/repo\/handoff-link(?=\/|$)/, '/repo/ignored-handoff')
+
+      // when
+      const actual = governToolCall({
+        call: { toolName: 'write', input: { path } },
+        settings: policy,
+        isIgnored: () => true,
+        canonicalOf,
+      })
+
+      // then
+      expect(actual).toEqual({
+        refusals: blocked
+          ? [{ tool: 'write', ...blocked, bestEffort: false }]
+          : [],
+        blocked,
+        blockedVia: undefined,
+      })
+    },
+  )
+}
+
+test(
+  [
+    'given a resolver that maps every path to a protected target',
+    'when governing a shell call',
+    'it should leave shell inspection unchanged',
+  ].join(', '),
+  () => {
+    // given
+    const params = {
+      call: {
+        toolName: 'bash',
+        input: { command: 'cat ordinary.txt private/secret.txt' },
+      },
+      settings: settings({ protectedFiles: ['private/'] }),
+      isIgnored: never,
+    }
+
+    // when
+    const actual = governToolCall({
+      ...params,
+      canonicalOf: () => '/repo/private/secret.txt',
+    })
+    const original = governToolCall({ ...params, canonicalOf: (path) => path })
+
+    // then
+    expect(actual).toEqual(original)
+  },
+)
+
+for (const reason of ['protected', 'ignored'] as const) {
+  test(
+    [
+      `given a ${reason} decision`,
+      'when formatting it with and without an alias',
+      'it should prefix only the aliased message and preserve the original message',
+    ].join(', '),
+    () => {
+      // given
+      const decision = {
+        path: 'private/secret.txt',
+        intent: 'read',
+        reason,
+        verb: 'block',
+      } as const
+      const original =
+        reason === 'protected'
+          ? "private/secret.txt is a protected path in this repository's " +
+            'pi-crust.toml, and may not be read. Report this in your envelope rather than working around it.'
+          : "private/secret.txt is gitignored, so it is not this repository's to read. Work on files the repository tracks, and say in your envelope what you needed."
+
+      // when
+      const direct = refusalMessage(decision)
+      const linked = refusalMessage(decision, 'alias.txt')
+
+      // then
+      expect(direct).toBe(original)
+      expect(linked).toBe(
+        `alias.txt resolves through a symbolic link to private/secret.txt. ${original}`,
+      )
+    },
+  )
+}

@@ -30,7 +30,11 @@ import type {
   TRefusal,
   TToolCall,
 } from '../domains/policy'
-import { governToolCall, refusalMessage } from '../domains/policy'
+import {
+  governToolCall,
+  refusalMessage,
+  resolveCanonicalPath,
+} from '../domains/policy'
 
 /** The slice of pi's extension API this file uses. */
 type TToolCallEvent = Readonly<{
@@ -53,8 +57,10 @@ type TRunPolicy = TPathSettings &
     refusalsPath: string
   }>
 
-const settings = (): TRunPolicy | undefined => {
-  const path = process.env.CRUST_PATH_POLICY
+const settings = (
+  env: Readonly<Record<string, string | undefined>>,
+): TRunPolicy | undefined => {
+  const path = env.CRUST_PATH_POLICY
   if (path === undefined || path === '') {
     return undefined
   }
@@ -95,31 +101,38 @@ const record = (policy: TRunPolicy, refusals: readonly TRefusal[]): void => {
   }
 }
 
-export const activate = (pi: TPi): void => {
-  const policy = settings()
-  if (policy === undefined) {
-    return
-  }
-  const isIgnored = ignoredIn(policy.repoRoot)
-
-  pi.on('tool_call', (event) => {
-    const call: TToolCall = {
-      toolName: event.toolName,
-      input: event.input ?? {},
+export const activateWith =
+  (env: Readonly<Record<string, string | undefined>>) =>
+  (pi: TPi): void => {
+    const policy = settings(env)
+    if (policy === undefined) {
+      return
     }
-    const governed: TGoverned = governToolCall({
-      call,
-      settings: policy,
-      isIgnored,
+    const isIgnored = ignoredIn(policy.repoRoot)
+
+    pi.on('tool_call', (event) => {
+      const call: TToolCall = {
+        toolName: event.toolName,
+        input: event.input ?? {},
+      }
+      const governed: TGoverned = governToolCall({
+        call,
+        settings: policy,
+        isIgnored,
+        canonicalOf: resolveCanonicalPath,
+      })
+      if (governed.refusals.length > 0) {
+        record(policy, governed.refusals)
+      }
+
+      return governed.blocked === undefined
+        ? undefined
+        : {
+            block: true,
+            reason: refusalMessage(governed.blocked, governed.blockedVia),
+          }
     })
-    if (governed.refusals.length > 0) {
-      record(policy, governed.refusals)
-    }
+  }
 
-    return governed.blocked === undefined
-      ? undefined
-      : { block: true, reason: refusalMessage(governed.blocked) }
-  })
-}
-
+export const activate = activateWith(process.env)
 export default activate

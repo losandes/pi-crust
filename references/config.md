@@ -329,7 +329,7 @@ Other consequences worth knowing:
 
 ## Write permissions
 
-Tool lists are capabilities, not filesystem boundaries: `bash` can run arbitrary commands. The package path-policy extension governs protected and Git-ignored paths before a tool call. Its structured read, edit and write checks are precise; shell-command inspection is best-effort. Withhold `bash` when strict path isolation is required.
+Tool lists are capabilities, not filesystem boundaries: `bash` can run arbitrary commands. The package path-policy extension governs protected and Git-ignored paths before a tool call. Its structured read, edit and write checks are precise; shell-command inspection is best-effort. A structured path that reaches its file through a symbolic link is governed under both the name the call used and the link's target; shell-command inspection does not resolve links. Withhold `bash` when strict path isolation is required.
 
 `writes` is checked against observed changes after execution. Oversteps and unreported changes are named in the terminal, trace and visualizer, never reverted: a developer can edit the same working tree while an Activity runs. Commits include only the Activity’s observed paths, not unrelated developer work.
 

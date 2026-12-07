@@ -1,5 +1,6 @@
 /** What an agent may touch and which paths it changed */
 
+export { resolveCanonicalPath } from './src/data/resolve-canonical-path'
 export type { TRepoAfter } from './src/use-cases/enforce-permissions'
 export {
   enforcePermissions,
