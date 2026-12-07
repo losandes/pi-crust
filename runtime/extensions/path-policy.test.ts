@@ -149,10 +149,9 @@ for (const { name, toolName, path, target, verb, failedAppend } of cases) {
         const handlers = registered({ CRUST_PATH_POLICY: policyPath })
 
         // when
-        const actual = handlers[0]?.({
-          toolName,
-          input: path === undefined ? undefined : { path },
-        })
+        const actual = handlers[0]?.(
+          path === undefined ? { toolName } : { toolName, input: { path } },
+        )
 
         // then
         expect(handlers).toHaveLength(1)
