@@ -2,9 +2,10 @@
  * Working-tree fingerprints and paths changed in history for permission enforcement.
  */
 
+import { contentDigest } from './content-digest'
 import { gitOutput } from './git'
 import type { TRoots } from './roots'
-import { normaliseFromGit } from './roots'
+import { fromGit, normaliseFromGit } from './roots'
 
 export type TTreeSnapshot = Readonly<Record<string, string>>
 
@@ -33,11 +34,17 @@ export const historyPaths =
           ),
         ).map((path) => normaliseFromGit(roots, path))
 
+const untrackedFingerprint = (roots: TRoots, printed: string): string => {
+  const digest = contentDigest(fromGit(roots, printed))
+  return digest === undefined ? 'untracked' : `untracked:${digest}`
+}
+
 /**
  * Fingerprint every path the working tree currently differs on.
  *
  * Tracked files carry their numstat counts, so an edit to an already-dirty file
- * still registers as a change. Untracked files are listed by name. Gitignored
+ * still registers as a change. Untracked files carry `untracked:<sha256>` of
+ * their bytes, or `untracked` when those bytes cannot be read. Gitignored
  * paths never appear, which is why the session runtime under `data_dir` — where
  * handoff files legitimately land — needs no special case.
  *
@@ -68,7 +75,13 @@ export const snapshotTree = (roots: TRoots): TTreeSnapshot => {
       ['ls-files', '--others', '--exclude-standard', '-z'],
       roots.vcsRoot,
     ),
-  ).map((path) => [normaliseFromGit(roots, path), 'untracked'] as const)
+  ).map(
+    (path) =>
+      [
+        normaliseFromGit(roots, path),
+        untrackedFingerprint(roots, path),
+      ] as const,
+  )
   return Object.fromEntries([...tracked, ...untracked])
 }
 

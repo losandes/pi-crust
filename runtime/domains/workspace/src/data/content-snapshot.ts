@@ -1,7 +1,5 @@
-import { createHash } from 'node:crypto'
-import { readFileSync } from 'node:fs'
 import type { TSettlement } from '../../../../../lib/typedefs'
-import { safeParseSettlement } from '../../../../../lib/typedefs'
+import { contentDigest } from './content-digest'
 import { gitOutput } from './git'
 import type { TRoots } from './roots'
 import { fromGit, normaliseFromGit } from './roots'
@@ -36,17 +34,10 @@ export const snapshotContent = (
   return {
     status: 'ok',
     data: Object.fromEntries(
-      paths.map((path) => {
-        const content = safeParseSettlement(() =>
-          readFileSync(fromGit(roots, path)),
-        )
-        return [
-          normaliseFromGit(roots, path),
-          content.status === 'ok'
-            ? createHash('sha256').update(content.data).digest('hex')
-            : ABSENT,
-        ]
-      }),
+      paths.map((path) => [
+        normaliseFromGit(roots, path),
+        contentDigest(fromGit(roots, path)) ?? ABSENT,
+      ]),
     ),
   }
 }
