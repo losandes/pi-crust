@@ -10,15 +10,14 @@ export const resolveCanonicalPath = (absolutePath: string): string => {
     return absolutePath
   }
 
-  // This walk is a local state machine: following a link replaces the pending
-  // components and restarts at its root. A bounded link count also catches
-  // expanding cycles whose path never repeats.
-  let current = parse(absolutePath).root
-  let pending = absolutePath.slice(current.length).split(sep).filter(Boolean)
-  let links = 0
-  while (pending.length > 0) {
+  const walk = (
+    current: string,
+    pending: readonly string[],
+    links: number,
+  ): string => {
     const [component, ...rest] = pending
-    const candidate = join(current, component ?? '')
+    if (component === undefined) return current
+    const candidate = join(current, component)
     const entry = safeParseSettlement(() => lstatSync(candidate))
     if (entry.status === 'error') {
       return 'code' in entry.error && entry.error.code === 'ENOENT'
@@ -29,18 +28,21 @@ export const resolveCanonicalPath = (absolutePath: string): string => {
       const target = safeParseSettlement(() => readlinkSync(candidate))
       if (target.status === 'error' || links >= 40) return absolutePath
       const root = parse(target.data).root
-      current = isAbsolute(target.data) ? root : dirname(candidate)
       // Keep `..` pending until links before it have been followed.
-      pending = [
-        ...target.data.slice(root.length).split(sep).filter(Boolean),
-        ...rest,
-      ]
-      links += 1
-    } else {
-      current = candidate
-      pending = rest
+      return walk(
+        isAbsolute(target.data) ? root : dirname(candidate),
+        [...target.data.slice(root.length).split(sep).filter(Boolean), ...rest],
+        links + 1,
+      )
     }
+
+    return walk(candidate, rest, links)
   }
 
-  return current
+  const root = parse(absolutePath).root
+  return walk(
+    root,
+    absolutePath.slice(root.length).split(sep).filter(Boolean),
+    0,
+  )
 }
