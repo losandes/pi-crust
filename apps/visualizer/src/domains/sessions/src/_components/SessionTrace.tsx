@@ -32,12 +32,11 @@ import type { SessionContext as LiveSessionContext } from '@/domains/handoff'
 import { RunControls } from '@/domains/run-controls'
 import { ErrorBar, StatChip, StatusChip } from '@/lib/_components'
 import { cx } from '@/lib/cx'
-import { fmtDate, payloadOk, ts } from '@/lib/format'
+import { axisTicks, fmtDate, payloadOk, ts } from '@/lib/format'
 import { modelIcon, modelName } from '@/lib/models'
 import { paletteColor } from '@/lib/palette'
 import { navigate } from '@/lib/router'
 import { NO_COLORS } from '../typedefs/current-colors'
-import { compressTimeline, projectOffset } from '../usecases/compress-timeline'
 import {
   colorKeyOf,
   colorRequestsOf,
@@ -53,7 +52,6 @@ import {
   contextFill,
   contextLabel,
   laneContext,
-  occupiedIntervals,
   originMs as postOriginMs,
   type TLaneContext,
   timeRange,
@@ -340,26 +338,16 @@ export const createSessionTrace =
     )
     const postSpan = Math.max(range.t1 - origin, 1000)
 
-    const timeline = useMemo(
-      () =>
-        compressTimeline({
-          spanMs: postSpan,
-          maxTicks: 7,
-          occupied: occupiedIntervals(chartRuns, { originMs: origin, nowMs }),
-        }),
-      [chartRuns, origin, postSpan, nowMs],
-    )
-    const project = useMemo(() => projectOffset(timeline), [timeline])
-    const ticks = timeline.ticks
+    const ticks = useMemo(() => axisTicks(postSpan, 7), [postSpan])
 
     const layout = useMemo(
       () =>
         blockLayout(chartRuns, {
           originMs: origin,
-          project,
+          spanMs: postSpan,
           nowMs,
         }),
-      [chartRuns, origin, project, nowMs],
+      [chartRuns, origin, postSpan, nowMs],
     )
 
     /** Tool-call marks per activityRun, read once rather than per block. */
@@ -386,7 +374,7 @@ export const createSessionTrace =
     const blockGeom = (
       activityRun: ActivityRun,
     ): { left: string; width: string } | undefined => {
-      const geom = layout.blocks[activityRun.activity_run_id]
+      const geom = layout[activityRun.activity_run_id]
       return geom === undefined
         ? undefined
         : { left: `${geom.left}%`, width: `${geom.width}%` }
@@ -496,19 +484,11 @@ export const createSessionTrace =
               <div className="relative min-h-10 min-w-0 overflow-hidden">
                 {ticks.map((tick) => (
                   <span
-                    key={tick.offsetMs}
-                    data-testid="timeline-heading"
-                    className={cx(
-                      'absolute bottom-2 font-mono text-base whitespace-nowrap text-dim',
-                      tick.pct === 0 && tick.afterGap
-                        ? 'translate-x-0'
-                        : '-translate-x-1/2',
-                    )}
-                    style={{
-                      left: `${layout.trackPct(project(tick.offsetMs))}%`,
-                    }}
+                    key={`${tick.label}-${tick.pct}`}
+                    className="absolute bottom-2 -translate-x-1/2 font-mono text-base whitespace-nowrap text-dim"
+                    style={{ left: `${tick.pct}%` }}
                   >
-                    {`${tick.afterGap ? '...' : ''}${tick.label}`}
+                    {tick.label}
                   </span>
                 ))}
               </div>
@@ -591,11 +571,9 @@ export const createSessionTrace =
                   <div className={TRACK}>
                     {ticks.map((tick) => (
                       <span
-                        key={`grid-${tick.offsetMs}`}
+                        key={`grid-${tick.label}-${tick.pct}`}
                         className="absolute inset-y-0 border-l border-dashed border-dim/14"
-                        style={{
-                          left: `${layout.trackPct(project(tick.offsetMs))}%`,
-                        }}
+                        style={{ left: `${tick.pct}%` }}
                       />
                     ))}
                     {lane.activityRuns
