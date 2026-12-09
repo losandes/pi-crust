@@ -45,6 +45,69 @@ To try a worktree's runtime without disturbing the one live runs use, set `CRUST
 CRUST_HOME=../pi-crust-wip/packages/crust crust run "..." --lifecycle ship
 ```
 
+## Loading the pi-crust skill from your clone
+
+The user skill and its `/crust` command live in `packages/skills/`. Nothing installs them into your sessions. Load the package for one Pi session, from the repository root:
+
+```sh
+pi -e ./packages/skills
+```
+
+The session lists one `pi-crust` skill and the `/crust` command. Run `/reload` after editing the skill in an open session. After changing anything under `packages/skills/`, run the [manual scenarios](docs/skill-scenarios.md).
+
+### Switching over from the old personal copy
+
+Before the workspace restructure the checkout root was itself the skill, installed at `~/.pi/agent/skills/pi-crust`. Pi keeps the first skill it discovers under a name and warns about the other, so that copy collides with the packaged skill until it is removed. On some machines that directory is also the checkout `crust` runs from. Follow these steps in order, so that `crust` works throughout.
+
+1. Point `crust` at the clone you work in. That clone must sit outside Pi's user skills directories, `~/.pi/agent/skills/` and `~/.agents/skills/`; if your only clone is the old personal copy, clone pi-crust somewhere else first and use that one. From its root, at a commit that has `packages/skills/`:
+
+   ```sh
+   bun install
+   ( cd packages/crust && bun link )
+   realpath "$(command -v crust)"
+   crust --version
+   ```
+
+   `realpath` must print this clone's `packages/crust/src/cli.ts`, and the version must be inside `crustCompatibility.cli` in `packages/skills/package.json`. If `realpath` still names the old directory, delete the file that `command -v crust` prints and link again.
+
+2. Check the old copy for work that exists nowhere else. When it is a Git clone:
+
+   ```sh
+   OLD="$(realpath ~/.pi/agent/skills/pi-crust)"
+   git -C "$OLD" status --short
+   git -C "$OLD" stash list
+   git -C "$OLD" log --branches --not --remotes --oneline
+   git -C "$OLD" worktree list
+   ls "$OLD/.pi-crust/data"
+   ```
+
+   Output from the first three commands is work to push or move first. `ls` reporting no such directory is the expected result; a listing is run data, which cannot be regenerated, so move it and do not delete it.
+
+   Keep the clone in step 3 when it is the clone from step 1, when `git worktree list` prints more than one line, which means linked worktrees depend on it, or when it still holds work or run data you have not moved. Otherwise step 3 deletes it.
+
+3. Take the old copy out of Pi's skills directory. Pi discovers skills recursively beneath its skills directories, so a clone left there, old or updated, keeps contributing every `SKILL.md` it contains. A clone anywhere else is not discovered. First see whether the entry is a link to a clone that lives elsewhere, or the clone itself:
+
+   ```sh
+   test -L ~/.pi/agent/skills/pi-crust && echo link || echo directory
+   ```
+
+   - `link`: remove the link with `rm ~/.pi/agent/skills/pi-crust`. The clone it pointed at already lives outside the skills directory, so nothing more is needed to keep it. Delete `$OLD` as well only when step 2 gave no reason to keep it
+   - `directory`, with no reason to keep it: delete `$OLD`
+   - `directory`, kept: move it out and reconnect its linked worktrees, where `<elsewhere>` is a path outside both skills directories:
+
+     ```sh
+     mv "$OLD" <elsewhere>
+     git -C <elsewhere> worktree repair
+     ```
+
+   Afterwards `ls ~/.pi/agent/skills/pi-crust` must report no such file or directory.
+
+4. Start a new Pi session from the clone's root with `pi -e ./packages/skills`. It must list exactly one `pi-crust` skill and report no name collision at startup.
+
+## Extending the runtime
+
+[Update Modules](docs/update-modules.md) covers where low-level logic goes in `packages/crust/src/`, adding an output type and adding a gate. It is contributor guidance and is not part of the shipped skill.
+
 ## Building the Node package
 
 Run `mise run build:package` from the repository root to build the installable Node package in `packages/crust/dist/`, including the web UI. The build bundles JavaScript programs and the path-policy extension and copies runtime configuration, prompts, installer templates and shipped documentation. The built manifest declares no lifecycle scripts: installation changes nothing at the machine level. `crust init` alone sets it up, asking for a machine directory (default `$HOME/.pi-crust`) and whether to copy inert examples (default yes) when machine configuration is absent. Use `--yes` without a terminal or `CRUST_SKIP_MACHINE_CONFIG=true` to decline machine setup. A non-default directory requires both `CRUST_MACHINE_CONFIG` and `CRUST_DATA_DIR` from then on; setup prints the absolute values to put in the invoking environment or `.env` or `.env.local`. Existing machine configuration is untouched; `crust update` repeats repository setup only. A linked clone does not use this build: `crust` still runs its TypeScript working copy under bun. Local `packages/crust/dist/` is not ignored and must not be committed; only the release workflow commits the distribution.

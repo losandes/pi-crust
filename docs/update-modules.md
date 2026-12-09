@@ -72,7 +72,7 @@ The spec carries three things the harness needs: the `name` that lands in the `e
 
 Field names are snake_case because they are the wire contract with the model — the prompt asks for exactly those keys.
 
-Update the schema, Report examples and bindings together, following the [typed-output rule](../references/handoff.md#the-typed-output-rule). Find consumers with `rg -n "reviewOutput" runtime`; renaming or removing a field needs the same synchronization.
+Update the schema, Report examples and bindings together, following the [typed-output rule](handoff.md#the-typed-output-rule). Find consumers with `rg -n "reviewOutput" runtime`; renaming or removing a field needs the same synchronization.
 
 ## Adding a gate
 

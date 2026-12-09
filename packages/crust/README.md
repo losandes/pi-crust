@@ -4,11 +4,11 @@ This directory holds the package code for pi-crust's repeatable **agents plus co
 
 ## Runtime execution
 
-Commands execute this package's runtime. See [Install](../../cookbooks/install.md) for repository setup, [configuration](docs/config.md) for settings and migration, and [Contributing](../../CONTRIBUTING.md#running-your-clone-as-crust) for running a source clone.
+Commands execute this package's runtime. See [Install](../../docs/install.md) for repository setup, [configuration](docs/config.md) for settings and migration, and [Contributing](../../CONTRIBUTING.md#running-your-clone-as-crust) for running a source clone.
 
 ## Agent-assisted operation
 
-Load [the pi-crust skill](../../SKILL.md) to set up, configure, launch or observe workflows. It routes each request to its task cookbook.
+Load [the pi-crust skill](../skills/skills/pi-crust/SKILL.md) to set up, configure, launch or observe workflows. It routes each request to its task cookbook.
 
 ## Layout
 
@@ -67,7 +67,7 @@ crust run "<prompt>" --activities test,build,code-review
 
 There is no separate code registry: a new keyed table registers an Activity. Listings group entries by first-declaring layer and sort names within each group. A name nothing registers is refused before anything spawns, with the available names.
 
-Review findings return to the writer in a bounded [revision loop](../../references/handoff.md#review-and-revision).
+Review findings return to the writer in a bounded [revision loop](../../docs/handoff.md#review-and-revision).
 
 `outcome-review` and `code-review` take `--scope <ref|range>`, so committed work can be judged, and the repository's own checks run on their own with no Lifecycle at all:
 
@@ -110,12 +110,12 @@ The engine derives [output checks](docs/config.md#output-checks) from each Activ
 
 ## Execution history
 
-Commit repository configuration, and keep traces and session transcripts out of Git. [Choose Where Run Data Lives](../../cookbooks/centralize_worktree_data.md) covers the shared default and repository-local storage.
+Commit repository configuration, and keep traces and session transcripts out of Git. [Choose Where Run Data Lives](../../docs/choose-where-run-data-lives.md) covers the shared default and repository-local storage.
 
 ## The one prohibition
 
-**Do not hand-edit a [run directory](../../references/observability.md#where-a-runs-files-are), whether repository-grouped or an earlier flat run.** That is the run record: the exact prompts sent, the raw agent stream, the parsed envelopes, and the files agents handed each other. Editing it does not change what happened, it only makes the trace lie.
+**Do not hand-edit a [run directory](../../docs/observability.md#where-a-runs-files-are), whether repository-grouped or an earlier flat run.** That is the run record: the exact prompts sent, the raw agent stream, the parsed envelopes, and the files agents handed each other. Editing it does not change what happened, it only makes the trace lie.
 
 ## Where to read more
 
-pi-crust itself carries the rest — `cookbooks/` for how to do a thing, `references/` for the config schema, the envelope contract, and the trace tables. They remain at the workspace root; this CLI package ships its configuration reference under `docs/config.md`.
+The workspace's `docs/` directory carries the rest: [Install](../../docs/install.md) for setup, the [handoff reference](../../docs/handoff.md) for the envelope contract, and the [observability reference](../../docs/observability.md) for the trace tables. This CLI package ships its configuration reference under [docs/config.md](docs/config.md). The [pi-crust skill](../skills/skills/pi-crust/SKILL.md) holds the task cookbooks.

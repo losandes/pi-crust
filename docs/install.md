@@ -10,7 +10,7 @@ Contributors instead clone pi-crust and run these commands from its root, with b
 
 ```bash
 bun install
-bun link
+( cd packages/crust && bun link )
 ```
 
 Set a repository up from its Git root:
@@ -67,7 +67,7 @@ cp <pi-crust>/templates/machine/config/crust.activities.example.custom-activitie
 
 Use the directory selected by `CRUST_MACHINE_CONFIG` instead when set.
 
-If the destination already exists, merge the tables by hand rather than overwrite it. Use [Update Config](update_config.md) to retune Activities and [Create Config](create_config.md) to declare repository tasks.
+If the destination already exists, merge the tables by hand rather than overwrite it. Use [Activities, Planners and terminal entries](../packages/crust/docs/config.md#activities-planners-and-terminal-entries) to retune Activities and [Tasks](../packages/crust/docs/config.md#tasks) to declare repository tasks.
 
 ## Post-install checks
 

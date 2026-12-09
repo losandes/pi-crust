@@ -2,7 +2,7 @@
 
 Run a structured SDLC of observable, autonomous, optionally-unattended, specialist AI agents in your repo. Watch it run, ask it questions, and steer it in mid-flight in the terminal or with the included web app. Connect from anywhere on your network. Revisit past sessions, branch new ones, or dive into how it produced it's outcomes with SQLite traces, archived sessions files, and web design that pulls what's important to the foreground.
 
-![A ship-outcome run in the pi-crust web app: one lane per Activity — plan, plan-comprehension, plan-readiness, build, outcome-review, code-review, gh-pull-request — with each Activity Run placed on a timeline, a success badge, and the run's cost, duration and token totals](https://raw.githubusercontent.com/losandes/pi-crust/main/cookbooks/images/ship-outcome.png)
+![A ship-outcome run in the pi-crust web app: one lane per Activity — plan, plan-comprehension, plan-readiness, build, outcome-review, code-review, gh-pull-request — with each Activity Run placed on a timeline, a success badge, and the run's cost, duration and token totals](https://raw.githubusercontent.com/losandes/pi-crust/main/docs/images/ship-outcome.png)
 
 *One unattended `ship-outcome` run implementing issue #213 in 1h 24m. The plan went through three rounds with two reviewers before anything was built, the build went through three rounds with two more, and the last Activity opened the pull request. Each lane names the model that Activity ran on.*
 
@@ -37,7 +37,7 @@ crust config    # every effective setting, and the file or variable it came from
 - **Models** are usually a machine choice, made once for every repository in `~/.pi-crust/config/crust.activities.toml`
 - **Repository commands**, such as lint and test, go under `[tasks.<name>]` in `pi-crust.toml`, so they run on the files an Activity changes before its work is accepted. The template declares none until you uncomment one
 
-[Configuration](#configuration) covers the layers and repository settings; [Install](https://github.com/losandes/pi-crust/blob/main/cookbooks/install.md) covers setup and updates.
+[Configuration](#configuration) covers the layers and repository settings; [Install](https://github.com/losandes/pi-crust/blob/main/docs/install.md) covers setup and updates.
 
 ```bash
 crust please                          # answer questions, get the command
@@ -57,19 +57,19 @@ crust join <run-id> <activity>        # talk to the agent that did that work, in
 
 A run states what governs it before any agent starts: the machine configuration in force, where its data goes, its trust level, and a link to watch it in the web app. Each Activity then names its model and session as it runs.
 
-![The terminal after crust run -l ship: the run id, the prompt, the machine config and data directory in force, trust medium, a localhost watch link, then the request and identify Activities starting, with identify's model, session id, one tool call governed by the path policy, and its accepted IdentifyOutput](https://raw.githubusercontent.com/losandes/pi-crust/main/cookbooks/images/starting-a-run.png)
+![The terminal after crust run -l ship: the run id, the prompt, the machine config and data directory in force, trust medium, a localhost watch link, then the request and identify Activities starting, with identify's model, session id, one tool call governed by the path policy, and its accepted IdentifyOutput](https://raw.githubusercontent.com/losandes/pi-crust/main/docs/images/starting-a-run.png)
 
 When it finishes, it reports how many Activity Runs passed, what it spent, where the trace is, and the pull request it opened.
 
-![The pi-crust run complete box: status success, 12 of 12 Activity Runs passed, 18,557,371 tokens, $4.9242, the run id, the trace database path, the next command to run, and the pull request URL](https://raw.githubusercontent.com/losandes/pi-crust/main/cookbooks/images/run-completion.png)
+![The pi-crust run complete box: status success, 12 of 12 Activity Runs passed, 18,557,371 tokens, $4.9242, the run id, the trace database path, the next command to run, and the pull request URL](https://raw.githubusercontent.com/losandes/pi-crust/main/docs/images/run-completion.png)
 
 Useful flags: `--scope` (a ref, a range, a directory, or a glob — what the judging Activities judge), `--commit false` (land nothing; committing is otherwise declared per Activity), `--resume` with `--run-id`, `--handoff specs/{session_id}` (move where this run's documents go), `--name "payments rewrite"` (a label shown instead of the lifecycle).
 
 ## Watching one
 
-`crust observe` starts the web app over the shared trace database, listing every repository's runs. `crust observe --host` serves it on every interface, so a phone or a second machine can watch. See [observability](https://github.com/losandes/pi-crust/blob/main/references/observability.md#watching-a-run-from-another-machine).
+`crust observe` starts the web app over the shared trace database, listing every repository's runs. `crust observe --host` serves it on every interface, so a phone or a second machine can watch. See [observability](https://github.com/losandes/pi-crust/blob/main/docs/observability.md#watching-a-run-from-another-machine).
 
-![The sessions dashboard: five run cards, each showing the repository, branch, lifecycle, request, a per-Activity timeline, status, cost, duration and tokens, two of them still running](https://raw.githubusercontent.com/losandes/pi-crust/main/cookbooks/images/dashboard.png)
+![The sessions dashboard: five run cards, each showing the repository, branch, lifecycle, request, a per-Activity timeline, status, cost, duration and tokens, two of them still running](https://raw.githubusercontent.com/losandes/pi-crust/main/docs/images/dashboard.png)
 
 ## Why
 
@@ -95,11 +95,11 @@ If you will always be at the keyboard, just run pi, claude, or whatever.
 
 **Every claim is addressable.** Agents return typed envelopes, not prose, and the harness verifies them before accepting. A path claimed as changed must exist. An approval that ships blocking items is refused. The run reports how many changed paths no task matched without failing on that count. An agent that doesn't finish it's work is re-prompted rather than credited.
 
-![The context tab of a build Activity Run, listing five passed output checks — artifacts_exist, files_non_empty, json_parses, diff_matches_claims with 65 checks, and tasks, where lint and test each ran two commands that exited 0](https://raw.githubusercontent.com/losandes/pi-crust/main/cookbooks/images/activity-context.png)
+![The context tab of a build Activity Run, listing five passed output checks — artifacts_exist, files_non_empty, json_parses, diff_matches_claims with 65 checks, and tasks, where lint and test each ran two commands that exited 0](https://raw.githubusercontent.com/losandes/pi-crust/main/docs/images/activity-context.png)
 
 **Each stage reduces one named class of uncertainty**, and hands the next stage a context envelope that distinguishes what it established from what it decided, assumed, or could not answer. The receiving stage is the gate: it may accept, reject, or send the run backwards when evidence invalidates earlier work.
 
-![The build, outcome-review and code-review lanes of a run: build runs once, both reviews run at the same time, build runs again to answer their findings, and both reviews rule again](https://raw.githubusercontent.com/losandes/pi-crust/main/cookbooks/images/code-and-outcome-reviews.png)
+![The build, outcome-review and code-review lanes of a run: build runs once, both reviews run at the same time, build runs again to answer their findings, and both reviews rule again](https://raw.githubusercontent.com/losandes/pi-crust/main/docs/images/code-and-outcome-reviews.png)
 
 *`outcome-review` asks whether what was built is what was asked for; `code-review` judges it against the repository's conventions. They run concurrently, and their blocking findings go back to `build`, which must fix each one or dispute it with evidence before they rule again.*
 
@@ -111,11 +111,11 @@ It is EGM-ish rather than EGM, in three ways:
 - **The harness settles the loop, not a person.** In EGM you resolve findings and approve the design. Here the planner must fix or dispute every blocking finding with evidence, the harness refuses a dispute of anything a check decides, and a finding raised twice with no new evidence stops the run for you
 - **It applies past the plan.** `outcome-review` and `code-review` judge the build the same way, with no memory of the builder's conversation
 
-![The plan lane runs for 20 minutes, then the plan-comprehension and plan-readiness lanes each run a short review; plan answers, and the reviewers rule again, three rounds in all](https://raw.githubusercontent.com/losandes/pi-crust/main/cookbooks/images/elephant-goldfish-model.png)
+![The plan lane runs for 20 minutes, then the plan-comprehension and plan-readiness lanes each run a short review; plan answers, and the reviewers rule again, three rounds in all](https://raw.githubusercontent.com/losandes/pi-crust/main/docs/images/elephant-goldfish-model.png)
 
 **Authority is placed where it can be enforced, and reported where it cannot.** A protected or gitignored path is refused before the tool call runs, because a secret that has been read cannot be unread — that is the one boundary pi-crust can enforce soundly, since a tool call belongs to the agent that made it. Everything else is observed afterwards and reported: `writes:` per agent is checked against the filesystem after every call, and what an Activity changed without reporting is named for you. Nothing is ever put back. A developer working in the same branch is indistinguishable from an agent in a diff, and guessing wrong destroys work that was never committed. The reviewer agent is still not allowed to fix what it was asked only to judge, and a commit carries only what the Activity was observed to change — never the rest of your working tree.
 
-![The highlights tab of a plan Activity Run: a path-policy warning for a read of specs by bash, three questions the plan answered for itself, each with its reasoning, and the decisions it made with their justifications](https://raw.githubusercontent.com/losandes/pi-crust/main/cookbooks/images/activity-highlights.png)
+![The highlights tab of a plan Activity Run: a path-policy warning for a read of specs by bash, three questions the plan answered for itself, each with its reasoning, and the decisions it made with their justifications](https://raw.githubusercontent.com/losandes/pi-crust/main/docs/images/activity-highlights.png)
 
 *An Activity Run's highlights include the path policy verdicts, questions the agent answered for itself, decisions and assumptions it made, and the documents it produced.*
 
@@ -196,9 +196,9 @@ Two more are **Planners** rather than Activities: `operator` chooses the smalles
 
 Opening an Activity Run shows what the agent was thinking, turn by turn, and every tool call it made, with the duration of each.
 
-![The chat tab of a build Activity Run, showing its thinking at turns 93 and 99 with timestamps](https://raw.githubusercontent.com/losandes/pi-crust/main/cookbooks/images/thinking-dialog.png)
+![The chat tab of a build Activity Run, showing its thinking at turns 93 and 99 with timestamps](https://raw.githubusercontent.com/losandes/pi-crust/main/docs/images/thinking-dialog.png)
 
-![The events tab: timestamped tool calls and narration, each with its duration](https://raw.githubusercontent.com/losandes/pi-crust/main/cookbooks/images/activity-events.png)
+![The events tab: timestamped tool calls and narration, each with its duration](https://raw.githubusercontent.com/losandes/pi-crust/main/docs/images/activity-events.png)
 
 ### Getting the most out of it
 
@@ -211,7 +211,7 @@ Opening an Activity Run shows what the agent was thinking, turn by turn, and eve
 
 **Match the chain to the uncertainty.** `ship` is deliberately expensive: it buys success criteria written before anyone plans, a plan two reviewers have ruled on before anyone builds, and reviewers with something other than their own opinion to rule against. Work whose shape you already know does not need that: `ship-outcome` and `ship-plan` start from what an issue already says, and `--activities` runs only the stages you name.
 
-![A ship-plan run: build runs four times, outcome-review and code-review rule four times, and gh-pull-request opens the pull request, in 15m 15s for $3.69](https://raw.githubusercontent.com/losandes/pi-crust/main/cookbooks/images/ship-plan.png)
+![A ship-plan run: build runs four times, outcome-review and code-review rule four times, and gh-pull-request opens the pull request, in 15m 15s for $3.69](https://raw.githubusercontent.com/losandes/pi-crust/main/docs/images/ship-plan.png)
 
 *Issue #218 already carried a plan, so `ship-plan` skipped planning and got right to implementation.*
 
@@ -245,7 +245,7 @@ Installation changes nothing at the machine level; `crust init` alone sets it up
 
 When the machine configuration location is absent, setup asks for the machine directory (default `$HOME/.pi-crust`) and whether to copy inert examples (default yes). Declining examples creates an empty `config/` directory. If `CRUST_MACHINE_CONFIG` names an absent location, only the copy question is asked. `--yes` takes defaults without reading input and is required without a terminal; `CRUST_SKIP_MACHINE_CONFIG=true` or `1` skips the machine level. `false`, `0`, blank or unset allows setup; letter case and matching surrounding quotes are ignored, and any other value stops init before writing. A non-default machine directory requires both `CRUST_MACHINE_CONFIG=<directory>/config` and `CRUST_DATA_DIR=<directory>/data` from then on, in the invoking environment or `.env` or `.env.local`; setup prints absolute values.
 
-Setup never adds to, replaces or removes anything in an existing machine configuration directory. If yours already existed, copy examples by hand from `<pi-crust>/templates/machine/config/`; the CLI package directory `<pi-crust>` is `packages/crust` in a checkout and `$(npm root -g)/@polyn/pi-crust` for a global npm install. Examples are inert until copied to an active name. `crust update` repeats repository setup only; `crust init --refresh` still performs first machine setup when needed. See [Install](https://github.com/losandes/pi-crust/blob/main/cookbooks/install.md#reinstall-or-refresh) for compatibility flags and older installations.
+Setup never adds to, replaces or removes anything in an existing machine configuration directory. If yours already existed, copy examples by hand from `<pi-crust>/templates/machine/config/`; the CLI package directory `<pi-crust>` is `packages/crust` in a checkout and `$(npm root -g)/@polyn/pi-crust` for a global npm install. Examples are inert until copied to an active name. `crust update` repeats repository setup only; `crust init --refresh` still performs first machine setup when needed. See [Install](https://github.com/losandes/pi-crust/blob/main/docs/install.md#reinstall-or-refresh) for compatibility flags and older installations.
 
 The trace database and session directories default to `~/.pi-crust/data/`, shared across repositories. Use [`defaults.data_dir`](packages/crust/docs/config.md#the-primary_worktree-token) to choose another location, including repository-local storage.
 

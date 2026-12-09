@@ -19,9 +19,8 @@ pathIgnorePatterns = [
   ".git/*",
   ".pi-crust/*",
   "adr/*",
-  "cookbooks/*",
+  "docs/*",
   "node_modules/*",
-  "references/*",
   "specs/*"
 ]
 
