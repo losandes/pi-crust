@@ -19,8 +19,10 @@
     "node": ">=22.19.0",
     "bun": ">=1.4.4"
   },
+  "workspaces": ["packages/core"],
   "devDependencies": {
     "@biomejs/biome": "2.6.4",
+    "@polyn/pi-crust-core": "workspace:*",
     "@types/bun": "1.4.2",
     "buntap": "github:losandes/buntap#0.4.1",
     "esbuild": "0.28.1",

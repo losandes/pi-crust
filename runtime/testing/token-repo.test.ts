@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { SKIP_INTEGRATION } from './integration'
+import { SKIP_INTEGRATION } from '@polyn/pi-crust-core/testing'
 import { tokenRepo } from './token-repo'
 
 for (const options of [

@@ -1,5 +1,5 @@
+import { openDatabase } from '@polyn/pi-crust-core/sqlite'
 import { z } from 'zod'
-import { openDatabase } from '../../../../../lib/sqlite'
 import { fileExists } from '../../../../lib/system'
 
 export type TAgentSessionRef = Readonly<{ sessionId: string }>

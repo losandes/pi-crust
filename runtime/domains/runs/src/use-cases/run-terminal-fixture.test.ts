@@ -9,16 +9,13 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { restoreTerminal, silenceTerminal } from '@polyn/pi-crust-core/testing'
 import type { TActivityContext, TRun } from '../../../../lib/contracts'
 import {
   activityRunParams,
   buildOutputSchema,
   crustConfigSchema,
 } from '../../../../lib/contracts'
-import {
-  restoreTerminal,
-  silenceTerminal,
-} from '../../../../testing/terminal-capture'
 import type { TTerminalActivity } from '../../../activities'
 import { observedPayload, PATHS_TOUCHED } from '../../../policy'
 import { createTracer } from '../../../trace'

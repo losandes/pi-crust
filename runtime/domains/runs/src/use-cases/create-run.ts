@@ -9,7 +9,7 @@ import { isAbsolute, join, resolve } from 'node:path'
 import {
   resolveRunDirectory,
   sessionsDirIn,
-} from '../../../../../lib/run-directories'
+} from '@polyn/pi-crust-core/run-directories'
 import type {
   TActivityRun,
   TAgentMapEntry,

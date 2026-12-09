@@ -5,7 +5,10 @@
  * even minted, so a misnamed agent costs a second rather than an activity run.
  */
 
-import { errorMessage, safeParseSettlement } from '../../../../../lib/typedefs'
+import {
+  errorMessage,
+  safeParseSettlement,
+} from '@polyn/pi-crust-core/typedefs'
 import type { TAgentConfig, TPiCrustConfig } from '../../../../lib/contracts'
 import { isFile } from '../../../../lib/system'
 import { resolveAgent } from '../../../config'

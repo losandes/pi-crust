@@ -1,8 +1,5 @@
 import { expect, mock, test } from 'bun:test'
-import {
-  restoreTerminal,
-  silenceTerminal,
-} from '../runtime/testing/terminal-capture'
+import { restoreTerminal, silenceTerminal } from '@polyn/pi-crust-core/testing'
 import {
   main,
   planRelease,

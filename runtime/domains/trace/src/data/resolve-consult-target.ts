@@ -1,6 +1,6 @@
-import { openDatabase, type TDatabase } from '../../../../../lib/sqlite'
-import type { TSettlement } from '../../../../../lib/typedefs'
-import { safeParseSettlement } from '../../../../../lib/typedefs'
+import { openDatabase, type TDatabase } from '@polyn/pi-crust-core/sqlite'
+import type { TSettlement } from '@polyn/pi-crust-core/typedefs'
+import { safeParseSettlement } from '@polyn/pi-crust-core/typedefs'
 
 /** The latest activityRun of this run with that activity name, and who owned it. */
 const activityRunOf = (

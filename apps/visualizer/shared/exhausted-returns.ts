@@ -1,4 +1,4 @@
-import { safeParseSettlement } from '@typedefs'
+import { safeParseSettlement } from '@polyn/pi-crust-core/typedefs'
 import { z } from 'zod'
 import type { TRegressions } from './regressions.ts'
 import type { ActivityRun, Event } from './types.ts'

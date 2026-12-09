@@ -1,14 +1,14 @@
 import { expect, test } from 'bun:test'
+import {
+  restoreTerminal,
+  silenceTerminal,
+  terminalOutput,
+} from '@polyn/pi-crust-core/testing'
 import { invokeDefinition } from '../../testing/definition-fixture.test'
 import {
   EMPTY_REPOSITORY_PATH,
   withShippedPackage,
 } from '../../testing/shipped-layer'
-import {
-  restoreTerminal,
-  silenceTerminal,
-  terminalOutput,
-} from '../../testing/terminal-capture'
 import { COMMANDS } from '..'
 import command from './index'
 

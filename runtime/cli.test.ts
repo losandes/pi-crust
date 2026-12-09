@@ -13,13 +13,13 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { SKIP_INTEGRATION } from '@polyn/pi-crust-core/testing'
 import { liveCliDeps, main, type TCliDeps } from './cli'
 import { COMMANDS } from './commands'
 import { renderUsage } from './commands/_args/render-usage'
 import { runArgSpec } from './commands/_args/run-args'
 import { resumeArgv } from './domains/runs'
 import { createTracer } from './domains/trace'
-import { SKIP_INTEGRATION } from './testing/integration'
 
 const PACKAGE = resolve(import.meta.dir, '..')
 const CLI = join(PACKAGE, 'runtime/cli.ts')
@@ -554,14 +554,14 @@ test.skipIf(SKIP_INTEGRATION)(
   INTEGRATION_TIMEOUT_MS,
 )
 
-import { z } from 'zod'
-import { defineArgs } from './commands/_args/arg-specs'
-import { defineCommand, type TRunnableCommand } from './commands/_args/command'
 import {
   restoreTerminal,
   silenceTerminal,
   terminalOutput,
-} from './testing/terminal-capture'
+} from '@polyn/pi-crust-core/testing'
+import { z } from 'zod'
+import { defineArgs } from './commands/_args/arg-specs'
+import { defineCommand, type TRunnableCommand } from './commands/_args/command'
 
 const depsFor = (overrides: Partial<TCliDeps> = {}): TCliDeps => ({
   ...liveCliDeps,

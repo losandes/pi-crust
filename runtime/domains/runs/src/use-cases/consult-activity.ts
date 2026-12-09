@@ -1,9 +1,9 @@
 import { resolve } from 'node:path'
-import { ENGINEER_ACTION_EVENT } from '../../../../../lib/engineer-actions'
+import { ENGINEER_ACTION_EVENT } from '@polyn/pi-crust-core/engineer-actions'
 import {
   resolveRunDirectory,
   sessionsDirIn,
-} from '../../../../../lib/run-directories'
+} from '@polyn/pi-crust-core/run-directories'
 import type { TEnv } from '../../../../lib/system'
 import { configPathFromEnv, nowIso } from '../../../../lib/system'
 import { loadConfig } from '../../../config'

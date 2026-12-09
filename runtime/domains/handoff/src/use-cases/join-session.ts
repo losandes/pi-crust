@@ -1,4 +1,4 @@
-import type { TSettlement } from '../../../../../lib/typedefs'
+import type { TSettlement } from '@polyn/pi-crust-core/typedefs'
 import type { TActivityRunState } from '../../../../lib/contracts'
 import { sessionDirFor } from './consult'
 

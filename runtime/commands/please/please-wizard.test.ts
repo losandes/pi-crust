@@ -1,12 +1,9 @@
 import { expect, test } from 'bun:test'
+import { restoreTerminal, silenceTerminal } from '@polyn/pi-crust-core/testing'
 import {
   EMPTY_REPOSITORY_PATH,
   withShippedPackage,
 } from '../../testing/shipped-layer'
-import {
-  restoreTerminal,
-  silenceTerminal,
-} from '../../testing/terminal-capture'
 import {
   askWhichRun,
   NEW_RUN,

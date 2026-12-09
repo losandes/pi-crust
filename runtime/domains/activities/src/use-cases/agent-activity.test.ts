@@ -10,6 +10,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { SKIP_INTEGRATION } from '@polyn/pi-crust-core/testing'
 import type {
   TActivityContext,
   TActivityOptions,
@@ -28,7 +29,6 @@ import {
   genericOutput,
   reviewOutput,
 } from '../../../../lib/contracts'
-import { SKIP_INTEGRATION } from '../../../../testing/integration'
 import type { TPiResult } from '../../../agents'
 import { emptyUsage } from '../../../agents'
 import type { TResolvedActivity } from './activity-registry'

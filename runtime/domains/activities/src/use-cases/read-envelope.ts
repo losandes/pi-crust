@@ -10,8 +10,8 @@
  */
 
 import { join } from 'node:path'
-import type { TSettlement } from '../../../../../lib/typedefs'
-import { fail, safeParseSettlement } from '../../../../../lib/typedefs'
+import type { TSettlement } from '@polyn/pi-crust-core/typedefs'
+import { fail, safeParseSettlement } from '@polyn/pi-crust-core/typedefs'
 import type {
   TEnvelopeBase,
   TEnvelopeSpec,

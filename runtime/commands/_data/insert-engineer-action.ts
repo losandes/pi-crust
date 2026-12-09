@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { openDatabase } from '../../../lib/sqlite'
+import { openDatabase } from '@polyn/pi-crust-core/sqlite'
 
 export const insertEngineerAction =
   ({ dbPath }: Readonly<{ dbPath: string }>) =>

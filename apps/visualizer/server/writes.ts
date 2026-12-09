@@ -30,14 +30,14 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { dirname, extname, join, resolve } from 'node:path'
-import { repositoryPathAt } from '@repository-path'
+import { repositoryPathAt } from '@polyn/pi-crust-core/repository-path'
 import {
   claimRunDirectory,
   resolveRunDirectory,
   runIdTaken,
   sessionsDirIn,
-} from '@run-directories'
-import { safeParseSettlement } from '@typedefs'
+} from '@polyn/pi-crust-core/run-directories'
+import { safeParseSettlement } from '@polyn/pi-crust-core/typedefs'
 import { z } from 'zod'
 import type { ApiError } from '../shared/types.ts'
 

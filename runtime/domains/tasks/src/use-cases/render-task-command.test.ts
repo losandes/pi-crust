@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
+import { SKIP_INTEGRATION } from '@polyn/pi-crust-core/testing'
 import { operatorEnv } from '../../../../lib/system'
-import { SKIP_INTEGRATION } from '../../../../testing/integration'
 import { runShellCommand } from '../data/run-shell-command'
 import { renderTaskCommand } from './render-task-command'
 

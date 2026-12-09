@@ -1,5 +1,5 @@
 import { isAbsolute, relative, resolve } from 'node:path'
-import { fail, succeed, type TSettlement } from '../../../../../lib/typedefs'
+import { fail, succeed, type TSettlement } from '@polyn/pi-crust-core/typedefs'
 import type {
   TActivityConfig,
   TImportOutput,

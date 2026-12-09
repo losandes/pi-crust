@@ -9,7 +9,7 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { SKIP_INTEGRATION } from '../../../runtime/testing/integration'
+import { SKIP_INTEGRATION } from '../../testing'
 import {
   readRepositoryIdentity,
   repositoryPathAt,

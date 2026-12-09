@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import {
   resolveRunDirectory,
   sessionsDirIn,
-} from '../../../../../lib/run-directories'
+} from '@polyn/pi-crust-core/run-directories'
 import { tokenRepo } from '../../../../testing/token-repo'
 import { readRunState } from '../../../trace'
 import { steerBranch, steerOverwrite, type TSteerPorts } from './steer-run'
@@ -143,7 +143,7 @@ for (const layout of ['flat', 'registered', 'refused'] as const) {
     async () => {
       // given
       const { claimRunDirectory } = await import(
-        '../../../../../lib/run-directories'
+        '@polyn/pi-crust-core/run-directories'
       )
       const { cpSync, readdirSync, rmSync, mkdirSync } = await import('node:fs')
       using fixture = tokenRepo()

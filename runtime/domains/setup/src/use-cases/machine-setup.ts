@@ -1,6 +1,6 @@
 import { lstatSync, mkdirSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import { safeParseSettlement } from '../../../../../lib/typedefs'
+import { safeParseSettlement } from '@polyn/pi-crust-core/typedefs'
 import {
   machineConfigDir,
   machineConfigDirFromEnv,

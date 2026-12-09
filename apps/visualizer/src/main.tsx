@@ -1,4 +1,4 @@
-import { settleAsync } from '@typedefs'
+import { settleAsync } from '@polyn/pi-crust-core/typedefs'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import '@fontsource/play/400.css'

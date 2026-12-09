@@ -54,10 +54,13 @@ export const buildPackageWith =
       outbase: PACKAGE_ROOT,
       outdir: output,
     }
+    const manifest = JSON.parse(
+      readFileSync(join(PACKAGE_ROOT, 'package.json'), 'utf8'),
+    )
     const entries = ['runtime/cli.ts', 'apps/visualizer/server/index.ts']
     await build({
       ...options,
-      packages: 'external',
+      external: Object.keys(manifest.dependencies),
       entryPoints: entries.map((path) => join(PACKAGE_ROOT, path)),
     })
     await build({
@@ -116,9 +119,6 @@ export const buildPackageWith =
       return 1
     }
     writeFileSync(join(output, '.npmignore'), '.pi-crust-build\n')
-    const manifest = JSON.parse(
-      readFileSync(join(PACKAGE_ROOT, 'package.json'), 'utf8'),
-    )
     writeFileSync(
       join(output, 'package.json'),
       `${JSON.stringify(

@@ -3,6 +3,11 @@ import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
+import {
+  restoreTerminal,
+  SKIP_INTEGRATION,
+  silenceTerminal,
+} from '@polyn/pi-crust-core/testing'
 import type {
   TActivityRun,
   TEnvelopeBase,
@@ -18,11 +23,6 @@ import {
 } from '../../../../lib/contracts'
 import { configText } from '../../../../testing/config-document'
 import { fakeActivity, runWithTracer } from '../../../../testing/fake-activity'
-import { SKIP_INTEGRATION } from '../../../../testing/integration'
-import {
-  restoreTerminal,
-  silenceTerminal,
-} from '../../../../testing/terminal-capture'
 import type { TAgentPorts } from '../../../activities'
 import { emptyUsage } from '../../../agents'
 import { replayEnvelopeHistory } from './replay-envelope-history'

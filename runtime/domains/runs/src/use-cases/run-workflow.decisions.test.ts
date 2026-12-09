@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { SKIP_INTEGRATION } from '@polyn/pi-crust-core/testing'
 import {
   activityRunParams,
   EXIT,
@@ -10,7 +11,6 @@ import {
   type TRun,
 } from '../../../../lib/contracts'
 import { configText } from '../../../../testing/config-document'
-import { SKIP_INTEGRATION } from '../../../../testing/integration'
 import { appendSteering } from '../../../agents'
 import { developerNote } from '../../../handoff'
 import { readRunState } from '../../../trace'

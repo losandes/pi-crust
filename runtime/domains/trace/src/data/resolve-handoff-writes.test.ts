@@ -9,8 +9,8 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { SCHEMA } from '@polyn/pi-crust-core/trace-schema'
 import { resolveHandoffWrites } from './resolve-handoff-writes'
-import { SCHEMA } from './trace-db'
 
 const fixture = () => {
   const root = mkdtempSync(join(tmpdir(), 'crust-handoff-writes-'))

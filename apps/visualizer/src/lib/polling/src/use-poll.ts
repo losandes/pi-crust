@@ -1,4 +1,4 @@
-import { errorMessage, settleAsync } from '@typedefs'
+import { errorMessage, settleAsync } from '@polyn/pi-crust-core/typedefs'
 import { useEffect, useRef, useState } from 'react'
 import { usePollInterval } from './poll-interval'
 import { startPolling } from './start-polling'

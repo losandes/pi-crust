@@ -19,9 +19,8 @@
     "jsx": "react-jsx",
     "noEmit": true,
     // NOT composite (see runtime/tsconfig.json's own comment for what that
-    // setting is for): server/trace-db-fixture.test.ts imports SCHEMA and
-    // MIGRATIONS from runtime/domains/trace/src/data/trace-db.ts
-    // (COVERAGE-VISUALIZER-SERVER.md, 1.1.2), and a composite project must
+    // setting is for): tools/cross-package tests import both products,
+    // and a composite project must
     // list every transitively-imported file in its own `include`, which a
     // cross-package import defeats. The root tsconfig.json's bare
     // `tsc --noEmit` convenience silently checks none of this project's
@@ -32,16 +31,7 @@
     "baseUrl": ".",
     "paths": {
       "@/*": ["./src/*"],
-      "@shared/*": ["./shared/*"],
-      // Not this app's code: the settlement module both trees import, kept
-      // in one place so the runtime and the UI cannot disagree about what a
-      // failure is. Mirrored in vite.config.ts, which resolves it at build.
-      "@typedefs": ["../../lib/typedefs/index.ts"],
-      "@sqlite": ["../../lib/sqlite/index.ts"],
-      "@repository-path": ["../../lib/repository-path/index.ts"],
-      "@engineer-actions": ["../../lib/engineer-actions/index.ts"],
-      "@run-directories": ["../../lib/run-directories/index.ts"],
-      "@run-liveness": ["../../lib/run-liveness/index.ts"]
+      "@shared/*": ["./shared/*"]
     }
   },
   "include": [
@@ -50,11 +40,6 @@
     "src/**/*.ts",
     "src/**/*.tsx",
     "vite.config.ts",
-    "../../lib/typedefs/**/*.ts",
-    "../../lib/sqlite/**/*.ts",
-    "../../lib/repository-path/**/*.ts",
-    "../../lib/run-directories/**/*.ts",
-    "../../lib/run-liveness/**/*.ts",
-    "../../lib/engineer-actions/**/*.ts"
+    "../../tools/cross-package/**/*.ts"
   ]
 }

@@ -21,7 +21,10 @@
  */
 
 import { resolve } from 'node:path'
-import { errorMessage, safeParseSettlement } from '../../../../../lib/typedefs'
+import {
+  errorMessage,
+  safeParseSettlement,
+} from '@polyn/pi-crust-core/typedefs'
 import type {
   TEnvelopeBase,
   TRun,

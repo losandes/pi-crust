@@ -1,4 +1,4 @@
-import { isOk, safeParseSettlement } from '@typedefs'
+import { isOk, safeParseSettlement } from '@polyn/pi-crust-core/typedefs'
 
 /**
  * Dependency-free JSON syntax highlighting.

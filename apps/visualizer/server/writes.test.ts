@@ -751,7 +751,7 @@ for (const path of [
     async () => {
       // given
       const { claimRunDirectory, sessionsDirIn } = await import(
-        '../../../lib/run-directories'
+        '@polyn/pi-crust-core/run-directories'
       )
       const root = mkdtempSync(join(tmpdir(), 'visualizer-placement-'))
       const dbPath = join(root, 'crust.db')
@@ -789,7 +789,7 @@ test(
   async () => {
     // given
     const { claimRunDirectory, sessionsDirIn } = await import(
-      '../../../lib/run-directories'
+      '@polyn/pi-crust-core/run-directories'
     )
     const { freshRunId } = await import('./writes')
     const root = mkdtempSync(join(tmpdir(), 'visualizer-mint-'))
@@ -824,7 +824,7 @@ for (const refused of [false, true]) {
     async () => {
       // given
       const { sessionsDirIn, registeredRepositoryPath } = await import(
-        '../../../lib/run-directories'
+        '@polyn/pi-crust-core/run-directories'
       )
       const root = mkdtempSync(join(tmpdir(), 'visualizer-start-placement-'))
       const runtime = join(root, 'runtime')

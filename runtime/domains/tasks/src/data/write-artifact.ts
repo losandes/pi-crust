@@ -6,7 +6,7 @@ import {
   unlinkSync,
   writeFileSync,
 } from 'node:fs'
-import { safeParseSettlement } from '../../../../../lib/typedefs'
+import { safeParseSettlement } from '@polyn/pi-crust-core/typedefs'
 
 export const temporaryArtifactName = (path: string): string =>
   `${path}.${process.pid}.${randomUUID()}.tmp`

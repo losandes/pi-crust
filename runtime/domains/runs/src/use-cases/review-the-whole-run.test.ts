@@ -3,6 +3,11 @@ import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
+import {
+  restoreTerminal,
+  SKIP_INTEGRATION,
+  silenceTerminal,
+} from '@polyn/pi-crust-core/testing'
 import type { TActivityContext, TRun } from '../../../../lib/contracts'
 import {
   buildOutputSchema,
@@ -10,11 +15,6 @@ import {
   reviewOutputSchema,
 } from '../../../../lib/contracts'
 import { runWithTracer } from '../../../../testing/fake-activity'
-import { SKIP_INTEGRATION } from '../../../../testing/integration'
-import {
-  restoreTerminal,
-  silenceTerminal,
-} from '../../../../testing/terminal-capture'
 import type { TAgentPorts } from '../../../activities'
 import { liveAgent, runnableActivities } from '../../../activities'
 import { emptyUsage } from '../../../agents'

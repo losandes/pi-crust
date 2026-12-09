@@ -18,8 +18,11 @@ import {
   startHarnessServer,
   viewportWidths,
 } from '@/lib/testing'
-import { createTracer } from '../../../../../../../runtime/domains/trace'
-import { insertActivityRun } from '../../../../../server/trace-db-fixture.test'
+import {
+  fixtureDbAt,
+  insertActivityRun,
+  insertSession,
+} from '../../../../../server/trace-db-fixture.test'
 
 const waitForAddress = async (
   reader: ReadableStreamDefaultReader<Uint8Array>,
@@ -95,18 +98,27 @@ if (process.argv[2] === 'config') {
   appendFileSync(${JSON.stringify(receipt)}, JSON.stringify(process.argv.slice(1)) + '\\n')
 }`
     writeFileSync(join(runtime, 'cli.ts'), recorder)
-    const tracer = createTracer(db, join(root, 'events.jsonl'))
+    fixtureDbAt(db)
     const runs = ['running', 'waiting', 'failed', 'finished'] as const
     for (const runId of runs) {
-      tracer.sessionStart(runId, 'browser-verification', 'disposable')
-      tracer.sessionWorkspace(runId, root, 'verification')
-      tracer.sessionRequest(
-        runId,
-        '# Verify the controls\n\nKeep every action reachable.',
-      )
-      if (runId === 'waiting') tracer.sessionWaiting(runId)
-      if (runId === 'failed' || runId === 'finished')
-        tracer.sessionFinish(runId, runId === 'finished')
+      insertSession(db, {
+        run_id: runId,
+        status:
+          runId === 'failed'
+            ? 'fail'
+            : runId === 'finished'
+              ? 'success'
+              : runId,
+        engineer: 'browser-verification',
+        lifecycle: 'disposable',
+        request: '# Verify the controls\n\nKeep every action reachable.',
+        started_at: new Date().toISOString(),
+        ...(runId === 'running' ? {} : { ended_at: new Date().toISOString() }),
+        workspace_root: root,
+        branch: 'verification',
+        vcs_root: '',
+        repository_root: '',
+      })
       const directory = join(data, 'sessions', runId)
       mkdirSync(join(directory, 'context_handoff'), { recursive: true })
       writeFileSync(
@@ -371,7 +383,6 @@ if (process.argv[2] === 'config') {
     } finally {
       api.kill()
       await api.exited
-      tracer.close()
       rmSync(root, { recursive: true, force: true })
     }
   },

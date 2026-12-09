@@ -1,6 +1,10 @@
 import { randomBytes } from 'node:crypto'
-import { pidAlive, runLiveness, type TRunLiveness } from '@run-liveness'
-import { openDatabase } from '@sqlite'
+import {
+  pidAlive,
+  runLiveness,
+  type TRunLiveness,
+} from '@polyn/pi-crust-core/run-liveness'
+import { openDatabase } from '@polyn/pi-crust-core/sqlite'
 import type { PiCrustDb } from './db'
 import { NO_WORKING_TREE, runCrust, runWorkingTree, sessionDir } from './writes'
 

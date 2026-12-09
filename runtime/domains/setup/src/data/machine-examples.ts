@@ -11,7 +11,7 @@ import { dirname, join, relative, resolve } from 'node:path'
 import {
   safeParseSettlement,
   type TSettlement,
-} from '../../../../../lib/typedefs'
+} from '@polyn/pi-crust-core/typedefs'
 
 /** Relative file names to base64 contents; undefined means the path is absent. */
 export type TSnapshot = Readonly<Record<string, string>> | undefined

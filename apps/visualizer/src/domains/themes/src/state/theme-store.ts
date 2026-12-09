@@ -10,7 +10,7 @@
  * distinctly from "I picked dark and my system happens to agree".
  */
 
-import { safeParseSettlement, settledOr } from '@typedefs'
+import { safeParseSettlement, settledOr } from '@polyn/pi-crust-core/typedefs'
 
 /** The five built-in themes; machine registrations may add others. */
 export const THEMES = [

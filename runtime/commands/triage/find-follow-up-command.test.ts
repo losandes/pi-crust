@@ -2,9 +2,9 @@ import { expect, test } from 'bun:test'
 import { mkdtempSync, realpathSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { SKIP_INTEGRATION } from '@polyn/pi-crust-core/testing'
 import { createTracer } from '../../domains/trace/index'
 import { activityRunParams, crustConfigSchema } from '../../lib/contracts/index'
-import { SKIP_INTEGRATION } from '../../testing/integration'
 import { findFollowUpCommand } from './find-follow-up-command'
 
 for (const one of [

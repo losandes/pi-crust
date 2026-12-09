@@ -9,8 +9,8 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { createTracer } from '../../../runtime/domains/trace'
 import { integrationTestsEnabled } from '../src/lib/testing'
+import { fixtureDbAt, insertSession } from './trace-db-fixture.test'
 import { NO_RUNTIME, TOKEN_HEADER } from './writes'
 
 const addressOf = async (
@@ -46,12 +46,20 @@ for (const located of [true, false]) {
           `import { appendFileSync } from 'node:fs'; appendFileSync(${JSON.stringify(receipt)}, JSON.stringify({ script: process.argv[1], args: process.argv.slice(2), cwd: process.cwd(), data: process.env.CRUST_DATA_DIR }) + '\\n')`,
         )
       }
-      const tracer = createTracer(db, join(data, 'events.jsonl'))
+      fixtureDbAt(db)
       for (const id of ['failed', 'waiting', 'messages']) {
-        tracer.sessionStart(id, 'tester', 'test')
-        tracer.sessionWorkspace(id, root, 'main', '', root)
-        if (id === 'waiting') tracer.sessionWaiting(id)
-        else tracer.sessionFinish(id, false)
+        insertSession(db, {
+          run_id: id,
+          status: id === 'waiting' ? 'waiting' : 'fail',
+          engineer: 'tester',
+          lifecycle: 'test',
+          started_at: new Date().toISOString(),
+          ended_at: new Date().toISOString(),
+          workspace_root: root,
+          branch: 'main',
+          vcs_root: '',
+          repository_root: root,
+        })
         const directory = join(data, 'sessions', id)
         mkdirSync(directory, { recursive: true })
         writeFileSync(
@@ -63,7 +71,6 @@ for (const located of [true, false]) {
           }),
         )
       }
-      tracer.close()
       mkdirSync(home)
       const { CRUST_HOME: _override, ...baseEnv } = process.env
       const child = Bun.spawn(['bun', join(import.meta.dir, 'index.ts')], {

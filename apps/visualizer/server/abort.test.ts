@@ -1,7 +1,16 @@
 import { expect, test } from 'bun:test'
-import { rmSync } from 'node:fs'
-import { dirname } from 'node:path'
-import { openDatabase } from '@sqlite'
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { openDatabase } from '@polyn/pi-crust-core/sqlite'
+import { SKIP_INTEGRATION } from '@polyn/pi-crust-core/testing'
 import {
   abortRun,
   liveAbortPorts,
@@ -155,6 +164,51 @@ test(
     } finally {
       db.close()
       rmSync(dirname(path), { recursive: true, force: true })
+    }
+  },
+)
+
+test.skipIf(SKIP_INTEGRATION)(
+  [
+    'given a running session and a disposable command installation',
+    'when the live abort port posts for that run',
+    'it should invoke the abort command in the recorded working directory',
+  ].join(', '),
+  async () => {
+    // given
+    const root = mkdtempSync(join(tmpdir(), 'crust-abort-port-'))
+    const home = join(root, 'installation')
+    const receipt = join(root, 'receipt.json')
+    const path = fixtureDbPath()
+    mkdirSync(join(home, 'runtime'), { recursive: true })
+    writeFileSync(
+      join(home, 'runtime/cli.ts'),
+      `import { writeFileSync } from 'node:fs'; writeFileSync(${JSON.stringify(receipt)}, JSON.stringify({ args: process.argv.slice(2), cwd: process.cwd() }))`,
+    )
+    insertSession(path, {
+      run_id: 'one',
+      status: 'running',
+      workspace_root: root,
+    })
+    const db = new PiCrustDb(path)
+    try {
+      // when
+      const ports = liveAbortPorts(db, () => true, {
+        ...process.env,
+        CRUST_HOME: home,
+      })
+      const posted = await ports.post('one', 'tester')
+
+      // then
+      expect(posted.ok).toBe(true)
+      expect(JSON.parse(readFileSync(receipt, 'utf8'))).toEqual({
+        args: ['message', 'one', '--kind', 'abort'],
+        cwd: realpathSync(root),
+      })
+    } finally {
+      db.close()
+      rmSync(dirname(path), { recursive: true, force: true })
+      rmSync(root, { recursive: true, force: true })
     }
   },
 )

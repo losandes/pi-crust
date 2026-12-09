@@ -9,7 +9,7 @@ import {
 } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { join, relative, resolve } from 'node:path'
-import { SKIP_INTEGRATION } from '../../../../testing/integration'
+import { SKIP_INTEGRATION } from '@polyn/pi-crust-core/testing'
 import {
   primaryWorktree,
   resolveConfiguredPath,

@@ -12,15 +12,15 @@ import {
   ENGINEER_ACTION_EVENT,
   freshEngineerAction,
   takePendingEngineerAction,
-} from '../../../../../lib/engineer-actions'
-import { repositoryPathAt } from '../../../../../lib/repository-path'
+} from '@polyn/pi-crust-core/engineer-actions'
+import { repositoryPathAt } from '@polyn/pi-crust-core/repository-path'
 import {
   claimRunDirectory,
   resolveRunDirectory,
   runIdTaken,
   sessionsDirIn,
-} from '../../../../../lib/run-directories'
-import { safeParseSettlement } from '../../../../../lib/typedefs'
+} from '@polyn/pi-crust-core/run-directories'
+import { safeParseSettlement } from '@polyn/pi-crust-core/typedefs'
 import type { TPiCrustConfig, TRun, TRunState } from '../../../../lib/contracts'
 import { TRUST_DEFAULT } from '../../../../lib/contracts'
 import { newId, nowIso, writeText } from '../../../../lib/system'

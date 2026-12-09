@@ -2,15 +2,15 @@ import { expect, test } from 'bun:test'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { createTracer } from '../../domains/trace/index'
-import { packageProgram } from '../../lib/system'
-import { invokeDefinition } from '../../testing/definition-fixture.test'
-import { SHIPPED_CONFIG_DIR } from '../../testing/shipped-layer'
 import {
   restoreTerminal,
   silenceTerminal,
   terminalOutput,
-} from '../../testing/terminal-capture'
+} from '@polyn/pi-crust-core/testing'
+import { createTracer } from '../../domains/trace/index'
+import { packageProgram } from '../../lib/system'
+import { invokeDefinition } from '../../testing/definition-fixture.test'
+import { SHIPPED_CONFIG_DIR } from '../../testing/shipped-layer'
 import { pleaseCommand } from './index'
 
 let lastWarned: readonly string[] = []

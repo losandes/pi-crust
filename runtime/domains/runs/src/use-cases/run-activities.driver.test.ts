@@ -9,6 +9,7 @@ import { expect, test } from 'bun:test'
 import { mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { restoreTerminal, silenceTerminal } from '@polyn/pi-crust-core/testing'
 import type {
   TActivityContext,
   TEnvelopeBase,
@@ -17,10 +18,6 @@ import type {
 } from '../../../../lib/contracts'
 import { crustConfigSchema } from '../../../../lib/contracts'
 import { fakeActivity, runWithTracer } from '../../../../testing/fake-activity'
-import {
-  restoreTerminal,
-  silenceTerminal,
-} from '../../../../testing/terminal-capture'
 import { runUnits } from './run-activities'
 
 const aRun = (): TRun => {

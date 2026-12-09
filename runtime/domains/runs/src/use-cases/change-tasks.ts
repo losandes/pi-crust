@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs'
 import { join, relative, resolve } from 'node:path'
-import { safeParseSettlement } from '../../../../../lib/typedefs'
+import { safeParseSettlement } from '@polyn/pi-crust-core/typedefs'
 import type { TActivity, TActivityRun, TRun } from '../../../../lib/contracts'
 import {
   violationsOf,

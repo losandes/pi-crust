@@ -20,7 +20,7 @@
  * obvious alternative assigns the STRING "undefined".
  */
 
-import type { TSettlement } from '../../../../lib/typedefs'
+import type { TSettlement } from '@polyn/pi-crust-core/typedefs'
 
 export type TEnv = Readonly<Record<string, string | undefined>>
 

@@ -1,8 +1,8 @@
 #!/usr/bin/env bun
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import type { TSettlement } from '@polyn/pi-crust-core/typedefs'
 import { z } from 'zod'
-import type { TSettlement } from '../lib/typedefs'
 import { PACKAGE_ROOT, type TEnv } from '../runtime/lib/system'
 
 export type TReleasePlan = Readonly<{

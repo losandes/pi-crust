@@ -496,8 +496,8 @@ import { spawnSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { SKIP_INTEGRATION } from '@polyn/pi-crust-core/testing'
 import { createTracer } from '../runtime/domains/trace'
-import { SKIP_INTEGRATION } from '../runtime/testing/integration'
 
 test.skipIf(SKIP_INTEGRATION)(
   [

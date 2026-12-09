@@ -1,4 +1,4 @@
-import { settleAsync } from '@typedefs'
+import { settleAsync } from '@polyn/pi-crust-core/typedefs'
 import { useEffect, useRef, useState } from 'react'
 import { renderMarkdown } from '@/lib/markdown'
 import { fetchPrompts, type PromptsResponse } from '../io/fetch-prompts'

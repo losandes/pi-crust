@@ -14,7 +14,10 @@
  * called exactly once, by whoever owns the run.
  */
 
-import { errorMessage, safeParseSettlement } from '../../../../../lib/typedefs'
+import {
+  errorMessage,
+  safeParseSettlement,
+} from '@polyn/pi-crust-core/typedefs'
 import type {
   TActivity,
   TActivityContext,

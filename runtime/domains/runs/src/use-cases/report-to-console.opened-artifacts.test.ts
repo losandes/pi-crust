@@ -2,6 +2,11 @@ import { expect, test } from 'bun:test'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import {
+  restoreTerminal,
+  silenceTerminal,
+  terminalOutput,
+} from '@polyn/pi-crust-core/testing'
 import type { TEventPayload } from '../../../../lib/contracts'
 import {
   activityRunParams,
@@ -9,11 +14,6 @@ import {
   PULL_REQUEST_EVENT,
 } from '../../../../lib/contracts'
 import { plain } from '../../../../lib/terminal'
-import {
-  restoreTerminal,
-  silenceTerminal,
-  terminalOutput,
-} from '../../../../testing/terminal-capture'
 import { createTracer } from '../../../trace'
 import { createConsole } from './report-to-console'
 

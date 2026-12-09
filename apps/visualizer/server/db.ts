@@ -15,9 +15,13 @@
 import { existsSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, isAbsolute, join, resolve } from 'node:path'
-import { sessionsDirIn } from '@run-directories'
-import { pidAlive, runLiveness, type TRunProcess } from '@run-liveness'
-import { openDatabase, type TDatabase } from '@sqlite'
+import { sessionsDirIn } from '@polyn/pi-crust-core/run-directories'
+import {
+  pidAlive,
+  runLiveness,
+  type TRunProcess,
+} from '@polyn/pi-crust-core/run-liveness'
+import { openDatabase, type TDatabase } from '@polyn/pi-crust-core/sqlite'
 import { z } from 'zod'
 import { deriveExhaustedReturns } from '../shared/exhausted-returns.ts'
 import { deriveFailedAttempts } from '../shared/failed-attempts.ts'

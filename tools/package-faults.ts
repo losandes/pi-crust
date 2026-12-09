@@ -1,5 +1,5 @@
+import type { TSettlement } from '@polyn/pi-crust-core/typedefs'
 import { z } from 'zod'
-import type { TSettlement } from '../lib/typedefs'
 import { COMMANDS } from '../runtime/commands'
 
 export const parseArgs = (

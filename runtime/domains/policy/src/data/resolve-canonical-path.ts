@@ -1,6 +1,6 @@
 import { lstatSync, readlinkSync, realpathSync } from 'node:fs'
 import { dirname, isAbsolute, join, parse, sep } from 'node:path'
-import { safeParseSettlement } from '../../../../../lib/typedefs'
+import { safeParseSettlement } from '@polyn/pi-crust-core/typedefs'
 
 /** The path the operating system opens or creates for `absolutePath`. */
 export const resolveCanonicalPath = (absolutePath: string): string => {

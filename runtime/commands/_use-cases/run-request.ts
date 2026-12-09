@@ -3,14 +3,14 @@ import { homedir } from 'node:os'
 import {
   recordedRunDirectories,
   sessionsDirIn,
-} from '../../../lib/run-directories'
+} from '@polyn/pi-crust-core/run-directories'
 import {
   errorMessage,
   fail,
   safeParseSettlement,
   succeed,
   type TSettlement,
-} from '../../../lib/typedefs'
+} from '@polyn/pi-crust-core/typedefs'
 import { loadConfigWithNotes } from '../../domains/config'
 import {
   classifyImportSource,

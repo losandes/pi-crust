@@ -11,20 +11,20 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { parse } from 'smol-toml'
 import {
   resolveRunDirectory,
   sessionsDirIn,
-} from '../../../../../lib/run-directories'
+} from '@polyn/pi-crust-core/run-directories'
+import {
+  restoreTerminal,
+  SKIP_INTEGRATION,
+  silenceTerminal,
+} from '@polyn/pi-crust-core/testing'
+import { parse } from 'smol-toml'
 import type { TStage } from '../../../../lib/contracts'
 import { activityRunParams, planOutputSchema } from '../../../../lib/contracts'
 import { configText, tomlText } from '../../../../testing/config-document'
-import { SKIP_INTEGRATION } from '../../../../testing/integration'
 import { shippedConfig } from '../../../../testing/shipped-layer'
-import {
-  restoreTerminal,
-  silenceTerminal,
-} from '../../../../testing/terminal-capture'
 import type { TAgentPorts } from '../../../activities'
 import { emptyUsage, type TPiRequest } from '../../../agents'
 import { loadConfig } from '../../../config'

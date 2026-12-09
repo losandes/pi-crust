@@ -12,7 +12,7 @@
  */
 
 import { spawn } from 'node:child_process'
-import { errorMessage } from '../../../../lib/typedefs'
+import { errorMessage } from '@polyn/pi-crust-core/typedefs'
 
 export type TCopied = Readonly<{ copied: boolean; how: string }>
 

@@ -4,11 +4,11 @@ import { dirname, join } from 'node:path'
 import {
   resolveRunDirectory,
   sessionsDirIn,
-} from '../../../../../lib/run-directories'
+} from '@polyn/pi-crust-core/run-directories'
+import { SKIP_INTEGRATION } from '@polyn/pi-crust-core/testing'
 import type { TDecision, TRun } from '../../../../lib/contracts'
 import { EXIT, pullRequestOutput, type TStage } from '../../../../lib/contracts'
 import { configText } from '../../../../testing/config-document'
-import { SKIP_INTEGRATION } from '../../../../testing/integration'
 import type { TDeliveryPorts } from '../../../activities'
 import { appendSteering } from '../../../agents'
 import { developerNote } from '../../../handoff'

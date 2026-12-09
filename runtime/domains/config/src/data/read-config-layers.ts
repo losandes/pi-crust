@@ -1,11 +1,11 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
-import { parse } from 'smol-toml'
-import { z } from 'zod'
 import {
   safeParseSettlement,
   type TSettlement,
-} from '../../../../../lib/typedefs'
+} from '@polyn/pi-crust-core/typedefs'
+import { parse } from 'smol-toml'
+import { z } from 'zod'
 import { DEFAULT_CONFIG_PATH } from '../../../../lib/contracts'
 import {
   machineConfigDir,

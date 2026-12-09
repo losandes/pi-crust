@@ -26,7 +26,7 @@ The default trace lives at `~/.pi-crust/data/crust.db`, alongside repository-gro
 
 ## Where a run's files are
 
-New runs live at `<data-dir>/sessions/<repository path>/<run-id>/`. The shared `lib/repository-path` package derives the repository path from the `origin` remote URL using these steps:
+New runs live at `<data-dir>/sessions/<repository path>/<run-id>/`. The shared `@polyn/pi-crust-core/repository-path` entry derives the repository path from the `origin` remote URL using these steps:
 
 1. Trim surrounding whitespace.
 2. Find the path part: for a URL matching `^[A-Za-z][A-Za-z0-9+.-]*://`, take everything after the first `/` following `://`; a `file` scheme (case-insensitive), or no such slash, gives no result. Otherwise, if it contains a `:` before the first `/` (or contains a `:` and no `/`), take everything after that colon. Other values are filesystem locations and give no result.

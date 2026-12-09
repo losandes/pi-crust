@@ -2,12 +2,9 @@ import { expect, test } from 'bun:test'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { restoreTerminal, silenceTerminal } from '@polyn/pi-crust-core/testing'
 import type { TRun } from '../../../../lib/contracts'
 import { crustConfigSchema } from '../../../../lib/contracts'
-import {
-  restoreTerminal,
-  silenceTerminal,
-} from '../../../../testing/terminal-capture'
 import { RUN_START, recordRunStart } from '../../../policy'
 import { createTracer } from '../../../trace'
 import { createRun } from './create-run'

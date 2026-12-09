@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { openDatabase } from '../../../lib/sqlite'
+import { openDatabase } from '@polyn/pi-crust-core/sqlite'
 import {
   STEERING_EVENT,
   type TRunEndStatus,

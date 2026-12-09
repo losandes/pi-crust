@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process'
 import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { SKIP_INTEGRATION } from '../runtime/testing/integration'
+import { SKIP_INTEGRATION } from '@polyn/pi-crust-core/testing'
 import {
   citations,
   findingsFor,

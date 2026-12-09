@@ -3,9 +3,9 @@ import { execFileSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { SKIP_INTEGRATION } from '@polyn/pi-crust-core/testing'
 import type { TRun } from '../../../../lib/contracts'
 import { changeCapture } from '../../../../lib/contracts'
-import { SKIP_INTEGRATION } from '../../../../testing/integration'
 import { captureChanges, DIFF_FILENAME, resolveBase } from './capture-changes'
 
 const git = (cwd: string, ...args: readonly string[]): string =>

@@ -3,7 +3,7 @@ import { expect, test } from 'bun:test'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { DIED_REASON } from '../../../../../lib/run-liveness'
+import { DIED_REASON } from '@polyn/pi-crust-core/run-liveness'
 import type {
   TActivityRun,
   TActivityRunStatus,

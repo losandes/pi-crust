@@ -1,15 +1,15 @@
 import { expect, test } from 'bun:test'
 import { writeFileSync } from 'node:fs'
+import {
+  restoreTerminal,
+  silenceTerminal,
+  terminalOutput,
+} from '@polyn/pi-crust-core/testing'
 import { configProvenance } from '../../domains/config'
 import { plain } from '../../lib/terminal'
 import { configText } from '../../testing/config-document'
 import { configurationFixture } from '../../testing/definition-fixture.test'
 import { runDefinition } from '../../testing/run-command'
-import {
-  restoreTerminal,
-  silenceTerminal,
-  terminalOutput,
-} from '../../testing/terminal-capture'
 import command from './index'
 
 for (const json of [false, true]) {

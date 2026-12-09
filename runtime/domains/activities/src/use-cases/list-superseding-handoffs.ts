@@ -1,5 +1,5 @@
 import { relative, resolve } from 'node:path'
-import { safeParseSettlement, settledOr } from '../../../../../lib/typedefs'
+import { safeParseSettlement, settledOr } from '@polyn/pi-crust-core/typedefs'
 import type {
   TActivityConfig,
   TPlannerConfig,

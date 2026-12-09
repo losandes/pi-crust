@@ -1,5 +1,5 @@
 import { join, resolve } from 'node:path'
-import { fail, succeed, type TSettlement } from '../../../../../lib/typedefs'
+import { fail, succeed, type TSettlement } from '@polyn/pi-crust-core/typedefs'
 import type { TSessionName } from '../typedefs/work-source'
 
 export const CRUST_SESSION_ID = /^crust-[A-Za-z0-9._-]+-[0-9a-f]{4}$/

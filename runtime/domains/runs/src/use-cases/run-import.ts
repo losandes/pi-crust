@@ -1,4 +1,4 @@
-import { sessionsDirIn } from '../../../../../lib/run-directories'
+import { sessionsDirIn } from '@polyn/pi-crust-core/run-directories'
 import {
   activityRunParams,
   IMPORT_NAME,

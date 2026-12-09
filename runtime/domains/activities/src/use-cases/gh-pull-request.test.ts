@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { SKIP_INTEGRATION } from '@polyn/pi-crust-core/testing'
 import type {
   TActivityContext,
   TActivityOptions,
@@ -19,7 +20,6 @@ import {
 } from '../../../../lib/contracts'
 import { ensureDir, readText, writeText } from '../../../../lib/system'
 import { runWithTracer } from '../../../../testing/fake-activity'
-import { SKIP_INTEGRATION } from '../../../../testing/integration'
 import { emptyUsage, render, type TPiRequest } from '../../../agents'
 import { createTracer } from '../../../trace'
 import type { TAgentPorts } from './execute-agent'

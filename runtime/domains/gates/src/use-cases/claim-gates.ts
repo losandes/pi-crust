@@ -8,7 +8,7 @@
  */
 
 import { isAbsolute, join } from 'node:path'
-import { safeParseSettlement } from '../../../../../lib/typedefs'
+import { safeParseSettlement } from '@polyn/pi-crust-core/typedefs'
 import type {
   TEnvelopeBase,
   TGate,

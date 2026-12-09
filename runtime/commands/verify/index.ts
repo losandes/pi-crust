@@ -7,7 +7,7 @@ import { resolveConfigPath } from '../_use-cases/resolve-config-path'
 /** Evaluate change tasks without starting a run, agent or trace. */
 
 import { basename, join, relative, resolve } from 'node:path'
-import { errorMessage, settleAsync } from '../../../lib/typedefs/index'
+import { errorMessage, settleAsync } from '@polyn/pi-crust-core/typedefs'
 import { loadConfig } from '../../domains/config/index'
 import {
   liveTaskPorts,

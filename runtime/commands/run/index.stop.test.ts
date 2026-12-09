@@ -3,11 +3,11 @@ import { spawn } from 'node:child_process'
 import { readFileSync, realpathSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
-import { resolveRunDirectory } from '../../../lib/run-directories'
-import { openDatabase } from '../../../lib/sqlite/index'
-import { safeParseSettlement } from '../../../lib/typedefs/index'
+import { resolveRunDirectory } from '@polyn/pi-crust-core/run-directories'
+import { openDatabase } from '@polyn/pi-crust-core/sqlite'
+import { SKIP_INTEGRATION } from '@polyn/pi-crust-core/testing'
+import { safeParseSettlement } from '@polyn/pi-crust-core/typedefs'
 import { readRunState, resolveTraceListing } from '../../domains/trace/index'
-import { SKIP_INTEGRATION } from '../../testing/integration'
 import {
   alive,
   processRows,

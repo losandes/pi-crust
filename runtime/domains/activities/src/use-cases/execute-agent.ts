@@ -6,12 +6,12 @@
  */
 
 import { join, resolve } from 'node:path'
-import type { TSettlement } from '../../../../../lib/typedefs'
+import type { TSettlement } from '@polyn/pi-crust-core/typedefs'
 import {
   errorMessage,
   safeParseSettlement,
   settledOr,
-} from '../../../../../lib/typedefs'
+} from '@polyn/pi-crust-core/typedefs'
 import type {
   TActivityRun,
   TActivityRunHandle,

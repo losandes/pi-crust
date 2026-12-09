@@ -13,8 +13,8 @@ import {
   claimRunDirectory,
   resolveRunDirectory,
   sessionsDirIn,
-} from '../../../lib/run-directories/index'
-import type { TSettlement } from '../../../lib/typedefs/index'
+} from '@polyn/pi-crust-core/run-directories'
+import type { TSettlement } from '@polyn/pi-crust-core/typedefs'
 import { renderUsage } from '../_args/render-usage'
 import command from './index'
 

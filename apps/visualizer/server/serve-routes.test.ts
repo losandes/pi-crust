@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { SKIP_INTEGRATION } from '../../../runtime/testing/integration'
+import { SKIP_INTEGRATION } from '@polyn/pi-crust-core/testing'
 import { matchRoute, serveRoutes, type TRoutes } from './serve-routes'
 
 const handler = () => new Response('matched')
