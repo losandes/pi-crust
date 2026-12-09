@@ -3,18 +3,14 @@
  * make-config — generate the repository's commented pi-crust.toml template.
  *
  * Usage:
- *     bun <pi-crust>/scripts/make-config.ts [--force]
+ *     bun <pi-crust>/runtime/domains/setup/src/use-cases/make-config.ts [--force]
  */
 
 import { copyFileSync, existsSync, mkdirSync } from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
+import { dirname, join } from 'node:path'
+import { PACKAGE_ROOT } from '../../../../lib/system'
 
-const TEMPLATE = resolve(
-  dirname(new URL(import.meta.url).pathname),
-  '..',
-  'templates',
-  'project/pi-crust.toml',
-)
+const TEMPLATE = join(PACKAGE_ROOT, 'templates', 'project/pi-crust.toml')
 
 export type TMakeConfigDeps = Readonly<{
   root: string

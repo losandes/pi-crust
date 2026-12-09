@@ -3,7 +3,7 @@
 Generate the repository's `pi-crust.toml`:
 
 ```bash
-bun <pi-crust>/scripts/make-config.ts
+bun <pi-crust>/runtime/domains/setup/src/use-cases/make-config.ts
 ```
 
 Run from the target repository root. The command copies the comment-only template, with inactive example tasks and no runnable commands. It refuses an existing file unless explicitly given `--force`. Preserve existing settings before using that option. The installer never replaces an existing repository TOML file, even with its refresh flag.

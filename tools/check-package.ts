@@ -18,10 +18,10 @@ import { createConnection, createServer } from 'node:net'
 import { networkInterfaces, tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { z } from 'zod'
+import { readSnapshot, snapshotFaults } from '../runtime/domains/setup'
 import { createTracer } from '../runtime/domains/trace'
 import { machineConfigDir, PACKAGE_ROOT } from '../runtime/lib/system'
 import { installFaults } from './install-faults'
-import { readSnapshot, snapshotFaults } from './machine-examples'
 import {
   archiveFaults,
   externalIPv4,

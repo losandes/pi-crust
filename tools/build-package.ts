@@ -148,7 +148,7 @@ export const main = async (argv: readonly string[]): Promise<number> => {
     (argv.length !== 2 || argv[0] !== '--out' || !argv[1])
   ) {
     process.stderr.write(
-      'usage: bun scripts/build-package.ts [--out <directory>]\n',
+      'usage: bun tools/build-package.ts [--out <directory>]\n',
     )
     return 2
   }

@@ -20,7 +20,7 @@ export const parseArgs = (
     return {
       status: 'error',
       error: new Error(
-        'usage: bun scripts/check-package.ts --archive <path.tgz> --node-bin <directory holding node and npm>',
+        'usage: bun tools/check-package.ts --archive <path.tgz> --node-bin <directory holding node and npm>',
       ),
     }
   }

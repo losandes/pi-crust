@@ -63,7 +63,7 @@ MODE = { default = "{{ env.NODE_ENV }}" }
 [tasks."test:be"]
 env = { BUNTAP_REPORTER = "nyan" }
 usage = 'flag "--coverage" help="collect coverage"'
-run = 'bunx bunt lib runtime scripts {% if usage.coverage %}--coverage{% endif %} --parallel --timeout=15000 | bunx buntap'
+run = 'bunx bunt lib runtime tools {% if usage.coverage %}--coverage{% endif %} --parallel --timeout=15000 | bunx buntap'
 
 # Runs frontend tests
 [tasks."test:fe"]
@@ -75,7 +75,7 @@ run = 'bunx bunt apps/visualizer {% if usage.coverage %}--coverage{% endif %} --
 [tasks.test]
 env = { BUNTAP_REPORTER = "nyan" }
 usage = 'flag "--coverage" help="collect coverage"'
-run = 'bunx bunt apps/visualizer lib runtime scripts {% if usage.coverage %}--coverage{% endif %} --parallel --timeout=15000 | bunx buntap'
+run = 'bunx bunt apps/visualizer lib runtime tools {% if usage.coverage %}--coverage{% endif %} --parallel --timeout=15000 | bunx buntap'
 
 # Runs the tests with coverage for both backend and frontend
 # Enahances the coverage output via buntap, so the agent receives what it needs
@@ -83,12 +83,12 @@ run = 'bunx bunt apps/visualizer lib runtime scripts {% if usage.coverage %}--co
 # Bound integration workers: browser/Vite and subprocess fixtures share host resources.
 [tasks."test:agent"]
 env = { RUN_INTEGRATION_TESTS = "true", CLAUDECODE = "1" }
-run = "bunx bunt apps/visualizer lib runtime scripts --coverage --parallel=4 --timeout=15000 | bunx buntap --agent --no-color"
+run = "bunx bunt apps/visualizer lib runtime tools --coverage --parallel=4 --timeout=15000 | bunx buntap --agent --no-color"
 
 # CI tests use buntap instead of bunt/buntap
 [tasks."test:raw"]
 env = { RUN_INTEGRATION_TESTS = "true", CLAUDECODE = "1" }
-run = "bun test apps/visualizer lib runtime scripts --coverage --parallel=4 --timeout=15000"
+run = "bun test apps/visualizer lib runtime tools --coverage --parallel=4 --timeout=15000"
 
 # --- BUILD --------------------------------------------------------------------
 
@@ -96,14 +96,14 @@ run = "bun test apps/visualizer lib runtime scripts --coverage --parallel=4 --ti
 run = "bun run --cwd apps/visualizer build"
 
 [tasks."build:package"]
-run = "bun scripts/build-package.ts"
+run = "bun tools/build-package.ts"
 
 # --- LINTING ------------------------------------------------------------------
 
 # Lints the project files
 # Add `--fix` to automatically fix linting issues
 [tasks.lint]
-run = "bunx biome check apps lib runtime scripts templates"
+run = "bunx biome check apps lib runtime tools templates"
 
 [tasks.lintmd]
 run = "bash .claude/skills/markdown-authoring/scripts/check-markdown.sh --all"
@@ -114,7 +114,7 @@ run = "bash .claude/skills/markdown-authoring/scripts/check-markdown.sh --all"
 run = "bun x tsc --noEmit -p runtime"
 
 [tasks."typecheck:harness"]
-run = "bun scripts/typecheck-harness.ts"
+run = "bun tools/typecheck-harness.ts"
 
 [tasks."typecheck:visualizer"]
 run = "bun x tsc --noEmit -p apps/visualizer"
@@ -129,7 +129,7 @@ run = [
 # --- CHECK --------------------------------------------------------------------
 
 [tasks."check:install"]
-run = "bun scripts/check-install.ts"
+run = "bun tools/check-install.ts"
 
 [tasks.check]
 run = [

@@ -45,7 +45,7 @@ The [configuration reference](../references/config.md#layers-and-precedence) def
 crust update
 ```
 
-`crust update` repeats repository setup only, never asks questions or sets up the machine level, and keeps the example environment file current. It preserves an existing `pi-crust.toml` and removing only the retired runtime paths in the [installer's `ORPHANED` list](../scripts/install.ts). `crust init --refresh` behaves exactly as `crust init`, including machine-level setup. `--refresh` is accepted for compatibility; `--force` is its deprecated alias through 0.1.x, scheduled for removal in 0.2.0. For older installations, follow [configuration migration](../references/config.md#configuration-that-is-no-longer-read); keep execution history intact.
+`crust update` repeats repository setup only, never asks questions or sets up the machine level, and keeps the example environment file current. It preserves an existing `pi-crust.toml` and removing only the retired runtime paths in the [installer's `ORPHANED` list](../runtime/domains/setup/src/use-cases/install.ts). `crust init --refresh` behaves exactly as `crust init`, including machine-level setup. `--refresh` is accepted for compatibility; `--force` is its deprecated alias through 0.1.x, scheduled for removal in 0.2.0. For older installations, follow [configuration migration](../references/config.md#configuration-that-is-no-longer-read); keep execution history intact.
 
 To generate the repository file separately, use `make-config.ts`. Unlike the installer, that command's explicit `--force` replaces the one TOML file; review and preserve existing contents first.
 

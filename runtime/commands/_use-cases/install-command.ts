@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { main } from '../../../scripts/install'
+import { install } from '../../domains/setup'
 import type { TEnv } from '../../lib/system'
 import { defineArgs } from '../_args/arg-specs'
 import { defineCommand } from '../_args/command'
@@ -74,7 +74,7 @@ export const installCommand =
       ...META[kind],
       args: defineArgs(kind === 'update' ? {} : initArgs),
       handler: (ports) => (args) =>
-        main({
+        install({
           root: ports.cwd,
           env: ports.env,
           templates: deps.templates,

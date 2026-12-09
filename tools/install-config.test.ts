@@ -13,9 +13,9 @@ import {
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { parse } from 'smol-toml'
+import { readSnapshot } from '../runtime/domains/setup'
 import { SKIP_INTEGRATION } from '../runtime/testing/integration'
 import { FRESH_INSTALL_FILES, installFaults } from './install-faults'
-import { readSnapshot } from './machine-examples'
 
 const MODES = [[], ['--refresh'], ['--force']] as const
 const put = (path: string, text: string): void => {
@@ -57,17 +57,24 @@ const fixture = () => {
         },
       ),
     make: (...args: readonly string[]) =>
-      spawnSync('bun', [join(home, 'scripts/make-config.ts'), ...args], {
-        cwd: root,
-        env: {
-          ...process.env,
-          CRUST_HOME: '',
-          HOME: userHome,
-          CRUST_MACHINE_CONFIG: '',
-          CRUST_SKIP_MACHINE_CONFIG: '',
+      spawnSync(
+        'bun',
+        [
+          join(home, 'runtime/domains/setup/src/use-cases/make-config.ts'),
+          ...args,
+        ],
+        {
+          cwd: root,
+          env: {
+            ...process.env,
+            CRUST_HOME: '',
+            HOME: userHome,
+            CRUST_MACHINE_CONFIG: '',
+            CRUST_SKIP_MACHINE_CONFIG: '',
+          },
+          encoding: 'utf8',
         },
-        encoding: 'utf8',
-      }),
+      ),
     [Symbol.dispose]: () => rmSync(scratch, { recursive: true, force: true }),
   }
 }

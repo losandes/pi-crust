@@ -4,7 +4,7 @@
  * this machine actually runs.
  *
  * Usage:
- *     bun <pi-crust>/scripts/typecheck-harness.ts
+ *     bun <pi-crust>/tools/typecheck-harness.ts
  *
  * The extensions in that directory import `@earendil-works/*` and `typebox`,
  * which the pi host supplies to an extension at run time. They are not
