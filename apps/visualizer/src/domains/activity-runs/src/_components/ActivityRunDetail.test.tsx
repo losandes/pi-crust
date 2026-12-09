@@ -196,6 +196,162 @@ const propsFor = (
   ...overrides,
 })
 
+const mixedEvents = (row: Readonly<ActivityRun>): EventRow[] => [
+  event(row, 1, { type: 'agent_start', name: 'builder' }),
+  event(row, 2, { type: 'activity_run_start', name: 'build' }),
+  event(row, 3, { type: 'handoff', name: 'plan.md' }),
+  event(row, 4, { type: 'gate_pass', name: 'source-check' }),
+  event(row, 5, { type: 'log', name: 'progress note' }),
+  event(row, 6, { type: JSON.parse('null'), name: 'untyped' }),
+  event(row, 7, {
+    type: 'tool_call',
+    name: 'read: plan.md',
+    payload_json: JSON.stringify({
+      tool: 'read',
+      args: { file_path: 'plan.md' },
+      ok: true,
+    }),
+  }),
+  event(row, 8, {
+    type: 'tool_call',
+    name: 'read: notes.md',
+    payload_json: JSON.stringify({
+      tool: 'read',
+      args: { file_path: 'notes.md' },
+    }),
+  }),
+  event(row, 9, {
+    type: 'tool_call',
+    name: 'legacy-tool',
+    payload_json: '"legacy tool payload"',
+  }),
+  event(row, 10, {
+    type: 'tool_call',
+    name: 'bash: verify-retention',
+    payload_json: JSON.stringify({
+      tool: 'bash',
+      args: { command: 'verify-retention' },
+      result_snippet: 'exit status 1',
+      ok: false,
+    }),
+  }),
+  event(row, 11, { type: 'error', name: 'agent crashed' }),
+  event(row, 12, { type: 'gate_fail', name: 'plan-review' }),
+  event(row, 13, { type: 'agent_end', name: 'builder' }),
+  event(row, 14, { type: 'activity_run_end', name: 'build' }),
+]
+
+test(
+  [
+    'given an Activity Run whose events include failures and non-failures',
+    'when opening its events tab',
+    'it should colour red only the summaries of the rows that record a failure',
+  ].join(', '),
+  async () => {
+    // given
+    const row = activity('detail-event-colours', {
+      kind: 'code',
+      owner: 'quality',
+    })
+    const events = mixedEvents(row)
+    await using api = await serveApi({
+      [`GET /api/sessions/${row.run_id}/handoff`]: reply([]),
+    })
+    await using mounted = await mount(propsFor(row, { events }), api.url)
+
+    // when
+    await click(tab(mounted.container, 'events'))
+    const eventList = element(
+      mounted.container,
+      '[data-testid="activity-run-events"]',
+    )
+    const rows = Array.from(
+      eventList.querySelectorAll<HTMLButtonElement>('button'),
+    )
+    const actual = rows.map((rowButton, index) => ({
+      name: events[index]?.name,
+      colour: Array.from(
+        element(rowButton, '[data-testid="event-summary"]').classList,
+      ).filter((name) => name.startsWith('text-')),
+    }))
+    const expected = [
+      { name: 'builder', colour: [] },
+      { name: 'build', colour: [] },
+      { name: 'plan.md', colour: [] },
+      { name: 'source-check', colour: [] },
+      { name: 'progress note', colour: [] },
+      { name: 'untyped', colour: [] },
+      { name: 'read: plan.md', colour: [] },
+      { name: 'read: notes.md', colour: [] },
+      { name: 'legacy-tool', colour: [] },
+      { name: 'bash: verify-retention', colour: ['text-red'] },
+      { name: 'agent crashed', colour: ['text-red'] },
+      { name: 'plan-review', colour: ['text-red'] },
+      { name: 'builder', colour: [] },
+      { name: 'build', colour: [] },
+    ]
+
+    // then
+    expect(rows).toHaveLength(events.length)
+    expect(actual).toEqual(expected)
+  },
+)
+
+test(
+  [
+    'given an Activity Run whose events include failures and non-failures',
+    'when expanding each row whose summary is red',
+    'it should find the type column naming a failure or the tool call marked failed',
+  ].join(', '),
+  async () => {
+    // given
+    const row = activity('detail-event-failure-words', {
+      kind: 'code',
+      owner: 'quality',
+    })
+    const events = mixedEvents(row)
+    await using api = await serveApi({
+      [`GET /api/sessions/${row.run_id}/handoff`]: reply([]),
+    })
+    await using mounted = await mount(propsFor(row, { events }), api.url)
+
+    // when
+    await click(tab(mounted.container, 'events'))
+    const eventList = element(
+      mounted.container,
+      '[data-testid="activity-run-events"]',
+    )
+    const rows = Array.from(
+      eventList.querySelectorAll<HTMLButtonElement>('button'),
+    )
+    const redRows = rows
+      .map((rowButton, index) => ({
+        rowButton,
+        type: events[index]?.type ?? '',
+      }))
+      .filter(({ rowButton }) =>
+        element(rowButton, '[data-testid="event-summary"]').classList.contains(
+          'text-red',
+        ),
+      )
+    for (const { rowButton } of redRows) await click(rowButton)
+    const actual = redRows.map(({ rowButton, type }) => ({
+      type,
+      typeShown: rowButton.textContent?.includes(type) ?? false,
+      markedFailed:
+        rowButton.parentElement?.textContent?.includes('failed') ?? false,
+    }))
+    const expected = [
+      { type: 'tool_call', typeShown: true, markedFailed: true },
+      { type: 'error', typeShown: true, markedFailed: false },
+      { type: 'gate_fail', typeShown: true, markedFailed: false },
+    ]
+
+    // then
+    expect(actual).toEqual(expected)
+  },
+)
+
 test([
   'given an agent Activity Run with everything recorded',
   'when inspecting its tabs and sending a question',
