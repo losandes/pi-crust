@@ -14,7 +14,7 @@
     "typecheck": "mise run typecheck"
   },
   "packageManager": "bun@1.4.4",
-  "workspaces": ["packages/core", "packages/crust"],
+  "workspaces": ["packages/core", "packages/crust", "packages/skills"],
   "devDependencies": {
     "@biomejs/biome": "2.6.4",
     "@polyn/pi-crust-core": "workspace:*",

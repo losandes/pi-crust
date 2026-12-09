@@ -16,8 +16,6 @@
  * number must be within the file. A cited file with uncommitted changes is a
  * warning. Paths resolve against the repository the command runs in, not the
  * one holding this script.
- *
- * See cookbooks/prompt_from_session.md.
  */
 
 import { spawnSync } from 'node:child_process'

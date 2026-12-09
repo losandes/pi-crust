@@ -177,7 +177,7 @@ Activities, Planners, terminal entries and lifecycles are listed by the first la
 
 ### The engine step `import`
 
-`import` is reserved for the engine, not an Activity, alias, model or prompt. A Lifecycle that names `import` is refused: remove it and use `--import <source>` when starting the run. The engine inserts one import before the first Activity when that repeatable option names an issue, markdown document, earlier run or pi conversation (session id or `.jsonl` path). Only one conversation is allowed, and the first executing Activity must be a serial pi agent to branch from it. See [Importing referenced work](https://github.com/losandes/pi-crust/blob/main/references/handoff.md#importing-referenced-work).
+`import` is reserved for the engine, not an Activity, alias, model or prompt. A Lifecycle that names `import` is refused: remove it and use `--import <source>` when starting the run. The engine inserts one import before the first Activity when that repeatable option names an issue, markdown document, earlier run or pi conversation (session id or `.jsonl` path). Only one conversation is allowed, and the first executing Activity must be a serial pi agent to branch from it. See [Importing referenced work](https://github.com/losandes/pi-crust/blob/main/docs/handoff.md#importing-referenced-work).
 
 ## Output checks
 
@@ -279,7 +279,7 @@ To keep one repository's data in its main clone, set `[defaults] data_dir = "{pr
 
 When using this directory, add `.pi-crust/data/` to the repository's `.gitignore` before the first run to keep the trace database and session files out of Git.
 
-`CRUST_DATA_DIR` moves the database and session directories together. `CRUST_DB` selects only the store a reading command opens. See [Choose Where Run Data Lives](https://github.com/losandes/pi-crust/blob/main/cookbooks/centralize_worktree_data.md).
+`CRUST_DATA_DIR` moves the database and session directories together. `CRUST_DB` selects only the store a reading command opens. See [Choose Where Run Data Lives](https://github.com/losandes/pi-crust/blob/main/docs/choose-where-run-data-lives.md).
 
 ## Thinking levels
 
@@ -491,4 +491,4 @@ The files under the CLI package directory's `templates/machine/config/` are docu
 
 The repository template is `templates/project/pi-crust.toml` relative to the CLI package directory. Its task tables are commented out; uncomment one only after replacing its command with the repository's own. Both `crust init` and repository-only `crust update` keep the template-owned `.env.pi-crust.example` byte-identical to the shipped example, replacing a differing copy. Copy relevant variables into `.env` or `.env.local`; the example itself is never loaded.
 
-For setup, refresh flags and preservation guarantees, see [Install](https://github.com/losandes/pi-crust/blob/main/cookbooks/install.md).
+For setup, refresh flags and preservation guarantees, see [Install](https://github.com/losandes/pi-crust/blob/main/docs/install.md).

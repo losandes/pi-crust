@@ -8,7 +8,7 @@ Context: Skill design
 
 accepted
 
-Accepted target for the restructure. S0 records the interface and boundaries; later stages author, evaluate and publish the package. No adapter or skill migration is implemented by this record.
+Accepted target for the restructure. S0 records the interface and boundaries; later stages author, evaluate and publish the package. No adapter or skill migration is implemented by this record. S5 authored the package, and S11 removed the root skill it replaces.
 
 ## Decision
 
@@ -58,7 +58,7 @@ Distinguish the developer session's host adapter from the in-run coding-agent in
 
 ## Context
 
-The existing root `SKILL.md` already routes to cookbooks but assumes the skill directory is also the runtime package. Its package command table invokes contributor scripts by path, and its observation guidance permits direct database reads. Moving it unchanged would preserve those installation assumptions and teach developers operations other than the public CLI.
+The former root `SKILL.md` routed to cookbooks but assumed the skill directory was also the runtime package. Its package command table invoked contributor scripts by path, and its observation guidance permitted direct database reads. Moving it unchanged would have preserved those installation assumptions and taught developers operations other than the public CLI.
 
 The desired adoption path is assistance that also teaches independent CLI use. A single intent-oriented skill avoids making developers learn the lifecycle taxonomy first. A `/crust` convenience command resembles the terminal interface without making that Pi-specific spelling a portability requirement.
 

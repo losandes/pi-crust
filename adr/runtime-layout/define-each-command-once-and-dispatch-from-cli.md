@@ -43,7 +43,7 @@ The package finds its own files from the nearest ancestor of its executing modul
 
 Under Node, environment files are read only by the ancestor-directory rule above. In a clone, bun additionally performs its implicit loading of `.env`, `.env.<NODE_ENV>` and `.env.local` from each process's working directory.
 
-`crust` is the command people type, and every command pi-crust prints or documents is written `crust <command>`. Repository setup follows the [install cookbook](../../cookbooks/install.md).
+`crust` is the command people type, and every command pi-crust prints or documents is written `crust <command>`. Repository setup follows the [install cookbook](../../docs/install.md).
 
 Logic a test or a second command needs to import belongs in the capability domain and is exposed through that domain's index. Shared argument parsing, help and menus belong in `domains/cli/`; composing capabilities into a process entry point does not. Commands read process inputs, compose domain calls, print and return an exit code.
 

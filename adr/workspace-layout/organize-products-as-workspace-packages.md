@@ -8,7 +8,7 @@ Context: Workspace layout
 
 accepted
 
-S3 moved the CLI, visualizer, templates and configuration reference to the package paths below. The root `docs/` row and removal of the root skill and documentation locations remain for S11.
+S3 moved the CLI, visualizer, templates and configuration reference to the package paths below. S11 created the root `docs/` row's directory, removed the root skill, cookbooks and references, and made `packages/skills` a workspace member.
 
 Supersedes the placement and package-root clauses in [Run command definitions in one process](../runtime-layout/define-each-command-as-one-definition-and-run-it-in-process.md). Its execution contract is retained as described below. Earlier superseded runtime-layout records remain historical; their paths are not migration instructions.
 
@@ -68,6 +68,6 @@ Keeping the runtime at the root while putting only the skill under `packages/` w
 
 The restructure changes many paths but not run orchestration. Private workspace dependencies need declared exports and must be bundled or copied into the checked archives; a published artifact cannot rely on unpublished workspace links. Core extraction must avoid circular dependencies and leave product-specific behavior in its owner.
 
-S1 separates runtime capabilities from repository tools, S2 extracts shared code, and S3 performs the workspace move. S5 may author the new skill package in parallel as new files only. S11 removes the old user skill and documentation locations and connects the new package after the CLI discovery commands and workspace layout are available. S1, S2, S3 and S5 are delivered; the remaining stages retain their rollout boundaries.
+S1 separates runtime capabilities from repository tools, S2 extracts shared code, and S3 performs the workspace move. S5 may author the new skill package in parallel as new files only. S11 removed the old user skill and documentation locations and connected the new package once the CLI discovery commands and workspace layout were available. S1, S2, S3, S5 and S11 are delivered; the remaining stages retain their rollout boundaries.
 
-S3 removed the former source locations and updated the instructions that refer to them. The root skill, cookbooks and remaining references stay until S11. Reconsider package boundaries if a consumer needs independent deployment or release of a presently private capability; deployment alone does not justify reintroducing an `apps/` directory.
+S3 removed the former source locations and updated the instructions that refer to them. S11 removed the root skill and its cookbooks, and moved the remaining references, the runtime-extension guidance and the images to `docs/`. Reconsider package boundaries if a consumer needs independent deployment or release of a presently private capability; deployment alone does not justify reintroducing an `apps/` directory.

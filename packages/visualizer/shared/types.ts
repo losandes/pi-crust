@@ -2,7 +2,7 @@
  * Types shared by the read-only server and the Vue client.
  *
  * Every interface mirrors a table in crust.db one-for-one (see
- * references/observability.md). Nothing here is derived state: activityRun durations,
+ * docs/observability.md). Nothing here is derived state: activityRun durations,
  * session progress and lane layout are computed in the UI, never stored.
  */
 

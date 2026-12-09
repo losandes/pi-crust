@@ -53,13 +53,13 @@ reviewOutputSchema = envelopeBaseSchema.extend({
 })
 ```
 
-`commit_message` defaults to empty, so a git activity run consuming it always needs a fallback — see `cookbooks/create_lifecycle.md`.
+`commit_message` defaults to empty, so a git activity run consuming it always needs a fallback.
 
 **Each `commit_message` describes its own agent's work product, never the next one's**: `planOutput`'s covers the spec file and `buildOutput`'s the code. A chain that commits once can use whichever fits; a chain that commits more than once needs both, and reusing one agent's sentence for another's diff is how a commit log starts lying.
 
 There is no test output type: running the repository's checks is a `kind: 'code'` activity run, and its `TQualityResult` reaches the next agent as a `VerifyOutput` built by `verificationEnvelope`.
 
-The envelope is a **manifest of claims**. Gates verify those claims after the fact — declared artifacts exist and are non-empty, declared changes appear in the diff, declared tests actually pass. See `cookbooks/update_modules.md`.
+The envelope is a **manifest of claims**. Gates verify those claims after the fact — declared artifacts exist and are non-empty, declared changes appear in the diff, declared tests actually pass. See [Adding a gate](update-modules.md#adding-a-gate).
 
 ## The typed-output rule
 

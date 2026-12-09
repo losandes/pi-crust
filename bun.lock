@@ -21,7 +21,7 @@
     },
     "packages/crust": {
       "name": "@polyn/pi-crust",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "bin": {
         "crust": "src/cli.ts",
       },
@@ -33,6 +33,10 @@
         "@polyn/pi-crust-core": "workspace:*",
         "esbuild": "0.28.1",
       },
+    },
+    "packages/skills": {
+      "name": "@polyn/pi-crust-skills",
+      "version": "0.0.0",
     },
   },
   "packages": {
@@ -119,6 +123,8 @@
     "@polyn/pi-crust": ["@polyn/pi-crust@workspace:packages/crust"],
 
     "@polyn/pi-crust-core": ["@polyn/pi-crust-core@workspace:packages/core"],
+
+    "@polyn/pi-crust-skills": ["@polyn/pi-crust-skills@workspace:packages/skills"],
 
     "@sindresorhus/merge-streams": ["@sindresorhus/merge-streams@4.0.0", "", {}, "sha512-tlqY9xq5ukxTUZBmoOp+m61cqwQD5pHJtFY3Mn8CA8ps6yghLH/Hw8UPdqg4OLmFW3IFlcXnQNmo/dh8HzXYIQ=="],
 

@@ -43,7 +43,7 @@ The package finds its own files from the nearest ancestor of its executing modul
 
 Under Node, environment files are read only by the ancestor-directory rule above. In a clone, bun additionally performs its implicit loading of `.env`, `.env.<NODE_ENV>` and `.env.local` from each process's working directory.
 
-`crust` is the command people type, and every command pi-crust prints or documents is written `crust <command>`. Repository setup follows the [install cookbook](../../cookbooks/install.md).
+`crust` is the command people type, and every command pi-crust prints or documents is written `crust <command>`. Repository setup follows the [install cookbook](../../docs/install.md).
 
 Capability logic belongs in its domain and is exposed through that domain's index. Run recording, resumption, workflow arguments and printed continuation lines belong to the runs domain; no engine domain imports command-line code, including through its tests. Shared command-line argument handling lives under `commands/_args/`, file and process access under `commands/_data/`, and behavior under `commands/_use-cases/`. Code used by one command stays in that command's folder. Commands receive process inputs through ports, compose domain calls, print and return an exit code.
 
