@@ -98,7 +98,7 @@ export const main =
     if (!(source || deps.exists(join(deps.app, 'server/index.js')))) {
       deps.say(`observe: no visualizer at ${deps.app}`)
       deps.say(
-        '  the visualizer ships with pi-crust: packages/visualizer in a checkout, packages/visualizer in an installed package.',
+        '  the visualizer ships with pi-crust: packages/visualizer in a checkout, apps/visualizer in an installed package.',
       )
       return 2
     }
