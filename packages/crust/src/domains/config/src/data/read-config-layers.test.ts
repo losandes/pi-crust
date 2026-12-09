@@ -1,5 +1,57 @@
 import { expect, test } from 'bun:test'
+import { chmodSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { safeParseSettlement } from '@polyn/pi-crust-core/typedefs'
+import { parse } from 'smol-toml'
+import { configFaultSchema } from '../typedefs/config-layer'
+
+for (const kind of ['malformed', 'unreadable', 'missing'] as const) {
+  test.skipIf(kind === 'unreadable' && process.getuid?.() === 0)(
+    [
+      'given @SC2 a selected config file',
+      `when ${kind}`,
+      'it should preserve the original message and add a typed cause',
+    ].join(', '),
+    () => {
+      // given
+      using f = layersFixture()
+      const path =
+        kind === 'missing' ? join(f.root, 'missing.toml') : f.repositoryPath
+      if (kind === 'malformed') writeFileSync(path, '[broken')
+      if (kind === 'unreadable') chmodSync(path, 0)
+      try {
+        // when
+        const actual = readConfigLayers(path, f.env)
+        // then
+        expect(actual.status).toBe('error')
+        if (actual.status === 'error') {
+          const cause = configFaultSchema.parse(actual.error.cause)
+          expect(cause.kind).toBe(kind)
+          expect(cause).toMatchObject({ path })
+          if (kind === 'missing')
+            expect(actual.error.message).toBe(
+              `${path}: configuration file not found`,
+            )
+          if (kind === 'unreadable') {
+            expect(cause).toMatchObject({ code: 'EACCES' })
+            expect(actual.error.message).toContain('EACCES')
+          }
+          if (kind === 'malformed') {
+            const parsed = safeParseSettlement(() => parse('[broken'))
+            if (parsed.status === 'error')
+              expect(actual.error.message).toBe(
+                `${path}: ${parsed.error.message}`,
+              )
+            expect(cause).toMatchObject({ line: 1, column: 2 })
+          }
+        }
+      } finally {
+        if (kind === 'unreadable') chmodSync(path, 0o600)
+      }
+    },
+  )
+}
+
 import { DEFAULT_CONFIG_PATH } from '../../../../lib/contracts'
 import { layersFixture } from '../use-cases/config-layer-fixture.test'
 import { readConfigLayers } from './read-config-layers'
@@ -53,7 +105,11 @@ test(
 )
 
 for (const [name, content, expected] of [
-  ['repository/pi-crust.toml', '[broken', 'repository/pi-crust.toml'],
+  [
+    `repository/${DEFAULT_CONFIG_PATH}`,
+    '[broken',
+    `repository/${DEFAULT_CONFIG_PATH}`,
+  ],
   ['package/crust.config.toml', '[broken', 'package/crust.config.toml'],
   ['machine/crust.config.toml', '[broken', 'machine/crust.config.toml'],
 ] as const) {

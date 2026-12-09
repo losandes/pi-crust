@@ -1,7 +1,44 @@
 import { expect, test } from 'bun:test'
-import { readFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
+import { safeParseSettlement } from '@polyn/pi-crust-core/typedefs'
+import { configFaultSchema } from '../typedefs/config-layer'
+
+test(
+  [
+    'given @SC6 an invalid path policy value',
+    'when loading settings',
+    'it should retain the full error but give the doctor only keys',
+  ].join(', '),
+  () => {
+    // given
+    using f = layersFixture()
+    writeFileSync(
+      f.repositoryPath,
+      '[defaults.protected]\nread = "SECRET_MARKER"\n',
+    )
+    // when
+    const actual = safeParseSettlement(() =>
+      loadConfigWithNotes(f.repositoryPath, f.env),
+    )
+    // then
+    expect(actual.status).toBe('error')
+    if (actual.status === 'error') {
+      expect(actual.error.message).toContain(
+        'SECRET_MARKER is not a path policy',
+      )
+      expect(configFaultSchema.parse(actual.error.cause)).toEqual({
+        kind: 'invalid-settings',
+        keys: ['defaults.protected.read'],
+      })
+    }
+  },
+)
+
 import { join } from 'node:path'
-import { crustConfigSchema } from '../../../../lib/contracts'
+import {
+  crustConfigSchema,
+  DEFAULT_CONFIG_PATH,
+} from '../../../../lib/contracts'
 import { validateAgents } from '../../../agents'
 import { assembleConfig } from './assemble-config'
 import { aLayer, layersFixture } from './config-layer-fixture.test'
@@ -28,11 +65,11 @@ for (const machine of [false, true]) {
           '[activities.build]\nwrites = ["src/"]\nattempts = 3\npurpose = "Build"\n[planners.operator]\nwrites = []\n[planners.triage]\nwrites = []\n[terminal.gh-pull-request]\nwrites = []\n',
         'machine/crust.activities.toml':
           '[activities.build]\nmodel = "machine/model"\n',
-        'repository/pi-crust.toml': machine
+        [`repository/${DEFAULT_CONFIG_PATH}`]: machine
           ? '# empty\n'
           : '[activities.build]\nmodel = "repository/model"\n',
       })
-      const other = f.write('other/pi-crust.toml', '# empty\n')
+      const other = f.write(`other/${DEFAULT_CONFIG_PATH}`, '# empty\n')
       const before = [f.repositoryPath, other].map((path) =>
         readFileSync(path, 'utf8'),
       )
@@ -110,7 +147,7 @@ for (const [text, message] of [
     () => {
       // given
       using f = layersFixture({
-        'repository/pi-crust.toml': `[lifecycles.broken]\n${text}\n`,
+        [`repository/${DEFAULT_CONFIG_PATH}`]: `[lifecycles.broken]\n${text}\n`,
       })
       // when
       const actual = () => loadConfig(f.repositoryPath, f.env)
@@ -250,7 +287,7 @@ for (const [text, message] of [
     ].join(', '),
     () => {
       // given
-      using f = layersFixture({ 'repository/pi-crust.toml': text })
+      using f = layersFixture({ [`repository/${DEFAULT_CONFIG_PATH}`]: text })
       // when
       const actual = () => loadConfig(f.repositoryPath, f.env)
       // then
@@ -352,7 +389,7 @@ for (const layer of ['package', 'machine', 'repository'] as const) {
     () => {
       // given
       using f = layersFixture({
-        [`${layer}/${layer === 'repository' ? 'pi-crust.toml' : 'crust.config.toml'}`]:
+        [`${layer}/${layer === 'repository' ? DEFAULT_CONFIG_PATH : 'crust.config.toml'}`]:
           'db = "old.db"',
       })
       // when
@@ -373,7 +410,7 @@ for (const layer of ['package', 'machine', 'repository'] as const) {
     () => {
       // given
       using f = layersFixture({
-        [`${layer}/${layer === 'repository' ? 'pi-crust.toml' : 'crust.config.toml'}`]:
+        [`${layer}/${layer === 'repository' ? DEFAULT_CONFIG_PATH : 'crust.config.toml'}`]:
           '[themes.x]\nstylesheet = "x.css"',
       })
       // when
@@ -414,7 +451,8 @@ for (const [name, files, expected] of [
     'a repository engineer override',
     {
       'machine/crust.activities.toml': '[lanes.engineer]\ncolor = "rose"\n',
-      'repository/pi-crust.toml': '[lanes.engineer]\ncolor = "blue"\n',
+      [`repository/${DEFAULT_CONFIG_PATH}`]:
+        '[lanes.engineer]\ncolor = "blue"\n',
     },
     { engineer: { color: 'blue' }, code: { color: '' } },
   ],

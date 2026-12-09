@@ -20,6 +20,7 @@ const expected = [
   'demo',
   'list',
   'config',
+  'doctor',
   'please',
   'run',
   'gh-issue',

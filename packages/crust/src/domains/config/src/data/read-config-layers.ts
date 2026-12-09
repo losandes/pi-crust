@@ -4,7 +4,7 @@ import {
   safeParseSettlement,
   type TSettlement,
 } from '@polyn/pi-crust-core/typedefs'
-import { parse } from 'smol-toml'
+import { parse, TomlError } from 'smol-toml'
 import { z } from 'zod'
 import { DEFAULT_CONFIG_PATH } from '../../../../lib/contracts'
 import {
@@ -36,7 +36,23 @@ const readFile = (
     z.record(z.string(), z.unknown()).parse(parse(readFileSync(path, 'utf8'))),
   )
   if (parsed.status === 'error')
-    throw new Error(`${path}: ${parsed.error.message}`)
+    throw new Error(`${path}: ${parsed.error.message}`, {
+      cause:
+        parsed.error instanceof TomlError
+          ? {
+              kind: 'malformed',
+              path,
+              line: parsed.error.line,
+              column: parsed.error.column,
+            }
+          : {
+              kind: 'unreadable',
+              path,
+              code:
+                z.object({ code: z.string() }).safeParse(parsed.error).data
+                  ?.code ?? 'UNKNOWN',
+            },
+    })
   return { layer, path, allowedKeys, document: parsed.data }
 }
 
@@ -64,7 +80,9 @@ export const readConfigLayers = (
   safeParseSettlement<TReadLayers>(() => {
     const path = resolve(repositoryPath)
     if (!existsSync(path) && repositoryPath !== DEFAULT_CONFIG_PATH)
-      throw new Error(`${path}: configuration file not found`)
+      throw new Error(`${path}: configuration file not found`, {
+        cause: { kind: 'missing', path },
+      })
     const packageDirectory = resolve(
       packageConfigDirFromEnv(env) ?? join(PACKAGE_ROOT, PROGRAM_DIR, 'config'),
     )

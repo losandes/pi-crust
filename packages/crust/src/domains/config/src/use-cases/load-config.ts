@@ -50,28 +50,28 @@ export const resolveConfig = (document: unknown): TPiCrustConfig => {
   }
   const parsed = crustConfigSchema.safeParse(merged)
   if (!parsed.success) {
-    throw new Error(
-      parsed.error.issues
-        .map((issue) => {
-          const [section, index, ...rest] = issue.path
-          const entries = merged[section as keyof typeof merged]
-          const name =
-            typeof index === 'number' && Array.isArray(entries)
-              ? tableOf(entries[index]).name
-              : index
-          const namedSection =
-            section === 'agents'
-              ? ((['activities', 'planners', 'terminal'] as const).find(
-                  (candidate) =>
-                    merged[candidate].some(
-                      (entry) => tableOf(entry).name === name,
-                    ),
-                ) ?? section)
-              : section
-          return `${[namedSection, name, ...rest].filter((part) => part !== undefined).join('.')}: ${issue.message}`
-        })
-        .join('\n'),
-    )
+    const lines = parsed.error.issues.map((issue) => {
+      const [section, index, ...rest] = issue.path
+      const entries = merged[section as keyof typeof merged]
+      const name =
+        typeof index === 'number' && Array.isArray(entries)
+          ? tableOf(entries[index]).name
+          : index
+      const namedSection =
+        section === 'agents'
+          ? ((['activities', 'planners', 'terminal'] as const).find(
+              (candidate) =>
+                merged[candidate].some((entry) => tableOf(entry).name === name),
+            ) ?? section)
+          : section
+      return `${[namedSection, name, ...rest].filter((part) => part !== undefined).join('.')}: ${issue.message}`
+    })
+    throw new Error(lines.join('\n'), {
+      cause: {
+        kind: 'invalid-settings',
+        keys: [...new Set(lines.map((line) => line.split(': ')[0]))],
+      },
+    })
   }
   const config = parsed.data
   const faults = [

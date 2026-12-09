@@ -2,15 +2,17 @@ import {
   errorMessage,
   safeParseSettlement,
 } from '@polyn/pi-crust-core/typedefs'
+import { z } from 'zod'
+import { loadConfig } from '../../domains/config'
 import { writeLine } from '../../lib/terminal'
 import { defineArgs } from '../_args/arg-specs'
-import {
-  defineCommand,
-  reportUsage,
-  type TRunnableCommand,
-} from '../_args/command'
+import { defineCommand, type TRunnableCommand } from '../_args/command'
 import { configArg } from '../_args/shared-args'
-import { catalogueOf, renderCatalogue } from '../_use-cases/catalogue'
+import {
+  checkedCatalogueDocument,
+  describeCatalogue,
+  renderCatalogue,
+} from '../_use-cases/catalogue'
 import { resolveConfigPath } from '../_use-cases/resolve-config-path'
 
 const command: TRunnableCommand = defineCommand({
@@ -19,21 +21,40 @@ const command: TRunnableCommand = defineCommand({
     group: 'getting started',
     summary:
       'what this repository offers, read from its own configuration (the catalogue alone; help adds the recipes)',
-    examples: ['crust list'],
+    examples: ['crust list', 'crust list --json'],
     env: [],
     repository: false,
   } as const),
-  args: defineArgs({ config: configArg }),
+  args: defineArgs({
+    config: configArg,
+    json: {
+      flag: '--json',
+      usage: '--json',
+      kind: 'switch',
+      schema: z.boolean().default(false),
+      description:
+        "Print the catalogue as one JSON object, with each Lifecycle's Stages.",
+    },
+  }),
   handler: (ports) => (args) =>
     Promise.resolve(
       (() => {
-        const result = safeParseSettlement(() =>
-          renderCatalogue(catalogueOf(resolveConfigPath(ports)(args.config))),
+        const loaded = safeParseSettlement(() =>
+          loadConfig(resolveConfigPath(ports)(args.config), ports.env),
         )
+        const result =
+          loaded.status === 'error'
+            ? loaded
+            : checkedCatalogueDocument(loaded.data)
         if (result.status === 'error') {
-          return reportUsage(ports, command)([errorMessage(result.error)])
+          ports.warn(`crust list: ${errorMessage(result.error)}`)
+          return 1
         }
-        writeLine(result.data)
+        writeLine(
+          args.json
+            ? JSON.stringify(result.data, undefined, 2)
+            : renderCatalogue(describeCatalogue(result.data)),
+        )
         return 0
       })(),
     ),

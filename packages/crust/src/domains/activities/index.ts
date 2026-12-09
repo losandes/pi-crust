@@ -23,4 +23,5 @@ export {
   requiredAgents,
   runnableActivities,
   terminalActivityFor,
+  unknownActivityNames,
 } from './src/use-cases/resolve-activities'

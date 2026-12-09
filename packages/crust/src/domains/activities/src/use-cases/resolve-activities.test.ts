@@ -10,7 +10,32 @@ import {
   requiredAgents,
   runnableActivities,
   terminalActivityFor,
+  unknownActivityNames,
 } from './resolve-activities'
+
+test(
+  [
+    'given @SC10 aliases and engine names',
+    'when validating configured references',
+    'it should canonicalize aliases and retain only unknown names',
+  ].join(', '),
+  () => {
+    // given
+    const cfg = crustConfigSchema.parse({
+      activities: [{ name: 'build', aliases: ['make'], prompts: 'p' }],
+    })
+    // when
+    const actual = unknownActivityNames(cfg.activities, [
+      'make',
+      'triage',
+      'gh-pull-request',
+      'import',
+      'missing',
+    ])
+    // then
+    expect(actual).toEqual(['missing'])
+  },
+)
 
 const prompts = 'p'
 

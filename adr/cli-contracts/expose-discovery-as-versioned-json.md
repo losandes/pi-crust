@@ -8,7 +8,7 @@ Context: CLI discovery contracts
 
 accepted
 
-Accepted interface for S4, recorded in S0 so CLI implementation and skill authoring can proceed independently. Neither `crust doctor` nor `crust list --json` is implemented by this record. The examples illustrate the contract; they are not captured command output or a fixed shipped catalogue.
+Accepted interface for S4, recorded in S0 so CLI implementation and skill authoring can proceed independently. S4 implemented `crust doctor` and `crust list --json` to these shapes. The examples illustrate the contract; they are not captured command output or a fixed shipped catalogue.
 
 ## Decision
 
