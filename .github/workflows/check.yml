@@ -31,7 +31,7 @@ jobs:
       - run: bun --version
 
       # --monorepo runs the [deps.bun] provider in every config root, not
-      # only the repository root. Without it apps/visualizer has no
+      # only the repository root. Without it packages/visualizer has no
       # node_modules, and the visualizer typecheck fails on `vite/client`.
       - name: Install dependencies
         run: mise deps install --monorepo
@@ -39,12 +39,12 @@ jobs:
       # Without it the browser-driven visualizer tests skip, and a suite that
       # did not run them is green for the wrong reason.
       #
-      # Run from apps/visualizer, where playwright is a pinned dependency. At
+      # Run from packages/visualizer, where playwright is a pinned dependency. At
       # the root `bunx playwright` resolves to whatever version is latest,
       # which downloads a Chromium revision the pinned playwright never looks
       # for, so every browser test skipped while this step reported success.
       - name: Install Chromium for the browser-driven tests
-        working-directory: apps/visualizer
+        working-directory: packages/visualizer
         run: bunx playwright install --with-deps chromium
 
       # No CRUST_STRICT here, deliberately: no pi is installed on the runner,

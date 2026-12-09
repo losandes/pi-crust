@@ -1,6 +1,6 @@
 # Update a Lifecycle
 
-Edit `[lifecycles.<name>]` in the layer that owns the change: `~/.pi-crust/config/crust.lifecycles.toml` for this machine or `pi-crust.toml` for one repository. Follow [Create a Lifecycle](create_lifecycle.md) for a new entry; [configuration precedence](../references/config.md#layers-and-precedence) defines how layers combine.
+Edit `[lifecycles.<name>]` in the layer that owns the change: `~/.pi-crust/config/crust.lifecycles.toml` for this machine or `pi-crust.toml` for one repository. Follow [Create a Lifecycle](create_lifecycle.md) for a new entry; [configuration precedence](../packages/crust/docs/config.md#layers-and-precedence) defines how layers combine.
 
 ## Replace a stage list
 
@@ -34,7 +34,7 @@ Splitting a serial chain preserves its Activity order and creates another Stage 
 
 ## Machine preferences
 
-Set a lifecycle table in `~/.pi-crust/config/crust.lifecycles.toml` to use it across repositories. A repository's `pi-crust.toml` still wins for fields it states. The machine examples are in `<pi-crust>/templates/machine/config/`; merge them by hand if the destination already exists.
+Set a lifecycle table in `~/.pi-crust/config/crust.lifecycles.toml` to use it across repositories. A repository's `pi-crust.toml` still wins for fields it states. The machine examples are in `<pi-crust>/packages/crust/templates/machine/config/`; merge them by hand if the destination already exists.
 
 ## What is refused
 

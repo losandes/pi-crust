@@ -3,8 +3,11 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { openDatabase } from '@polyn/pi-crust-core/sqlite'
-import { SESSION_STATUSES } from '../../apps/visualizer/shared/types'
-import { createTracer, mutateSessionStopped } from '../../runtime/domains/trace'
+import {
+  createTracer,
+  mutateSessionStopped,
+} from '../../packages/crust/src/domains/trace'
+import { SESSION_STATUSES } from '../../packages/visualizer/shared/types'
 
 test(
   [

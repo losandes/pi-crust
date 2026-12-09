@@ -8,15 +8,15 @@ Context: Runtime layout
 
 accepted
 
-Command naming and validation remain accepted. Source placement is superseded by [Organize products as workspace packages](../workspace-layout/organize-products-as-workspace-packages.md): the `runtime/` paths below describe the pre-move tree and map beneath `packages/crust/src/` in the target. S0 records that target without moving commands or changing the pinned set.
+Command naming and validation remain accepted. S3 moved the definitions under `packages/crust/src/commands/`, following [Organize products as workspace packages](../workspace-layout/organize-products-as-workspace-packages.md), without changing the pinned set.
 
 ## Decision
 
-The shipped Lifecycles `gh-issue`, `ship`, `ship-plan` and `ship-outcome` each have a command of the same name. Each is one definition in the command registry, under `runtime/commands/<name>/index.ts`, that names its Lifecycle and shares run orchestration. A definition carries a Lifecycle name, never a Stage list; `run` resolves the Stages from configuration.
+The shipped Lifecycles `gh-issue`, `ship`, `ship-plan` and `ship-outcome` each have a command of the same name. Each is one definition in the command registry, under `packages/crust/src/commands/<name>/index.ts`, that names its Lifecycle and shares run orchestration. A definition carries a Lifecycle name, never a Stage list; `run` resolves the Stages from configuration.
 
 The shared parser and command-specific schemas refuse a missing prompt, a different `--lifecycle` and any `--activities` before running the handler. The handler supplies its pinned Lifecycle to the shared run orchestration. Repeating the command's own Lifecycle is accepted. Every option accepted by `crust run` alongside `--lifecycle` remains available.
 
-No other command is named after a Lifecycle or an Activity. The naming guard in `runtime/commands/index.test.ts` enforces both the exact set of pinned commands and the restriction on every other command, and verifies that each pinned Lifecycle is shipped and matches its command name.
+No other command is named after a Lifecycle or an Activity. The naming guard in `packages/crust/src/commands/index.test.ts` enforces both the exact set of pinned commands and the restriction on every other command, and verifies that each pinned Lifecycle is shipped and matches its command name.
 
 ## Context
 

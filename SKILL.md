@@ -11,7 +11,7 @@ Reusable combination of **agents plus code**: deterministic TypeScript workflow 
 ## Use this skill when
 
 - The engineer says `/skill:pi-crust install`, or asks to set the factory up in a repository
-- A stage or a lifecycle needs creating, changing, or running — keyed TOML definitions in the package, `~/.pi-crust/config/` or the repository's `pi-crust.toml`, executed through `<pi-crust>/runtime/commands/`
+- A stage or a lifecycle needs creating, changing, or running — keyed TOML definitions in the package, `~/.pi-crust/config/` or the repository's `pi-crust.toml`, executed through `<pi-crust>/packages/crust/src/commands/`
 - The agent roster needs tuning: a model, a thinking level, a tool list, a `writes` boundary
 - A run needs watching or explaining — which activity run failed, what a gate rejected, what it cost
 - Someone asks what `.pi-crust/` is, or how to drive it
@@ -59,19 +59,19 @@ When the engineer says to launch, follow [cookbooks/prompt_from_session.md](cook
 
 ## Request routing (lazy-load the cookbook, then follow it)
 
-| Request                                                                                    | Cookbook                                                                                                                                                              |
-| ------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/skill:pi-crust install`, set up the factory in this repo                                 | [cookbooks/install.md](cookbooks/install.md)                                                                                                                          |
-| add a lifecycle                                                                            | [cookbooks/create_lifecycle.md](cookbooks/create_lifecycle.md)                                                                                                        |
-| change a lifecycle's stages or concurrency                                                 | [cookbooks/update_lifecycle.md](cookbooks/update_lifecycle.md)                                                                                                        |
-| create the config / agent roster                                                           | [cookbooks/create_config.md](cookbooks/create_config.md)                                                                                                              |
-| add or retune an agent (model, thinking, tools, prompts)                                   | [cookbooks/update_config.md](cookbooks/update_config.md)                                                                                                              |
-| extend `<pi-crust>/runtime/domains/` or `<pi-crust>/runtime/lib/` with new low-level logic | [cookbooks/update_modules.md](cookbooks/update_modules.md)                                                                                                            |
-| run / monitor a workflow                                                                   | [cookbooks/how_to_prompt_for_the_eng.md](cookbooks/how_to_prompt_for_the_eng.md) **first**, then [cookbooks/run_lifecycle.md](cookbooks/run_lifecycle.md)             |
-| turn a request into a workflow prompt                                                      | [cookbooks/how_to_prompt_for_the_eng.md](cookbooks/how_to_prompt_for_the_eng.md)                                                                                      |
-| `ship` or `gh-issue` what this session explored or decided; write an identification prompt | [cookbooks/prompt_from_session.md](cookbooks/prompt_from_session.md) **instead of** the two rows above, then [cookbooks/run_lifecycle.md](cookbooks/run_lifecycle.md) |
+| Request                                                                                                          | Cookbook                                                                                                                                                              |
+| ---------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/skill:pi-crust install`, set up the factory in this repo                                                       | [cookbooks/install.md](cookbooks/install.md)                                                                                                                          |
+| add a lifecycle                                                                                                  | [cookbooks/create_lifecycle.md](cookbooks/create_lifecycle.md)                                                                                                        |
+| change a lifecycle's stages or concurrency                                                                       | [cookbooks/update_lifecycle.md](cookbooks/update_lifecycle.md)                                                                                                        |
+| create the config / agent roster                                                                                 | [cookbooks/create_config.md](cookbooks/create_config.md)                                                                                                              |
+| add or retune an agent (model, thinking, tools, prompts)                                                         | [cookbooks/update_config.md](cookbooks/update_config.md)                                                                                                              |
+| extend `<pi-crust>/packages/crust/src/domains/` or `<pi-crust>/packages/crust/src/lib/` with new low-level logic | [cookbooks/update_modules.md](cookbooks/update_modules.md)                                                                                                            |
+| run / monitor a workflow                                                                                         | [cookbooks/how_to_prompt_for_the_eng.md](cookbooks/how_to_prompt_for_the_eng.md) **first**, then [cookbooks/run_lifecycle.md](cookbooks/run_lifecycle.md)             |
+| turn a request into a workflow prompt                                                                            | [cookbooks/how_to_prompt_for_the_eng.md](cookbooks/how_to_prompt_for_the_eng.md)                                                                                      |
+| `ship` or `gh-issue` what this session explored or decided; write an identification prompt                       | [cookbooks/prompt_from_session.md](cookbooks/prompt_from_session.md) **instead of** the two rows above, then [cookbooks/run_lifecycle.md](cookbooks/run_lifecycle.md) |
 
-Deep specs, when needed: [references/config.md](references/config.md) · [references/handoff.md](references/handoff.md) · [references/observability.md](references/observability.md)
+Deep specs, when needed: [configuration reference](packages/crust/docs/config.md) · [references/handoff.md](references/handoff.md) · [references/observability.md](references/observability.md)
 
 ## Lifecycle stages
 
@@ -88,7 +88,7 @@ The chain follows the lifecycle in `.claude/skills/adr/context/sdlc.md`. The sta
 | 3.1 Verify        | `outcome-review`, `code-review` | is it what was asked for; does it conform                            |
 | 3.2 Launch        | `gh-pull-request` + a human     | handing a reviewable change to the person who launches it            |
 
-An Activity is named for the WORK, and IS its agent: `[activities.<name>]` in the merged TOML layers holds both halves of it — the model, tools, writes and prompts that say who performs it, and the `output`, `attempts` and `commit` that say what the work is. The engine attaches [output checks](references/config.md#output-checks) from `output`. There is no second registry and no performer to bridge to.
+An Activity is named for the WORK, and IS its agent: `[activities.<name>]` in the merged TOML layers holds both halves of it — the model, tools, writes and prompts that say who performs it, and the `output`, `attempts` and `commit` that say what the work is. The engine attaches [output checks](packages/crust/docs/config.md#output-checks) from `output`. There is no second registry and no performer to bridge to.
 
 `scout` follows the record's rules for Evaluate.
 
@@ -98,27 +98,27 @@ Stages may send the run BACKWARDS. Any stage can set `regress_to` when evidence 
 
 Each does one thing. Public commands use `crust`; `make-config.ts` is invoked by path. `<pi-crust>` below is this skill's own directory, whose absolute path is in the skill listing — pi-crust is a package and may be installed anywhere, so there is no fixed path to quote:
 
-| Task                                                               | Command                                                                |
-| ------------------------------------------------------------------ | ---------------------------------------------------------------------- |
-| Set pi-crust up in the current repo; `crust update` repeats setup. | `crust init`                                                           |
-| Inspect effective settings and their source                        | `crust config`                                                         |
-| Write just the roster, when the rest is already there              | `bun <pi-crust>/runtime/domains/setup/src/use-cases/make-config.ts`    |
-| Add a Lifecycle or an Activity                                     | edit the appropriate table in `~/.pi-crust/config/` or `pi-crust.toml` |
-| Boot the trace UI                                                  | `crust observe`                                                        |
+| Task                                                               | Command                                                                        |
+| ------------------------------------------------------------------ | ------------------------------------------------------------------------------ |
+| Set pi-crust up in the current repo; `crust update` repeats setup. | `crust init`                                                                   |
+| Inspect effective settings and their source                        | `crust config`                                                                 |
+| Write just the roster, when the rest is already there              | `bun <pi-crust>/packages/crust/src/domains/setup/src/use-cases/make-config.ts` |
+| Add a Lifecycle or an Activity                                     | edit the appropriate table in `~/.pi-crust/config/` or `pi-crust.toml`         |
+| Boot the trace UI                                                  | `crust observe`                                                                |
 
-Follow [Install](cookbooks/install.md) for setup and updates, and [Create Config](cookbooks/create_config.md) to enable repository verification tasks. The [configuration reference](references/config.md) owns precedence, prompt lookup and migration guidance.
+Follow [Install](cookbooks/install.md) for setup and updates, and [Create Config](cookbooks/create_config.md) to enable repository verification tasks. The [configuration reference](packages/crust/docs/config.md) owns precedence, prompt lookup and migration guidance.
 
 ## Hard rules (enforced across everything the factory generates)
 
 1. **Validate before running** — select Activities from the merged catalogue; startup validates the selected entries, models and required prompt files before spawning agents.
 2. **Typed outputs only** — keep schemas, prompt Report examples and bindings synchronized using the [typed-output rule](references/handoff.md#the-typed-output-rule). Parse corrections retain the agent's session.
-3. **Gates validate claims, not guesses** — `gate.check(envelope, run, changedPaths) -> TGateReport`. The engine derives [output checks](references/config.md#output-checks) from the Activity's envelope spec; the driver judges them at the Unit boundary, and a failure re-runs the Activity with the violations in its prompt, which spends one of its `attempts`. Repository `change` tasks run separately after all siblings finish, and their failures join the output-check feedback.
+3. **Gates validate claims, not guesses** — `gate.check(envelope, run, changedPaths) -> TGateReport`. The engine derives [output checks](packages/crust/docs/config.md#output-checks) from the Activity's envelope spec; the driver judges them at the Unit boundary, and a failure re-runs the Activity with the violations in its prompt, which spends one of its `attempts`. Repository `change` tasks run separately after all siblings finish, and their failures join the output-check feedback.
 4. **Four-param rule** — any function with more than 4 parameters takes one concrete type instead (`TAgentCall`, `TActivityRunParams` are the pattern).
 5. **One agent, one prompt, one purpose** — identity lives in `system.md`; task shape (user prompt + output type) lives at the call site.
-6. **Workflow scripts stay thin** — all low-level logic lives in `<pi-crust>/runtime/domains/` and `<pi-crust>/runtime/lib/`, split `typedefs/` (shapes), `data/` (the outside world), `use-cases/` (policy).
+6. **Workflow scripts stay thin** — all low-level logic lives in `<pi-crust>/packages/crust/src/domains/` and `<pi-crust>/packages/crust/src/lib/`, split `typedefs/` (shapes), `data/` (the outside world), `use-cases/` (policy).
 7. **Every activity run earns a description** — one sentence on what it does and why, never a restatement of its name. It is the only intent the trace, the console, and the UI ever show; `commit_plan: "Commit the plan"` is rejected at construction, blank is too.
-8. **A known command is a task, not an agent** — declare it in [Tasks](references/config.md#tasks). A matching `change` task runs before the Activity's work is accepted and sends failures back to the Activity that changed the files.
-9. **`tools:` is a capability list, `writes:` is the boundary, and the working tree is the developer's** — `bash` runs anything (including `git checkout`) and `write` reaches any path, so a tool list can never make "this agent changes nothing" true. Two mechanisms, and the difference between them is attribution. `defaults.protected_files` and gitignored paths are governed by `defaults.protected` and `defaults.ignored` and enforced BEFORE the call, in `<pi-crust>/runtime/extensions/path-policy.ts`, because a tool call belongs to the agent that made it and a secret that has been read cannot be unread; the shipped default is `block` both ways for a protected path, and `warn`/`block` for a gitignored one. `writes:` per agent is observed AFTER the call in `<pi-crust>/runtime/domains/policy/src/use-cases/enforce-permissions.ts`, and an overstep is reported, never reverted: a developer editing the same branch is indistinguishable from an agent in a diff, and `git checkout --` has no undo. The session runtime under `data_dir` is always writable and never governed — a read-only agent is read-only with respect to the REPO, never mute. `bash` is best-effort only; if a path must not leak, do not give that Activity `bash`.
+8. **A known command is a task, not an agent** — declare it in [Tasks](packages/crust/docs/config.md#tasks). A matching `change` task runs before the Activity's work is accepted and sends failures back to the Activity that changed the files.
+9. **`tools:` is a capability list, `writes:` is the boundary, and the working tree is the developer's** — `bash` runs anything (including `git checkout`) and `write` reaches any path, so a tool list can never make "this agent changes nothing" true. Two mechanisms, and the difference between them is attribution. `defaults.protected_files` and gitignored paths are governed by `defaults.protected` and `defaults.ignored` and enforced BEFORE the call, in `<pi-crust>/packages/crust/src/extensions/path-policy.ts`, because a tool call belongs to the agent that made it and a secret that has been read cannot be unread; the shipped default is `block` both ways for a protected path, and `warn`/`block` for a gitignored one. `writes:` per agent is observed AFTER the call in `<pi-crust>/packages/crust/src/domains/policy/src/use-cases/enforce-permissions.ts`, and an overstep is reported, never reverted: a developer editing the same branch is indistinguishable from an agent in a diff, and `git checkout --` has no undo. The session runtime under `data_dir` is always writable and never governed — a read-only agent is read-only with respect to the REPO, never mute. `bash` is best-effort only; if a path must not leak, do not give that Activity `bash`.
 10. **Every workflow ends in `finish(run)`** — activity runs passing is not the same as the run being accepted. A test activity run that ran a red suite succeeded at its job. Pass `accepted:` so the exit code, the session status, and the banner are decided together and cannot disagree.
 11. **Repository commands are configured, never hardcoded** — `[tasks.<name>]` in `pi-crust.toml` declares commands, and `match` selects existing changed paths. Skills belong where the coding agent discovers them.
 12. **Unmatched paths are not verified** — the run reports the number of existing changed paths no task matched, without failing on that count.
@@ -131,4 +131,4 @@ Follow [Install](cookbooks/install.md) for setup and updates, and [Create Config
 
 ## v1 scope
 
-Pi coding agent only (`coding_agent = "pi"`); the package configuration ships `anthropic/claude-haiku-5-5` with thinking `max`. `claude_code` remains schema-valid but unimplemented. The TypeScript runtime and its `zod` dependency live in the package, not the stamp. The visualizer in `apps/visualizer/` polls the same trace database; its interval comes from merged TOML settings through `GET /api/health`.
+Pi coding agent only (`coding_agent = "pi"`); the package configuration ships `anthropic/claude-haiku-5-5` with thinking `max`. `claude_code` remains schema-valid but unimplemented. The TypeScript runtime and its `zod` dependency live in the package, not the stamp. The visualizer in `packages/visualizer/` polls the same trace database; its interval comes from merged TOML settings through `GET /api/health`.

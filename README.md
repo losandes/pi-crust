@@ -33,7 +33,7 @@ crust init      # writes pi-crust.toml when the repository has none
 crust config    # every effective setting, and the file or variable it came from
 ```
 
-- **Credentials** are read from the invoking environment, or from `.env` and `.env.local` in the nearest directory at or above where you run `crust` that holds either file. You need the key for each provider your models name. The package default model is `anthropic/claude-haiku-5-5`, which needs only `ANTHROPIC_API_KEY`. [Environment variables](references/config.md#environment-variables-and-provenance) lists every variable pi-crust reads
+- **Credentials** are read from the invoking environment, or from `.env` and `.env.local` in the nearest directory at or above where you run `crust` that holds either file. You need the key for each provider your models name. The package default model is `anthropic/claude-haiku-5-5`, which needs only `ANTHROPIC_API_KEY`. [Environment variables](packages/crust/docs/config.md#environment-variables-and-provenance) lists every variable pi-crust reads
 - **Models** are usually a machine choice, made once for every repository in `~/.pi-crust/config/crust.activities.toml`
 - **Repository commands**, such as lint and test, go under `[tasks.<name>]` in `pi-crust.toml`, so they run on the files an Activity changes before its work is accepted. The template declares none until you uncomment one
 
@@ -125,7 +125,7 @@ It is EGM-ish rather than EGM, in three ways:
 
 ### Lifecycles
 
-A Lifecycle is a named sequence of Stages, and each Stage runs its Activities in series or at once. Seven ship with the package, in `runtime/config/crust.lifecycles.toml`; `crust list` shows them with any your machine or repository adds. `gh-issue`, `ship`, `ship-plan` and `ship-outcome` each have a command of the same name: `crust ship "<prompt>"` starts the same run as `crust run "<prompt>" --lifecycle ship`, and takes every other `crust run` flag. The rest are reached through `crust run --lifecycle`. Below, `→` separates Stages, `,` separates Activities that run in order, and `+` joins Activities that run at the same time.
+A Lifecycle is a named sequence of Stages, and each Stage runs its Activities in series or at once. Seven ship with the package, in `packages/crust/src/config/crust.lifecycles.toml`; `crust list` shows them with any your machine or repository adds. `gh-issue`, `ship`, `ship-plan` and `ship-outcome` each have a command of the same name: `crust ship "<prompt>"` starts the same run as `crust run "<prompt>" --lifecycle ship`, and takes every other `crust run` flag. The rest are reached through `crust run --lifecycle`. Below, `→` separates Stages, `,` separates Activities that run in order, and `+` joins Activities that run at the same time.
 
 | Lifecycle               | Runs                                                                                                                                 | For                                                                                                        |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------- |
@@ -143,7 +143,7 @@ Start `apply-review-feedback` from a checkout of the reviewed pull request's bra
 
 ### Activities
 
-An Activity is named for the work and IS its agent. Its keyed TOML table configures who performs it and what it reports; adding an entry makes it runnable. See [Activity fields](references/config.md#activities-planners-and-terminal-entries) and [output checks](references/config.md#output-checks).
+An Activity is named for the work and IS its agent. Its keyed TOML table configures who performs it and what it reports; adding an entry makes it runnable. See [Activity fields](packages/crust/docs/config.md#activities-planners-and-terminal-entries) and [output checks](packages/crust/docs/config.md#output-checks).
 
 Any Activity can run on its own or in a chain you name with `--activities`, whether or not a Lifecycle uses it.
 
@@ -161,7 +161,7 @@ Any Activity can run on its own or in a chain you name with `--activities`, whet
 | `plan-comprehension` | Report whether the plan explains itself to a reader who has not seen this project; change nothing               |
 | `plan-readiness`     | Rule on whether the plan can be executed without deciding anything; change nothing                              |
 
-**Building and judging the change.** Repository [tasks](references/config.md#tasks) run on the files these Activities change.
+**Building and judging the change.** Repository [tasks](packages/crust/docs/config.md#tasks) run on the files these Activities change.
 
 | Activity         | Purpose                                                                                             |
 | ---------------- | --------------------------------------------------------------------------------------------------- |
@@ -223,7 +223,7 @@ Opening an Activity Run shows what the agent was thinking, turn by turn, and eve
 
 **Read the plan before the build runs.** `crust run "<...>" --activities plan` then `crust run "<...>" --run-id <id> --activities build` is cheaper than discovering a bad plan at review.
 
-**Declare your [tasks](references/config.md#tasks).** Supply real repository verification commands before relying on a run's checks; [the example below](#pi-crusttoml) shows change and delivery tasks.
+**Declare your [tasks](packages/crust/docs/config.md#tasks).** Supply real repository verification commands before relying on a run's checks; [the example below](#pi-crusttoml) shows change and delivery tasks.
 
 **Expect it to stop.** Waiting is a state, not a failure. So is a regression. A run that stops and tells you why has done its job better than one that guessed. You can override this with `--trust-level 100` (or `--trust-level high`), in which case it will use it's judgement and tell you what decisions it made on your behalf at the end of each Activity.
 
@@ -237,7 +237,7 @@ Every command reads three TOML layers. A later layer overrides an earlier one fi
 | Machine    | `~/.pi-crust/config/`                      | Your choices for every repository on this machine, such as models and themes |
 | Repository | `pi-crust.toml` at the repository root     | Tasks, and anything this repository needs to differ                          |
 
-`crust config` prints effective settings and their sources. The [configuration reference](references/config.md#layers-and-precedence) defines file names, accepted keys and flag/environment precedence.
+`crust config` prints effective settings and their sources. The [configuration reference](packages/crust/docs/config.md#layers-and-precedence) defines file names, accepted keys and flag/environment precedence.
 
 ### `crust init`
 
@@ -245,9 +245,9 @@ Installation changes nothing at the machine level; `crust init` alone sets it up
 
 When the machine configuration location is absent, setup asks for the machine directory (default `$HOME/.pi-crust`) and whether to copy inert examples (default yes). Declining examples creates an empty `config/` directory. If `CRUST_MACHINE_CONFIG` names an absent location, only the copy question is asked. `--yes` takes defaults without reading input and is required without a terminal; `CRUST_SKIP_MACHINE_CONFIG=true` or `1` skips the machine level. `false`, `0`, blank or unset allows setup; letter case and matching surrounding quotes are ignored, and any other value stops init before writing. A non-default machine directory requires both `CRUST_MACHINE_CONFIG=<directory>/config` and `CRUST_DATA_DIR=<directory>/data` from then on, in the invoking environment or `.env` or `.env.local`; setup prints absolute values.
 
-Setup never adds to, replaces or removes anything in an existing machine configuration directory. If yours already existed, copy examples by hand from `<pi-crust>/templates/machine/config/`; for a global npm install, `<pi-crust>` is `$(npm root -g)/@polyn/pi-crust`. Examples are inert until copied to an active name. `crust update` repeats repository setup only; `crust init --refresh` still performs first machine setup when needed. See [Install](https://github.com/losandes/pi-crust/blob/main/cookbooks/install.md#reinstall-or-refresh) for compatibility flags and older installations.
+Setup never adds to, replaces or removes anything in an existing machine configuration directory. If yours already existed, copy examples by hand from `<pi-crust>/templates/machine/config/`; the CLI package directory `<pi-crust>` is `packages/crust` in a checkout and `$(npm root -g)/@polyn/pi-crust` for a global npm install. Examples are inert until copied to an active name. `crust update` repeats repository setup only; `crust init --refresh` still performs first machine setup when needed. See [Install](https://github.com/losandes/pi-crust/blob/main/cookbooks/install.md#reinstall-or-refresh) for compatibility flags and older installations.
 
-The trace database and session directories default to `~/.pi-crust/data/`, shared across repositories. Use [`defaults.data_dir`](references/config.md#the-primary_worktree-token) to choose another location, including repository-local storage.
+The trace database and session directories default to `~/.pi-crust/data/`, shared across repositories. Use [`defaults.data_dir`](packages/crust/docs/config.md#the-primary_worktree-token) to choose another location, including repository-local storage.
 
 ### `pi-crust.toml`
 
@@ -305,7 +305,7 @@ To change a model or thinking level for one run without touching configuration, 
 crust run "add a /health endpoint" --lifecycle ship -m build=openai/gpt-6.1-sol@high,code-review=@xhigh
 ```
 
-The full reference, including every field, write boundaries, path protection, prompts and the trust dial, is [references/config.md](references/config.md).
+The full reference, including every field, write boundaries, path protection, prompts and the trust dial, is [configuration reference](packages/crust/docs/config.md).
 
 ## License
 

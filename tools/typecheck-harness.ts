@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 /**
- * typecheck-harness — check `runtime/extensions/` against the pi
+ * typecheck-harness — check `packages/crust/src/extensions/` against the pi
  * this machine actually runs.
  *
  * Usage:
@@ -37,17 +37,18 @@
 import { spawnSync } from 'node:child_process'
 import { existsSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
-import { piReleaseDir } from '../runtime/domains/agents/src/data/pi-host'
-import { harnessProject } from '../runtime/domains/agents/src/use-cases/harness-project'
+import { piReleaseDir } from '../packages/crust/src/domains/agents/src/data/pi-host'
+import { harnessProject } from '../packages/crust/src/domains/agents/src/use-cases/harness-project'
 
 const runtimeDir = resolve(
   dirname(new URL(import.meta.url).pathname),
   '..',
-  'runtime',
+  'packages',
+  'crust',
 )
 
 /**
- * Written beside `runtime/tsconfig.json`, because the options it inherits —
+ * Written beside `packages/crust/tsconfig.json`, because the options it inherits —
  * `types: ["bun"]` among them — resolve relative to the file that declares
  * them. Named so a stray copy is obviously not a file anybody wrote, and
  * removed in a `finally` either way.
@@ -68,7 +69,7 @@ const main = (): number => {
   const release = piReleaseDir()
   if (release === undefined) {
     say(
-      'typecheck-harness: no managed pi install found, so runtime/extensions ' +
+      'typecheck-harness: no managed pi install found, so packages/crust/src/extensions ' +
         'was NOT checked. Set PI_PATH, or put pi on PATH, to check it.',
     )
     if (strict()) {
@@ -82,7 +83,9 @@ const main = (): number => {
     return 0
   }
 
-  say(`typecheck-harness: checking runtime/extensions against ${release}`)
+  say(
+    `typecheck-harness: checking packages/crust/src/extensions against ${release}`,
+  )
   writeFileSync(
     GENERATED,
     `${JSON.stringify(harnessProject(join(release, 'node_modules')), undefined, 2)}\n`,

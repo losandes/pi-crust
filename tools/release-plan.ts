@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { TSettlement } from '@polyn/pi-crust-core/typedefs'
 import { z } from 'zod'
-import { PACKAGE_ROOT, type TEnv } from '../runtime/lib/system'
+import { PACKAGE_ROOT, type TEnv } from '../packages/crust/src/lib/system'
 
 export type TReleasePlan = Readonly<{
   version: string

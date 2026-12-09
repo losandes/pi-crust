@@ -17,7 +17,7 @@ When the engineer named a Lifecycle, that is the target. Confirm with `crust lis
 
 ## Step 1 — Read what Identify does with the prompt
 
-Read `system.md` and `user.md` from Identify's effective prompt directory, shown by `crust config`; the package defaults are `runtime/prompts/identify/`. Follow [prompt resolution](../references/config.md#prompts) for configured directories. These facts about the shipped prompts shape everything below:
+Read `system.md` and `user.md` from Identify's effective prompt directory, shown by `crust config`; the package defaults are `packages/crust/src/prompts/identify/`. Follow [prompt resolution](../packages/crust/docs/config.md#prompts) for configured directories. These facts about the shipped prompts shape everything below:
 
 - **The prompt is copied verbatim** into the `## Request` section of `identify.md`. In `gh-issue`, the `gh-issue` Activity copies that document into the issue body, so every word is published for a person reading GitHub months from now. In `ship`, `gh-pull-request` builds the pull request summary from `identify.md`'s `## Outcome`, not from the request; the readers are `identify`, `plan` and the reviewers in this run. Neither set of readers saw the session.
 - **Identify turns a problem into an outcome, success criteria, scenarios, scope, and constraints.** It is told not to name a file, module, or algorithm in the outcome or criteria. A prompt that states a solution makes Identify reverse-engineer the problem from it, and that guess is recorded as an assumption.
@@ -43,7 +43,7 @@ Do not upgrade an inference to a fact to make the prompt sound decisive. The iss
 
 List the questions the prompt would hand to a later Activity, and ask the engineer them now. Tell the engineer to say "write it" when they are done answering; any question still open goes into the prompt for `identify` or `plan` to decide. If there are no open questions, move on to Step 4.
 
-This step matters more for `ship`. At the default `medium` trust level, `identify` and `plan` answer a question themselves whenever they can defend an answer, and the run continues through the build and the pull request on that answer ([the trust dial](../references/config.md#the-trust-dial-has-four-behaviours-so-it-has-four-names)).
+This step matters more for `ship`. At the default `medium` trust level, `identify` and `plan` answer a question themselves whenever they can defend an answer, and the run continues through the build and the pull request on that answer ([the trust dial](../packages/crust/docs/config.md#the-trust-dial-has-four-behaviours-so-it-has-four-names)).
 
 ## Step 4 — Write the prompt
 

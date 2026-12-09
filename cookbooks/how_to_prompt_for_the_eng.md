@@ -64,7 +64,7 @@ crust config                  # effective values and their sources
 crust please                  # the same catalogue, interactively
 ```
 
-**Read the merged catalogue every time.** It includes the engineer's additions and changes; [configuration precedence](../references/config.md#layers-and-precedence) defines its sources. Read the descriptions and match by shape rather than launching a name from memory:
+**Read the merged catalogue every time.** It includes the engineer's additions and changes; [configuration precedence](../packages/crust/docs/config.md#layers-and-precedence) defines its sources. Read the descriptions and match by shape rather than launching a name from memory:
 
 | The work                                                                                                           | Look for a chain that                                                      |
 | ------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------- |

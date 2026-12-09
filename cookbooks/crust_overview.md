@@ -14,7 +14,7 @@ Runtime code, default configuration and shipped prompts stay in the package. Thi
 
 ```text
 <pi-crust>/
-├── runtime/
+├── packages/crust/src/
 │   ├── cli.ts                    crust: definitions dispatch to bun processes
 │   ├── commands/                 Command programs and their tests
 │   ├── config/
@@ -26,12 +26,13 @@ Runtime code, default configuration and shipped prompts stay in the package. Thi
 │   ├── prompts/                  One directory per prompt pair
 │   ├── extensions/               Package path-policy adapter
 │   └── testing/                  Shared test fixtures
-├── apps/visualizer/              Trace API and browser UI
-├── templates/
+├── packages/visualizer/              Trace API and browser UI
+├── packages/crust/templates/
 │   ├── machine/config/           Machine TOML examples
 │   └── project/pi-crust.toml     Comment-only repository template
 ├── cookbooks/                    Task procedures
-└── references/                   Configuration, handoff and trace contracts
+├── packages/crust/docs/config.md Configuration reference
+└── references/                   Handoff and trace contracts
 ```
 
 Each domain exposes `index.ts` over `src/{data,typedefs,use-cases}`. Cross-domain production imports use that index, not another domain's private source directory.
@@ -40,7 +41,7 @@ Each domain exposes `index.ts` over `src/{data,typedefs,use-cases}`. Cross-domai
 
 Setup creates `pi-crust.toml`, the repository's pi-crust configuration file, when absent. Runs create `crust.db`, [repository-grouped session directories](../references/observability.md#where-a-runs-files-are) and command logs under `~/.pi-crust/data/` by default, shared across repositories.
 
-Use [Install](install.md) for setup and updates, and the [configuration reference](../references/config.md) for layer precedence, prompt locations and model defaults. Keep execution history intact during configuration changes.
+Use [Install](install.md) for setup and updates, and the [configuration reference](../packages/crust/docs/config.md) for layer precedence, prompt locations and model defaults. Keep execution history intact during configuration changes.
 
 ## The activity run model
 
@@ -54,7 +55,7 @@ Every run is a sequence of **activity runs**, each one `await activity run(activ
 
 ## The Activity model
 
-An **Activity** is a discrete unit of work and the agent that performs it. Its `[activities.<name>]` table configures the model, tools, write boundary, prompts, output contract, attempt budget and commit permission. A Lifecycle names these entries in ordered Stages; `crust list` shows the merged catalogue. See [Activity fields](../references/config.md#activities-planners-and-terminal-entries) for the schema.
+An **Activity** is a discrete unit of work and the agent that performs it. Its `[activities.<name>]` table configures the model, tools, write boundary, prompts, output contract, attempt budget and commit permission. A Lifecycle names these entries in ordered Stages; `crust list` shows the merged catalogue. See [Activity fields](../packages/crust/docs/config.md#activities-planners-and-terminal-entries) for the schema.
 
 Three things are NOT Activities, deliberately:
 
@@ -93,4 +94,4 @@ Return to the skill's [Startup](../SKILL.md#startup) steps. Load further documen
 
 ## Where to go next
 
-The skill's [request routing table](../SKILL.md#request-routing-lazy-load-the-cookbook-then-follow-it) selects the cookbook. Detailed contracts live in [configuration](../references/config.md), [handoff](../references/handoff.md) and [observability](../references/observability.md).
+The skill's [request routing table](../SKILL.md#request-routing-lazy-load-the-cookbook-then-follow-it) selects the cookbook. Detailed contracts live in [configuration](../packages/crust/docs/config.md), [handoff](../references/handoff.md) and [observability](../references/observability.md).

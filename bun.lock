@@ -4,23 +4,35 @@
   "workspaces": {
     "": {
       "name": "pi-crust",
-      "dependencies": {
-        "smol-toml": "1.9.1",
-        "zod": "4.6.7",
-      },
       "devDependencies": {
         "@biomejs/biome": "2.6.4",
         "@polyn/pi-crust-core": "workspace:*",
         "@types/bun": "1.4.2",
         "buntap": "github:losandes/buntap#0.4.1",
-        "esbuild": "0.28.1",
         "markdownlint-cli2": "^0.23.3",
+        "smol-toml": "1.9.1",
         "typescript": "5.9.3",
+        "zod": "4.6.7",
       },
     },
     "packages/core": {
       "name": "@polyn/pi-crust-core",
       "version": "0.0.0",
+    },
+    "packages/crust": {
+      "name": "@polyn/pi-crust",
+      "version": "0.1.0",
+      "bin": {
+        "crust": "src/cli.ts",
+      },
+      "dependencies": {
+        "smol-toml": "1.9.1",
+        "zod": "4.6.7",
+      },
+      "devDependencies": {
+        "@polyn/pi-crust-core": "workspace:*",
+        "esbuild": "0.28.1",
+      },
     },
   },
   "packages": {
@@ -103,6 +115,8 @@
     "@nodelib/fs.stat": ["@nodelib/fs.stat@2.0.5", "", {}, "sha512-RkhPPp2zrqDAQA/2jNhnztcPAlv64XdhIp7a7454A5ovI7Bukxgt7MX7udwAu3zg1DcpPU0rz3VV1SeaqvY4+A=="],
 
     "@nodelib/fs.walk": ["@nodelib/fs.walk@1.2.8", "", { "dependencies": { "@nodelib/fs.scandir": "2.1.5", "fastq": "^1.6.0" } }, "sha512-oGB+UxlgWcgQkgwo8GcEGwemoTFt3FIO9ababBmaGwXIoBKZ+GTy0pP185beGg7Llih/NSHSV2XAs1lnznocSg=="],
+
+    "@polyn/pi-crust": ["@polyn/pi-crust@workspace:packages/crust"],
 
     "@polyn/pi-crust-core": ["@polyn/pi-crust-core@workspace:packages/core"],
 

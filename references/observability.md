@@ -20,7 +20,7 @@ Only the exact value `false` turns redaction off. To restore it, restart `crust 
 
 **Files are the raw record** (`raw_output.jsonl` streams, `envelope.json`, `agent_map.json`); **SQLite (`crust.db`) is the queryable mirror** the UI reads. `trace-db.ts` writes both. Losing the db loses nothing that can't be rebuilt from files.
 
-The default trace lives at `~/.pi-crust/data/crust.db`, alongside repository-grouped `sessions/` ([placement](#where-a-runs-files-are)). [Choose Where Run Data Lives](../cookbooks/centralize_worktree_data.md) covers location changes and opening earlier history; the [configuration reference](config.md#environment-variables-and-provenance) distinguishes writer and reader overrides.
+The default trace lives at `~/.pi-crust/data/crust.db`, alongside repository-grouped `sessions/` ([placement](#where-a-runs-files-are)). [Choose Where Run Data Lives](../cookbooks/centralize_worktree_data.md) covers location changes and opening earlier history; the [configuration reference](../packages/crust/docs/config.md#environment-variables-and-provenance) distinguishes writer and reader overrides.
 
 `sessions.repository_root` records the repository's primary working tree, shared by linked worktrees; `workspace_root` records the particular working tree. An existing database gains the nullable `repository_root` column the first time a run writes to it; earlier rows and events are left unchanged. Read-only commands do not alter a database. Earlier per-repository traces stay untouched under the defaults.
 
@@ -317,7 +317,7 @@ CRUST_WORKSPACES=/trees/a,api=/trees/b crust observe
 
 ## Ports
 
-`observe` and run links use the configured `[ports]`; see [Database, polling and ports](config.md#database-polling-and-ports) for defaults and precedence. Use environment overrides for one invocation:
+`observe` and run links use the configured `[ports]`; see [Database, polling and ports](../packages/crust/docs/config.md#database-polling-and-ports) for defaults and precedence. Use environment overrides for one invocation:
 
 | Variable           | Default                 | What it moves                             |
 | ------------------ | ----------------------- | ----------------------------------------- |

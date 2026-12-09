@@ -76,7 +76,7 @@ const plan = await activity run(planParams, (ph) =>
 
 Keep the output contract synchronized in the same change:
 
-1. The schema and published spec in `runtime/lib/contracts/src/envelope.ts`.
+1. The schema and published spec in `packages/crust/src/lib/contracts/src/envelope.ts`.
 2. The JSON example in each affected prompt's `## Report` section, including revision templates.
 3. The binding: `output` in an Activity's TOML table and `outputType:` at direct agent call sites. Search for the spec name to find its consumers.
 

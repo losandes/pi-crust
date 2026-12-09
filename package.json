@@ -1,10 +1,9 @@
 {
-  "name": "pi-crust",
-  "version": "0.1.0",
-  "description": "Run a structured SDLC of autonomous, specialist AI agents in your repo",
+  "name": "pi-crust-workspace",
+  "private": true,
+  "description": "Workspace for pi-crust: the crust CLI, the visualizer and the code they share",
   "license": "MIT",
   "type": "module",
-  "bin": { "crust": "runtime/cli.ts" },
   "scripts": {
     "build": "mise run build",
     "build:package": "mise run build:package",
@@ -15,22 +14,15 @@
     "typecheck": "mise run typecheck"
   },
   "packageManager": "bun@1.4.4",
-  "engines": {
-    "node": ">=22.19.0",
-    "bun": ">=1.4.4"
-  },
-  "workspaces": ["packages/core"],
+  "workspaces": ["packages/core", "packages/crust"],
   "devDependencies": {
     "@biomejs/biome": "2.6.4",
     "@polyn/pi-crust-core": "workspace:*",
     "@types/bun": "1.4.2",
     "buntap": "github:losandes/buntap#0.4.1",
-    "esbuild": "0.28.1",
     "markdownlint-cli2": "^0.23.3",
-    "typescript": "5.9.3"
-  },
-  "dependencies": {
     "smol-toml": "1.9.1",
+    "typescript": "5.9.3",
     "zod": "4.6.7"
   }
 }
