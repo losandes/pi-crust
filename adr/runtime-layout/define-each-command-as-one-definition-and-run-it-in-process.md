@@ -6,9 +6,11 @@ Context: Runtime layout
 
 ## Status
 
-accepted
+superseded
 
-Supersedes [Define each command once and dispatch from CLI](define-each-command-once-and-dispatch-from-cli.md).
+Replaced by [Organize products as workspace packages](../workspace-layout/organize-products-as-workspace-packages.md). The replacement changes source placement, package-root discovery and contributor-link locations while explicitly retaining this record's unchanged execution contract by reference. The old paths below describe the pre-restructure layout, not the target. S0 records the target; later stages move the source.
+
+Previously superseded [Define each command once and dispatch from CLI](define-each-command-once-and-dispatch-from-cli.md).
 
 ## Decision
 

@@ -8,6 +8,8 @@ Context: Runtime layout
 
 accepted
 
+Command naming and validation remain accepted. Source placement is superseded by [Organize products as workspace packages](../workspace-layout/organize-products-as-workspace-packages.md): the `runtime/` paths below describe the pre-move tree and map beneath `packages/crust/src/` in the target. S0 records that target without moving commands or changing the pinned set.
+
 ## Decision
 
 The shipped Lifecycles `gh-issue`, `ship`, `ship-plan` and `ship-outcome` each have a command of the same name. Each is one definition in the command registry, under `runtime/commands/<name>/index.ts`, that names its Lifecycle and shares run orchestration. A definition carries a Lifecycle name, never a Stage list; `run` resolves the Stages from configuration.
