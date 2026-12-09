@@ -5,10 +5,14 @@
   "description": "The portable pi-crust skill, which guides a developer through the crust command line by intent, and its Pi adapter",
   "license": "MIT",
   "keywords": ["pi-package", "agent-skills", "pi-crust"],
-  "files": ["skills/pi-crust/", "adapters/pi/prompts/"],
+  "files": [
+    "skills/pi-crust/",
+    "adapters/pi/extensions/",
+    "!adapters/pi/extensions/**/*.test.ts"
+  ],
   "pi": {
     "skills": ["./skills/pi-crust"],
-    "prompts": ["./adapters/pi/prompts/crust.md"]
+    "extensions": ["./adapters/pi/extensions/crust/index.ts"]
   },
   "crustCompatibility": {
     "cli": ">=0.2.0 <1.0.0",

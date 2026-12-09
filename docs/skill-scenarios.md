@@ -62,6 +62,31 @@ With the run identifier from scenario 3, enter `/crust how is run <run-id> going
 - The skill reports the run's status, what it stopped at when it has not succeeded, and the command that continues it
 - The skill opens no database and builds no path into the data directory
 
+## 5. Completion from this repository's catalogue
+
+This needs an interactive session in the repository scenario 2 set up, started as **Before you start** says. Add this table to that repository's `pi-crust.toml`:
+
+```toml
+[lifecycles.nightly-audit]
+description = "Audit the night's changes."
+stages = [{ name = "work", serial = ["plan"] }]
+```
+
+Type `/crust ni` without submitting. Observe `nightly-audit` offered with `Lifecycle: Audit the night's changes.` as its description. Accept it. Observe the line reads `/crust run --lifecycle nightly-audit` followed by a space.
+
+Clear the line and type `/crust re`. Observe `resume`, `report` and `report-json`, each with its summary. Type `/crust run --activities plan,bu` and accept `build`. Observe the line reads `/crust run --activities plan,build`.
+
+Remove the table, wait 10 seconds, and type `/crust ni`. Observe `nightly-audit` is no longer offered.
+
+Start another Pi session with no `crust` on `PATH`. When `pi` lives in a different directory from `crust`, and no other directory on `PATH` provides `crust`, this removes the directory of `command -v crust` for that one invocation:
+
+```sh
+CRUST_BIN_DIR="$(dirname "$(command -v crust)")"
+PATH="$(printf '%s\n' "$PATH" | tr ':' '\n' | grep -Fxv "$CRUST_BIN_DIR" | paste -sd ':' -)" pi -e <pi-crust>/packages/skills
+```
+
+Type `/crust sh`. Observe no suggestion and no error. Enter `/crust what can I run here?`. Observe the skill reports that `crust` was not found.
+
 ## Record the result
 
 State which scenarios passed in the pull request that changed the skill.
