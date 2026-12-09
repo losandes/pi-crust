@@ -1,0 +1,17 @@
+{
+  "name": "@polyn/pi-crust-skills",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The portable pi-crust skill, which guides a developer through the crust command line by intent, and its Pi adapter",
+  "license": "MIT",
+  "keywords": ["pi-package", "agent-skills", "pi-crust"],
+  "files": ["skills/pi-crust/", "adapters/pi/prompts/"],
+  "pi": {
+    "skills": ["./skills/pi-crust"],
+    "prompts": ["./adapters/pi/prompts/crust.md"]
+  },
+  "crustCompatibility": {
+    "cli": ">=0.2.0 <1.0.0",
+    "discoverySchema": 1
+  }
+}
