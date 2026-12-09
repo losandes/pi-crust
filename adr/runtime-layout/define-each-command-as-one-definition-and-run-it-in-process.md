@@ -77,7 +77,7 @@ Every background crust process starts the current package's `runtime/cli.ts` or 
 
 ## Consequences
 
-Repositories invoke the installed `crust` command directly. Existing setup artifacts are handled as described in the [migration reference](../../references/config.md#configuration-that-is-no-longer-read). Publication and the prebuilt visualizer are decided in [Publish the built package on release](publish-the-built-package-on-release.md).
+Repositories invoke the installed `crust` command directly. Existing setup artifacts are handled as described in the [migration reference](../../packages/crust/docs/config.md#configuration-that-is-no-longer-read). Publication and the prebuilt visualizer are decided in [Publish the built package on release](publish-the-built-package-on-release.md).
 
 A run records `{ command, argv, cwd }`, with the typed command name and argument boundaries. Continuation output prints that command, and resume starts the current entry with the same command and arguments plus canonical run-id and resume flags. Runs from an earlier version, including program-path records or malformed records, are refused with an earlier-version explanation. Their invocation files are neither migrated nor deleted. Clone and package modes share the new record shape rather than mapping program paths. Environment-derived defaults are resolved again at resume; they are not injected into the recorded argv.
 
