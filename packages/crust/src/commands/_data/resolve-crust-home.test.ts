@@ -64,9 +64,10 @@ for (const mode of [
         expect(actual).toEqual(
           ['other', 'relative'].includes(mode)
             ? { kind: 'other', cli: join(other, 'src/cli.ts') }
-            : ['invalid', 'absent', 'checkout-root', 'former-layout'].includes(
-                  mode,
-                )
+            : mode === 'invalid' ||
+                mode === 'absent' ||
+                mode === 'checkout-root' ||
+                mode === 'former-layout'
               ? { kind: 'invalid', home: values[mode] }
               : { kind: 'own' },
         )
