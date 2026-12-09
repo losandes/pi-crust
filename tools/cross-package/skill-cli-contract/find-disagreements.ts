@@ -225,7 +225,9 @@ export const findDisagreements =
           })),
           ...document.guidance.spans
             .filter(
-              (part) => CRUST_SPAN.test(part.text) || FLAG_SPAN.test(part.text),
+              (part) =>
+                CRUST_SPAN.test(part.text) ||
+                (routed.length > 0 && FLAG_SPAN.test(part.text)),
             )
             .map((part) => ({ part, onlyFlags: FLAG_SPAN.test(part.text) })),
         ].toSorted((a, b) => a.part.line - b.part.line)

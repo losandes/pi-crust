@@ -87,8 +87,8 @@ const badCases = [
     ],
   },
   {
-    name: 'unreadable standalone span',
-    text: inline('--name "unfinished'),
+    name: 'unreadable generic crust command',
+    text: inline('crust <command> --name "unfinished'),
     expected: [
       'fixture.md:1: cannot read this shell text: unclosed double quote',
     ],
@@ -215,13 +215,10 @@ for (const { names, flag, consulted } of standaloneCases) {
     },
   )
 }
-for (const text of [
-  inline('--no-such-flag'),
-  inline('crust <command> --no-such-flag'),
-]) {
+for (const text of [inline('crust <command> --no-such-flag')]) {
   test(
     [
-      `given an unrouted flag in ${text}`,
+      `given an explicitly crust-owned flag in ${text}`,
       'when compared with the live registry',
       'it should consult every command',
     ].join(', '),
@@ -257,6 +254,76 @@ test(
     const report = findDisagreements(COMMANDS)(documents)
     // then
     expect(report.findings).toEqual([])
+    expect(report.standaloneFlags).toBe(2)
+  },
+)
+
+const adapterCases = [
+  {
+    name: 'Claude Code guidance with an unattributed inline flag',
+    text: `${sh('claude --plugin-dir <clone>/packages/skills')}\nStart without ${inline('--plugin-dir')}.`,
+    findings: [],
+  },
+  {
+    name: 'an unattributed flag span that is not shell syntax',
+    text: inline('--plugin-dir "directory'),
+    findings: [],
+  },
+  {
+    name: 'an explicit invalid inline crust flag in adapter guidance',
+    text: `${inline('--plugin-dir')} and ${inline('crust list --bogus')}`,
+    findings: [
+      'adapters/host/README.md:1: `crust list` is shown with `--bogus`, which `crust help list` does not list',
+    ],
+  },
+  {
+    name: 'an explicit invalid shell crust flag in adapter guidance',
+    text: sh('claude --plugin-dir <clone>/packages/skills\ncrust list --bogus'),
+    findings: [
+      'adapters/host/README.md:3: `crust list` is shown with `--bogus`, which `crust help list` does not list',
+    ],
+  },
+]
+for (const { name, text, findings } of adapterCases) {
+  test(
+    [
+      `given ${name}`,
+      'when checking the CLI contract',
+      'it should validate only flags with established crust ownership',
+    ].join(', '),
+    () => {
+      // given
+      const documents = [{ path: 'adapters/host/README.md', text }]
+      // when
+      const report = findDisagreements(COMMANDS)(documents)
+      // then
+      expect(report.findings.map(describeFinding)).toEqual(findings)
+      expect(report.standaloneFlags).toBe(0)
+    },
+  )
+}
+
+test(
+  [
+    'given a malformed flag span in a crust-routed cookbook',
+    'when checking the CLI contract',
+    'it should report the unreadable owned span',
+  ].join(', '),
+  () => {
+    // given
+    const documents = [
+      router(['run']),
+      {
+        path: 'skills/x/cookbooks/housekeeping.md',
+        text: inline('--name "unfinished'),
+      },
+    ]
+    // when
+    const report = findDisagreements(COMMANDS)(documents)
+    // then
+    expect(report.findings.map(describeFinding)).toEqual([
+      'skills/x/cookbooks/housekeeping.md:1: cannot read this shell text: unclosed double quote',
+    ])
   },
 )
 
@@ -408,9 +475,9 @@ test(
 
 test(
   [
-    'given two documents with commands and standalone flags',
+    'given two documents with crust commands and unattributed flags',
     'when reporting',
-    'it should preserve document order and count the read commands and flags',
+    'it should preserve document order and count only established crust guidance',
   ].join(', '),
   () => {
     // given
@@ -427,7 +494,7 @@ test(
     expect(report).toEqual({
       documents: ['b.md', 'a.md'],
       crustCommands: 3,
-      standaloneFlags: 2,
+      standaloneFlags: 0,
       findings: [],
     })
   },
