@@ -14,6 +14,10 @@
  * Stages from configuration rather than keeping a second Stage list.
  */
 
+import {
+  safeParseSettlement,
+  type TSettlement,
+} from '@polyn/pi-crust-core/typedefs'
 import { unknownActivityNames } from '../../domains/activities/index'
 import { loadConfig } from '../../domains/config/index'
 import { loadLifecycles } from '../../domains/planning/index'
@@ -147,9 +151,10 @@ export const catalogueDocument = (cfg: TPiCrustConfig): TCatalogueDocument => {
 
 export const checkedCatalogueDocument = (
   cfg: TPiCrustConfig,
-): TCatalogueDocument => {
-  const document = catalogueDocument(cfg)
-  const faults = document.lifecycles.flatMap((lifecycle) =>
+): TSettlement<TCatalogueDocument> => {
+  const document = safeParseSettlement(() => catalogueDocument(cfg))
+  if (document.status === 'error') return document
+  const faults = document.data.lifecycles.flatMap((lifecycle) =>
     lifecycle.stages.flatMap((stage) => {
       const unknown = unknownActivityNames(cfg.activities, stage.activities)
       return unknown.length === 0
@@ -159,9 +164,14 @@ export const checkedCatalogueDocument = (
           ]
     }),
   )
-  if (faults.length > 0)
-    throw new Error(`lifecycle configuration cannot run:\n${faults.join('\n')}`)
-  return document
+  return faults.length > 0
+    ? {
+        status: 'error',
+        error: new Error(
+          `lifecycle configuration cannot run:\n${faults.join('\n')}`,
+        ),
+      }
+    : document
 }
 
 export const describeCatalogue = (document: TCatalogueDocument): TCatalogue => {

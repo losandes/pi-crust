@@ -61,7 +61,7 @@ export const inspectSetup = (input: TInput): TDoctorReport => {
   )
   const catalogue =
     loaded.status === 'ok'
-      ? safeParseSettlement(() => checkedCatalogueDocument(loaded.data.config))
+      ? checkedCatalogueDocument(loaded.data.config)
       : undefined
   const errors = [
     ...machineErrors,

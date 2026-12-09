@@ -39,11 +39,13 @@ const command: TRunnableCommand = defineCommand({
   handler: (ports) => (args) =>
     Promise.resolve(
       (() => {
-        const result = safeParseSettlement(() =>
-          checkedCatalogueDocument(
-            loadConfig(resolveConfigPath(ports)(args.config), ports.env),
-          ),
+        const loaded = safeParseSettlement(() =>
+          loadConfig(resolveConfigPath(ports)(args.config), ports.env),
         )
+        const result =
+          loaded.status === 'error'
+            ? loaded
+            : checkedCatalogueDocument(loaded.data)
         if (result.status === 'error') {
           ports.warn(`crust list: ${errorMessage(result.error)}`)
           return 1

@@ -35,8 +35,11 @@ test(
     )
     const cfg = loadConfig(f.repositoryPath, f.env)
     // when
-    const actual = checkedCatalogueDocument(cfg)
+    const result = checkedCatalogueDocument(cfg)
     // then
+    expect(result.status).toBe('ok')
+    if (result.status === 'error') return
+    const actual = result.data
     expect(actual.lifecycles).toEqual([
       {
         name: 'custom',
@@ -94,11 +97,43 @@ test(
     )
     const bad = loadConfig(f.repositoryPath, f.env)
     // then
-    expect(empty.lifecycles).toEqual([])
+    expect(empty.status).toBe('ok')
+    if (empty.status === 'ok') expect(empty.data.lifecycles).toEqual([])
     expect(catalogueDocument(bad).lifecycles).toHaveLength(1)
-    expect(() => checkedCatalogueDocument(bad)).toThrow(
-      "lifecycle configuration cannot run:\n  bad: stage 'one' names unknown activity(s): missing\n  bad: stage 'two' names unknown activity(s): other",
+    const invalid = checkedCatalogueDocument(bad)
+    expect(invalid.status).toBe('error')
+    if (invalid.status === 'error')
+      expect(invalid.error.message).toBe(
+        "lifecycle configuration cannot run:\n  bad: stage 'one' names unknown activity(s): missing\n  bad: stage 'two' names unknown activity(s): other",
+      )
+  },
+)
+
+test(
+  [
+    'given @SC10 concurrent Activities with overlapping writes',
+    'when checking the catalogue',
+    'it should settle the existing Lifecycle validation failure',
+  ].join(', '),
+  () => {
+    // given
+    using f = layersFixture({
+      'machine/crust.activities.toml':
+        '[activities.first]\nwrites = ["shared/"]\n[activities.second]\nwrites = ["shared/"]\n',
+    })
+    writeFileSync(
+      f.repositoryPath,
+      '[lifecycles.bad]\nstages = [{ name = "work", concurrent = ["first", "second"] }]\n',
     )
+    const cfg = loadConfig(f.repositoryPath, f.env)
+    // when
+    const actual = checkedCatalogueDocument(cfg)
+    // then
+    expect(actual.status).toBe('error')
+    if (actual.status === 'error')
+      expect(actual.error.message).toBe(
+        "lifecycle configuration cannot run:\n  bad: stage 'work' runs 'first' and 'second' concurrently, but both may write shared/ — one would be overwriting the other, and neither could be held responsible",
+      )
   },
 )
 

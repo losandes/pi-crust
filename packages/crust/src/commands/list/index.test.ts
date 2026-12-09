@@ -64,7 +64,10 @@ test(
   async () => {
     // given
     using f = configurationFixture()
-    const document = checkedCatalogueDocument(loadConfig(f.config, f.ports.env))
+    const checked = checkedCatalogueDocument(loadConfig(f.config, f.ports.env))
+    expect(checked.status).toBe('ok')
+    if (checked.status === 'error') return
+    const document = checked.data
     silenceTerminal()
     try {
       // when
