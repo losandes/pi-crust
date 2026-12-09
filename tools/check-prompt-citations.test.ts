@@ -46,8 +46,14 @@ const captured = (overrides: Partial<TCheckPromptDeps>) => {
 const citationCases = [
   {
     name: 'a path with a line range',
-    text: 'see `runtime/a.ts:3-7`',
-    expected: [{ token: 'runtime/a.ts:3-7', path: 'runtime/a.ts', line: 7 }],
+    text: 'see `packages/crust/src/a.ts:3-7`',
+    expected: [
+      {
+        token: 'packages/crust/src/a.ts:3-7',
+        path: 'packages/crust/src/a.ts',
+        line: 7,
+      },
+    ],
   },
   {
     name: 'a path with one line',
@@ -56,8 +62,14 @@ const citationCases = [
   },
   {
     name: 'a directory',
-    text: 'under `runtime/`',
-    expected: [{ token: 'runtime/', path: 'runtime/', line: undefined }],
+    text: 'under `packages/crust/src/`',
+    expected: [
+      {
+        token: 'packages/crust/src/',
+        path: 'packages/crust/src/',
+        line: undefined,
+      },
+    ],
   },
   {
     name: 'a ref, a placeholder and a bare word',

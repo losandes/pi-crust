@@ -9,7 +9,7 @@ target = "node"
 # runs: DEFAULT_DB is relative, so a test that falls through the db-path
 # chain would otherwise resolve it against the repository root and operate on
 # the developer's own runs. See the file for the rest.
-preload = ["./runtime/testing/scratch-db-preload.ts"]
+preload = ["./packages/crust/src/testing/scratch-db-preload.ts"]
 
 coverageThreshold = 0.9 # { line = 0.7, function = 0.8, statement = 0.9 }
 
@@ -29,26 +29,26 @@ pathIgnorePatterns = [
 # patterns. Can be a single string pattern or an array of patterns.
 coveragePathIgnorePatterns = [
   # Installs an archive with npm from the registry and runs installed crust under a second Node, which no bun test process can execute.
-  "tools/check-package.ts",
-  "apps/visualizer/src/domains/sessions/src/_components/SessionCard.layout.test.ts",
-  "apps/visualizer/src/domains/sessions/src/_components/SessionsList.layout.test.ts",
+  "packages/crust/build/check-package.ts",
+  "packages/visualizer/src/domains/sessions/src/_components/SessionCard.layout.test.ts",
+  "packages/visualizer/src/domains/sessions/src/_components/SessionsList.layout.test.ts",
   # Browser-only assertions cannot run when Chromium is unavailable.
-  "apps/visualizer/src/domains/sessions/src/_components/SessionTrace.layout.test.ts",
-  "apps/visualizer/src/domains/activity-runs/src/_components/ActivityRunDetail.layout.test.ts",
-  "apps/visualizer/src/domains/themes/src/_components/ThemePicker.interaction.test.ts",
+  "packages/visualizer/src/domains/sessions/src/_components/SessionTrace.layout.test.ts",
+  "packages/visualizer/src/domains/activity-runs/src/_components/ActivityRunDetail.layout.test.ts",
+  "packages/visualizer/src/domains/themes/src/_components/ThemePicker.interaction.test.ts",
   # Spawns the pi binary and folds its stream; no bun test process can run it.
-  "runtime/domains/agents/src/data/pi-agent-run.ts",
+  "packages/crust/src/domains/agents/src/data/pi-agent-run.ts",
   # Raw-mode stdin listener and stream writes; no bun test process can drive a
   # TTY. The frame arithmetic it used to hold lives in menu-frame.ts instead.
-  "runtime/commands/_data/ask.ts",
+  "packages/crust/src/commands/_data/ask.ts",
   # Live TAgentPorts adapters: a real agent spawn, real git, a real write.
   # No bun test process can exercise a real coding-agent spawn.
-  "runtime/domains/activities/src/use-cases/execute-agent-live.ts",
+  "packages/crust/src/domains/activities/src/use-cases/execute-agent-live.ts",
   # Spawns pbcopy/wl-copy/xclip/xsel directly; no bun test process can drive a
   # real system clipboard, and which tool (if any) is on PATH differs by
   # machine. `copyToClipboard`'s own fallback-ordering logic has no branch
   # that does not end in one of these spawns.
-  "runtime/lib/terminal/src/clipboard.ts",
+  "packages/crust/src/lib/terminal/src/clipboard.ts",
 ]
 
 # Outputs for coverage reports.

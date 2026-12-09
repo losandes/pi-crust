@@ -6,7 +6,7 @@ import { SKIP_INTEGRATION } from '@polyn/pi-crust-core/testing'
 
 const CHECKER = join(import.meta.dir, 'scripts', 'prompt-contract.ts')
 const SHELL_CHECKER = join(import.meta.dir, 'scripts', 'check-prompt.sh')
-const SHIPPED_PROMPT = 'runtime/prompts/build/user.md'
+const SHIPPED_PROMPT = 'packages/crust/src/prompts/build/user.md'
 
 const withReport = (example: string): string =>
   [
@@ -100,7 +100,7 @@ for (const { name, text, exitCode, rule } of [
     ].join(', '),
     () => {
       // given
-      const relativePath = 'runtime/prompts/build/revise.md'
+      const relativePath = 'packages/crust/src/prompts/build/revise.md'
 
       // when
       const actual = checkPrompt(text, { relativePath })

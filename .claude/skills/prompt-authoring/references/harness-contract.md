@@ -4,19 +4,19 @@ Everything here is observable in the runtime, with the file that settles it name
 
 ## Where prompts live and which copy runs
 
-An Activity names one prompt directory containing `system.md` and `user.md`; [the configuration reference](../../../../references/config.md#prompts) defines directory resolution and validation.
+An Activity names one prompt directory containing `system.md` and `user.md`; [the configuration reference](../../../../packages/crust/docs/config.md#prompts) defines directory resolution and validation.
 
-`revisePromptPath` in `runtime/domains/agents/src/data/prompt-files.ts` selects a regular sibling `revise.md`, falling back to `user.md`. A revise round (review findings present, gate violations absent) renders it in place of `user.md`. A first attempt or a gate-failure retry still renders `user.md`.
+`revisePromptPath` in `packages/crust/src/domains/agents/src/data/prompt-files.ts` selects a regular sibling `revise.md`, falling back to `user.md`. A revise round (review findings present, gate violations absent) renders it in place of `user.md`. A first attempt or a gate-failure retry still renders `user.md`.
 
 ## Variable substitution is literal, and unknown names are silent
 
-`render` in `runtime/domains/agents/src/data/prompt-files.ts` replaces `{{name}}` with a string for each key it is given, by `split`/`join`. It does no parsing, so:
+`render` in `packages/crust/src/domains/agents/src/data/prompt-files.ts` replaces `{{name}}` with a string for each key it is given, by `split`/`join`. It does no parsing, so:
 
 - `{{ name }}` with spaces is not a key and is left in the text
 - A name the harness does not supply is left in the text, and the agent reads the braces
 - A variable a prompt never uses costs nothing
 
-`runtime/domains/activities/src/use-cases/execute-agent.ts` builds the whole set:
+`packages/crust/src/domains/activities/src/use-cases/execute-agent.ts` builds the whole set:
 
 | Variable               | Carries                                                                                                                                                                           |
 | ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -40,7 +40,7 @@ Three absences are deliberate and worth knowing before inventing a placeholder:
 
 ## The Report example is the envelope's interface
 
-`execute-agent.ts` parses the agent's output with the Activity's zod schema from `runtime/lib/contracts/src/envelope.ts`. The ```json block under `## Report` is how the agent learns the field names, so the example and the schema are one contract in two files:
+`execute-agent.ts` parses the agent's output with the Activity's zod schema from `packages/crust/src/lib/contracts/src/envelope.ts`. The ```json block under `## Report` is how the agent learns the field names, so the example and the schema are one contract in two files:
 
 - A field removed from the example is a field the agent stops emitting, and a required one failing to parse fails the call
 - A field removed from the schema must be removed from the example too, or the agent emits something nothing reads
@@ -50,13 +50,13 @@ Three absences are deliberate and worth knowing before inventing a placeholder:
 
 Five suites read prompt files and assert on their contents, so a heading or sentence they name is part of the contract:
 
-- `runtime/prompts/gh-issue-labels.test.ts` — the superseding handoff variable, heading attribution, Activity label creation and deduplication, label read-back and reporting rules, and import treatment of file-name headings
-- `runtime/prompts/request-capture.test.ts` — the `## Carry the request forward` section in `identify/user.md` and `diagnose/user.md`, required to be byte-identical in both, and the equivalent instruction in `gh-issue/user.md`
-- `runtime/prompts/gh-pull-request/prompt-content.test.ts` — the prohibition on arguing the change should be merged, the statement that the harness owns the issue link and the `## Activities` and `## Checks` sections, and the no-attribution, no-envelope-JSON, no-git-or-`gh`, read-only instructions
-- `runtime/prompts/handoff-authorization.test.ts` — the paragraph opening `## Intake` in every prompt that names `{{context_handoff_dir}}`, which authorizes reading and writing the run's handoff directory although it is gitignored and may sit outside the worktree. An agent whose own instructions forbid either stops and asks for permission without it
-- `runtime/prompts/revise-round.test.ts` — the findings-only task, preservation and scope sentences in all three revise prompts, the tester-only restrictions and escalation sentences, the Report span copied from each Activity's `user.md`, and an Intake section holding only the handoff authorization paragraph that opens `user.md`'s Intake
+- `packages/crust/src/prompts/gh-issue-labels.test.ts` — the superseding handoff variable, heading attribution, Activity label creation and deduplication, label read-back and reporting rules, and import treatment of file-name headings
+- `packages/crust/src/prompts/request-capture.test.ts` — the `## Carry the request forward` section in `identify/user.md` and `diagnose/user.md`, required to be byte-identical in both, and the equivalent instruction in `gh-issue/user.md`
+- `packages/crust/src/prompts/gh-pull-request/prompt-content.test.ts` — the prohibition on arguing the change should be merged, the statement that the harness owns the issue link and the `## Activities` and `## Checks` sections, and the no-attribution, no-envelope-JSON, no-git-or-`gh`, read-only instructions
+- `packages/crust/src/prompts/handoff-authorization.test.ts` — the paragraph opening `## Intake` in every prompt that names `{{context_handoff_dir}}`, which authorizes reading and writing the run's handoff directory although it is gitignored and may sit outside the worktree. An agent whose own instructions forbid either stops and asks for permission without it
+- `packages/crust/src/prompts/revise-round.test.ts` — the findings-only task, preservation and scope sentences in all three revise prompts, the tester-only restrictions and escalation sentences, the Report span copied from each Activity's `user.md`, and an Intake section holding only the handoff authorization paragraph that opens `user.md`'s Intake
 
-Run `RUN_INTEGRATION_TESTS=false CLAUDECODE=1 bunx bunt runtime/prompts --parallel | bunx buntap --agent --no-color` after any edit. A new assertion belongs with any instruction a later rewrite must not quietly drop.
+Run `RUN_INTEGRATION_TESTS=false CLAUDECODE=1 bunx bunt packages/crust/src/prompts --parallel | bunx buntap --agent --no-color` after any edit. A new assertion belongs with any instruction a later rewrite must not quietly drop.
 
 ## The house structure
 

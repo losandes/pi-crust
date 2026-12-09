@@ -8,7 +8,7 @@ Context: Workspace layout
 
 accepted
 
-Accepted target for the restructure; S0 records this decision only. The current source layout remains in place until the implementation stages land. Paths below describe the target, not files already moved.
+S3 moved the CLI, visualizer, templates and configuration reference to the package paths below. The root `docs/` row and removal of the root skill and documentation locations remain for S11.
 
 Supersedes the placement and package-root clauses in [Run command definitions in one process](../runtime-layout/define-each-command-as-one-definition-and-run-it-in-process.md). Its execution contract is retained as described below. Earlier superseded runtime-layout records remain historical; their paths are not migration instructions.
 
@@ -58,7 +58,7 @@ This permission covers source and contributor setup, not deletion or rewriting o
 
 ## Context
 
-The root manifest currently names `runtime/cli.ts` as its executable, while the root `SKILL.md` makes the checkout itself a skill. Runtime commands import installation and observation code from `scripts/`, mixing production capabilities with build tooling. The visualizer also imports runtime internals and shared root `lib/` code. These are existing ownership boundaries a workspace can make explicit, rather than reasons to create a new repository.
+The root manifest previously owned the CLI executable, while the root `SKILL.md` made the checkout itself a skill. Runtime commands import installation and observation code from `scripts/`, mixing production capabilities with build tooling. The visualizer also imports runtime internals and shared root `lib/` code. These ownership boundaries motivated the workspace rather than a new repository.
 
 Keeping the skill in the same repository lets a CLI change and the guidance teaching it be reviewed and checked together. Publication remains separate: installing the CLI must not require an agent addon, and installing an addon must not silently choose another CLI executable.
 
@@ -68,6 +68,6 @@ Keeping the runtime at the root while putting only the skill under `packages/` w
 
 The restructure changes many paths but not run orchestration. Private workspace dependencies need declared exports and must be bundled or copied into the checked archives; a published artifact cannot rely on unpublished workspace links. Core extraction must avoid circular dependencies and leave product-specific behavior in its owner.
 
-S1 separates runtime capabilities from repository tools, S2 extracts shared code, and S3 performs the workspace move. S5 may author the new skill package in parallel as new files only. S11 removes the old user skill and documentation locations and connects the new package after the CLI discovery commands and workspace layout are available. These are rollout boundaries, not claims that those stages have run.
+S1 separates runtime capabilities from repository tools, S2 extracts shared code, and S3 performs the workspace move. S5 may author the new skill package in parallel as new files only. S11 removes the old user skill and documentation locations and connects the new package after the CLI discovery commands and workspace layout are available. S1, S2, S3 and S5 are delivered; the remaining stages retain their rollout boundaries.
 
-An accepted target does not make old paths disappear during S0. Existing instructions continue to describe the current tree until the stages responsible for moving it update them. Reconsider package boundaries if a consumer needs independent deployment or release of a presently private capability; deployment alone does not justify reintroducing an `apps/` directory.
+S3 removed the former source locations and updated the instructions that refer to them. The root skill, cookbooks and remaining references stay until S11. Reconsider package boundaries if a consumer needs independent deployment or release of a presently private capability; deployment alone does not justify reintroducing an `apps/` directory.

@@ -59,10 +59,10 @@ const SUPPORTED_VARIABLES = [
 
 /** Where that list is defined, and where this script verifies it. */
 const VARIABLE_SOURCE =
-  'runtime/domains/activities/src/use-cases/execute-agent.ts'
+  'packages/crust/src/domains/activities/src/use-cases/execute-agent.ts'
 
 /** Where the envelope a Report example illustrates is actually declared. */
-const ENVELOPE_SOURCE = 'runtime/lib/contracts/src/envelope.ts'
+const ENVELOPE_SOURCE = 'packages/crust/src/lib/contracts/src/envelope.ts'
 
 /** Sections every shipped Activity prompt has, by filename. */
 const REQUIRED_SECTIONS: Readonly<Record<string, readonly string[]>> = {
@@ -287,7 +287,7 @@ const structuralFindings = (
           ]
 
   const sourcePathFindings: readonly Finding[] = relativePath.startsWith(
-    'runtime/prompts/',
+    'packages/crust/src/prompts/',
   )
     ? jsonSourcePaths(text).map((token) => ({
         file: relativePath,
@@ -464,7 +464,7 @@ const main = (): void => {
     }
   }
 
-  const corpus = testCorpus(join(root, 'runtime'))
+  const corpus = testCorpus(join(root, 'packages/crust/src'))
   const envelopePath = join(root, ENVELOPE_SOURCE)
   const envelopeSource = existsSync(envelopePath)
     ? readFileSync(envelopePath, 'utf8')

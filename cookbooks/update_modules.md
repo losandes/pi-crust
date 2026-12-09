@@ -1,6 +1,6 @@
 # Update Modules
 
-Extend `<pi-crust>/runtime/domains/` or `<pi-crust>/runtime/lib/` with new low-level logic.
+Extend `<pi-crust>/packages/crust/src/domains/` or `<pi-crust>/packages/crust/src/lib/` with new low-level logic.
 
 ## The rule
 

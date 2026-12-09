@@ -1,0 +1,45 @@
+{
+  "compilerOptions": {
+    "target": "ESNext",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "lib": ["ESNext", "DOM", "DOM.Iterable"],
+    "types": ["bun", "vite/client"],
+
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noFallthroughCasesInSwitch": true,
+    "verbatimModuleSyntax": true,
+    "isolatedModules": true,
+    "skipLibCheck": true,
+    "resolveJsonModule": true,
+    "allowImportingTsExtensions": true,
+    "esModuleInterop": true,
+    "jsx": "react-jsx",
+    "noEmit": true,
+    // NOT composite (see packages/crust/tsconfig.json's own comment for what that
+    // setting is for): tools/cross-package tests import both products,
+    // and a composite project must
+    // list every transitively-imported file in its own `include`, which a
+    // cross-package import defeats. The root tsconfig.json's bare
+    // `tsc --noEmit` convenience silently checks none of this project's
+    // files as a result; `mise run typecheck:visualizer`
+    // (`tsc --noEmit -p packages/visualizer`) is unaffected and remains the
+    // check that gates the repository.
+
+    "baseUrl": ".",
+    "paths": {
+      "@/*": ["./src/*"],
+      "@shared/*": ["./shared/*"]
+    }
+  },
+  "include": [
+    "shared/**/*.ts",
+    "server/**/*.ts",
+    "src/**/*.ts",
+    "src/**/*.tsx",
+    "vite.config.ts",
+    "../../tools/cross-package/**/*.ts"
+  ]
+}

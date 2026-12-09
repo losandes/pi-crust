@@ -1,6 +1,6 @@
 # Update Config
 
-Retune an existing entry or add an Activity. Choose machine settings for reuse across repositories and `pi-crust.toml` for repository-specific differences; [configuration precedence](../references/config.md#layers-and-precedence) defines how they combine.
+Retune an existing entry or add an Activity. Choose machine settings for reuse across repositories and `pi-crust.toml` for repository-specific differences; [configuration precedence](../packages/crust/docs/config.md#layers-and-precedence) defines how they combine.
 
 ## Retune model, thinking or colour
 
@@ -50,12 +50,12 @@ writes = ["{handoff}/spike.md"]
 
 It defaults to `prompts/spike` relative to `~/.pi-crust/`. The Activity is available in every repository on this machine, without editing those repositories. Both required files are checked before a run uses it; a missing file does not prevent listing.
 
-An Activity may share a directory with `prompts = "prompts/<other-name>"`. Check [prompt-root resolution](../references/config.md#prompts) before setting a relative path on an existing entry. For team changes to shipped prompts, use a package fork.
+An Activity may share a directory with `prompts = "prompts/<other-name>"`. Check [prompt-root resolution](../packages/crust/docs/config.md#prompts) before setting a relative path on an existing entry. For team changes to shipped prompts, use a package fork.
 
-Name the Activity for its work, supply a write boundary and choose a published `output`; the engine derives [output checks](../references/config.md#output-checks). No code registry needs editing. To add package-wide behavior, edit the package's activity table and prompt directory instead. A new entry has no existing fields to inherit except defaults, so a typo in an entry name can fail required-field validation rather than silently do nothing.
+Name the Activity for its work, supply a write boundary and choose a published `output`; the engine derives [output checks](../packages/crust/docs/config.md#output-checks). No code registry needs editing. To add package-wide behavior, edit the package's activity table and prompt directory instead. A new entry has no existing fields to inherit except defaults, so a typo in an entry name can fail required-field validation rather than silently do nothing.
 
 ## Planners, delivery and repository tasks
 
-Tune `operator` or `triage` under `[planners.<name>]`; configuration cannot add or remove Planners. Tune delivery under `[terminal.gh-pull-request]`, for example `delivery = { draft = true }`. Leave `remote` and `base` absent unless discovery selects the wrong values; see [Delivery](../references/config.md#delivery).
+Tune `operator` or `triage` under `[planners.<name>]`; configuration cannot add or remove Planners. Tune delivery under `[terminal.gh-pull-request]`, for example `delivery = { draft = true }`. Leave `remote` and `base` absent unless discovery selects the wrong values; see [Delivery](../packages/crust/docs/config.md#delivery).
 
 Tasks are repository-specific. Declare them only under `[tasks.<name>]` and `[task_config]` in `pi-crust.toml`. Lifecycles use `[lifecycles.<name>]`; see [Create a Lifecycle](create_lifecycle.md). Lists are ordered by first-declaring layer and name, not by table order in a file.

@@ -2,13 +2,13 @@
 {
   /*
    * This project has no source files of its own — `packages/core/`,
-   * `runtime/` and `apps/visualizer/` are independent TypeScript projects with their own
+   * `packages/crust/` and `packages/visualizer/` are independent TypeScript projects with their own
    * compiler options (module system, lib, JSX, path aliases), and merging
    * their settings into one shared config would check each tree under the
    * other's rules. The `typecheck` task in `mise.toml` reflects that:
    * it runs `bun x tsc --noEmit -p packages/core`,
-   * `bun x tsc --noEmit -p runtime` and
-   * `bun x tsc --noEmit -p apps/visualizer` as separate invocations, all
+   * `bun x tsc --noEmit -p packages/crust` and
+   * `bun x tsc --noEmit -p packages/visualizer` as separate invocations, all
    * from the repository root, which remains how this repository verifies
    * itself; see AGENTS.md.
    *
@@ -18,7 +18,7 @@
    * `files: []` plus `references` checks each project under its own
    * settings, the same as running it from that project's own directory.
    *
-   * `apps/visualizer` is no longer `composite` (see its own tsconfig.json
+   * `packages/visualizer` is no longer `composite` (see its own tsconfig.json
    * for why), so this bare invocation now silently checks zero of its
    * files rather than erroring — the reference below still resolves, it
    * just has nothing composite to build. `mise run typecheck` never goes
@@ -27,7 +27,7 @@
   "files": [],
   "references": [
     { "path": "./packages/core" },
-    { "path": "./runtime" },
-    { "path": "./apps/visualizer" }
+    { "path": "./packages/crust" },
+    { "path": "./packages/visualizer" }
   ]
 }

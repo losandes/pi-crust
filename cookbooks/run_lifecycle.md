@@ -34,7 +34,7 @@ crust config                 # effective settings and their layer/file sources
 crust list                   # merged Activities and lifecycles
 ```
 
-Use the [configuration reference](../references/config.md#layers-and-precedence) for file selection and merge rules.
+Use the [configuration reference](../packages/crust/docs/config.md#layers-and-precedence) for file selection and merge rules.
 
 Pass an engineer-supplied repository-file path with `--config`; `CRUST_CONFIG` supplies it when the flag is absent. This selects the strongest file, not a replacement for the package and machine layers. If a model tier is ambiguous, resolve what the engineer means rather than editing configuration or silently changing cost. A one-run model choice can use the existing `--model <activity>=<provider/model>@<thinking>` override.
 
@@ -43,7 +43,7 @@ crust run "<prompt>" --lifecycle <name> --config path/to/pi-crust.toml
 CRUST_CONFIG=path/to/pi-crust.toml crust run "<prompt>" --lifecycle <name>
 ```
 
-Confirm the selected repository file declares real [verification tasks](../references/config.md#tasks) before relying on the run's checks.
+Confirm the selected repository file declares real [verification tasks](../packages/crust/docs/config.md#tasks) before relying on the run's checks.
 
 `--scope` says what the judging Activities judge: `outcome-review` and `code-review` read it, and so does `crust verify`.
 

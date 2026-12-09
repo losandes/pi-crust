@@ -75,7 +75,7 @@ Required arguments are deliberately repeated for definitions whose former recipe
 
 ## Consequences
 
-Repositories invoke the installed `crust` command directly. Existing setup artifacts are handled as described in the [migration reference](../../references/config.md#configuration-that-is-no-longer-read). Publication and the prebuilt visualizer are decided in [Publish the built package on release](publish-the-built-package-on-release.md).
+Repositories invoke the installed `crust` command directly. Existing setup artifacts are handled as described in the [migration reference](../../packages/crust/docs/config.md#configuration-that-is-no-longer-read). Publication and the prebuilt visualizer are decided in [Publish the built package on release](publish-the-built-package-on-release.md).
 
 A recorded invocation resumes when the entry matching its recorded program exists in the running package; its original arguments are carried forward. A TypeScript entry recorded by a clone is refused by a JavaScript-only installed package, and the reverse is also refused. A pre-change `bun` invocation names TypeScript and is therefore not resumable under the installed Node package. History is not rewritten. The package path policy remains the only extension loaded by a run. Prompts are read from the package, or from beside the machine or repository file that first declares an entry; configuration provides no extension override. New host adapters require an explicit loading decision.
 

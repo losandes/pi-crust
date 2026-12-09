@@ -22,6 +22,8 @@
       "!**/src/routeTree.gen.ts",
       "!**/dist",
       "!**/build",
+      "packages/crust/build",
+      "packages/crust/build/**/*.ts",
       "!**/node_modules",
       "!**/.next",
       "!**/coverage"
