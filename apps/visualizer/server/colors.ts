@@ -1,7 +1,7 @@
 import type { spawn } from 'node:child_process'
 import { devNull } from 'node:os'
 import { join } from 'node:path'
-import { safeParseSettlement } from '@typedefs'
+import { safeParseSettlement } from '@polyn/pi-crust-core/typedefs'
 import { z } from 'zod'
 import { crustRuntime, NO_RUNTIME, PROGRAM_EXTENSION } from './writes.ts'
 

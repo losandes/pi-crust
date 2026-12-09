@@ -1,10 +1,10 @@
 import { existsSync } from 'node:fs'
-import { z } from 'zod'
-import { openDatabase } from '../../../../../lib/sqlite'
+import { openDatabase } from '@polyn/pi-crust-core/sqlite'
 import {
   safeParseSettlement,
   type TSettlement,
-} from '../../../../../lib/typedefs'
+} from '@polyn/pi-crust-core/typedefs'
+import { z } from 'zod'
 
 export type TTraceListing = 'sessions' | 'activity-runs' | 'tail' | 'procs'
 

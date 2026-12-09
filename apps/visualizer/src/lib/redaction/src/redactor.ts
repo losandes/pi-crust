@@ -1,4 +1,4 @@
-import { safeParseSettlement } from '@typedefs'
+import { safeParseSettlement } from '@polyn/pi-crust-core/typedefs'
 import { z } from 'zod'
 
 export type TRedactionConfig = Readonly<{ enabled: boolean; home: string }>

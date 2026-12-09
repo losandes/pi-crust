@@ -1,6 +1,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { restoreTerminal, silenceTerminal } from '@polyn/pi-crust-core/testing'
 import type {
   TActivity,
   TActivityContext,
@@ -10,10 +11,6 @@ import type {
   TUnit,
 } from '../../../../lib/contracts'
 import { activityRunParams, crustConfigSchema } from '../../../../lib/contracts'
-import {
-  restoreTerminal,
-  silenceTerminal,
-} from '../../../../testing/terminal-capture'
 import { observedPayload, PATHS_TOUCHED, RUN_START } from '../../../policy'
 import { createTracer } from '../../../trace'
 import { createRun } from './create-run'

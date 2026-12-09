@@ -1,13 +1,13 @@
 import { expect, test } from 'bun:test'
 import { spawnSync } from 'node:child_process'
 import { readdirSync } from 'node:fs'
-import { SKIP_INTEGRATION } from '../testing/integration'
-import { runDefinition } from '../testing/run-command'
 import {
   restoreTerminal,
+  SKIP_INTEGRATION,
   silenceTerminal,
   terminalOutput,
-} from '../testing/terminal-capture'
+} from '@polyn/pi-crust-core/testing'
+import { runDefinition } from '../testing/run-command'
 import { defineArgs } from './_args/arg-specs'
 import { parseArgs } from './_args/parse-args'
 import { renderEntry, renderUsage } from './_args/render-usage'

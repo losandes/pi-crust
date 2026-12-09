@@ -9,6 +9,11 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import {
+  restoreTerminal,
+  SKIP_INTEGRATION,
+  silenceTerminal,
+} from '@polyn/pi-crust-core/testing'
 import type {
   TActivity,
   TActivityContext,
@@ -23,11 +28,6 @@ import {
   EXIT,
   WARNING_EVENT,
 } from '../../../../lib/contracts'
-import { SKIP_INTEGRATION } from '../../../../testing/integration'
-import {
-  restoreTerminal,
-  silenceTerminal,
-} from '../../../../testing/terminal-capture'
 import { observedPayload, PATHS_TOUCHED } from '../../../policy'
 import { createTracer } from '../../../trace'
 import { createRun } from './create-run'

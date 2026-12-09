@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs'
-import { z } from 'zod'
 import {
   resolveRunDirectory,
   sessionsDirIn,
-} from '../../../lib/run-directories'
+} from '@polyn/pi-crust-core/run-directories'
+import { z } from 'zod'
 import { postToInbox } from '../../domains/agents'
 import { loadConfig } from '../../domains/config'
 import { readRunState, runHasLiveProcess } from '../../domains/trace'

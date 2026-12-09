@@ -8,9 +8,9 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { safeParseSettlement } from '../../../../../lib/typedefs'
+import { SKIP_INTEGRATION } from '@polyn/pi-crust-core/testing'
+import { safeParseSettlement } from '@polyn/pi-crust-core/typedefs'
 import { operatorEnv } from '../../../../lib/system'
-import { SKIP_INTEGRATION } from '../../../../testing/integration'
 import { renderTaskCommand } from '../use-cases/render-task-command'
 import { runShellCommand } from './run-shell-command'
 

@@ -1,4 +1,4 @@
-import type { TSettlement } from '../../../../../lib/typedefs'
+import type { TSettlement } from '@polyn/pi-crust-core/typedefs'
 import { contentDigest } from './content-digest'
 import { gitOutput } from './git'
 import type { TRoots } from './roots'

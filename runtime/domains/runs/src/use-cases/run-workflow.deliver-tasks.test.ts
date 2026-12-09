@@ -4,7 +4,8 @@ import { join } from 'node:path'
 import {
   resolveRunDirectory,
   sessionsDirIn,
-} from '../../../../../lib/run-directories'
+} from '@polyn/pi-crust-core/run-directories'
+import { SKIP_INTEGRATION } from '@polyn/pi-crust-core/testing'
 import {
   activityRunParams,
   EXIT,
@@ -13,7 +14,6 @@ import {
   type TStage,
 } from '../../../../lib/contracts'
 import { configText } from '../../../../testing/config-document'
-import { SKIP_INTEGRATION } from '../../../../testing/integration'
 import type { TDeliveryPorts } from '../../../activities'
 import { readRunState } from '../../../trace'
 import { gateFixture, portsFor, review, work } from './human-gate-fixture.test'

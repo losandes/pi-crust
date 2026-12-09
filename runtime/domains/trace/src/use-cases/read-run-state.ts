@@ -21,8 +21,8 @@ import {
   pidAlive,
   presentedStatus,
   runLiveness,
-} from '../../../../../lib/run-liveness'
-import { safeParseSettlement, settledOr } from '../../../../../lib/typedefs'
+} from '@polyn/pi-crust-core/run-liveness'
+import { safeParseSettlement, settledOr } from '@polyn/pi-crust-core/typedefs'
 import type {
   TActivityRunLog,
   TActivityRunState,

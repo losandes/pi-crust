@@ -67,10 +67,7 @@ test(
   },
 )
 
-import {
-  restoreTerminal,
-  silenceTerminal,
-} from '../../../../testing/terminal-capture'
+import { restoreTerminal, silenceTerminal } from '@polyn/pi-crust-core/testing'
 import { renderReport, resumeCommand } from '../..'
 
 test(

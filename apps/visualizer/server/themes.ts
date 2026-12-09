@@ -4,7 +4,7 @@ import { parse } from 'smol-toml'
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join, resolve, sep } from 'node:path'
-import { safeParseSettlement } from '@typedefs'
+import { safeParseSettlement } from '@polyn/pi-crust-core/typedefs'
 import { z } from 'zod'
 
 export type TRegisteredTheme = Readonly<{

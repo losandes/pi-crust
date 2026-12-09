@@ -11,13 +11,13 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
-import { loadConfig } from '../../domains/config/index'
-import { invokeDefinition } from '../../testing/definition-fixture.test'
-import { SKIP_INTEGRATION } from '../../testing/integration'
 import {
   restoreTerminal,
+  SKIP_INTEGRATION,
   silenceTerminal,
-} from '../../testing/terminal-capture'
+} from '@polyn/pi-crust-core/testing'
+import { loadConfig } from '../../domains/config/index'
+import { invokeDefinition } from '../../testing/definition-fixture.test'
 import { renderUsage } from '../_args/render-usage'
 import { traceCommand } from './trace-listing'
 

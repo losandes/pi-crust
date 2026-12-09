@@ -2,10 +2,7 @@ import { expect, mock, test } from 'bun:test'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import {
-  restoreTerminal,
-  silenceTerminal,
-} from '../../../../testing/terminal-capture'
+import { restoreTerminal, silenceTerminal } from '@polyn/pi-crust-core/testing'
 import {
   main,
   observeDeps,

@@ -1,4 +1,4 @@
-import { fail, succeed } from '../../../../lib/typedefs'
+import { fail, succeed } from '@polyn/pi-crust-core/typedefs'
 import { importSourceSchema } from '../../../lib/contracts'
 import { shippedConfig } from '../../../testing/shipped-layer'
 import type {

@@ -8,7 +8,7 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { SKIP_INTEGRATION } from '../../testing/integration'
+import { SKIP_INTEGRATION } from '@polyn/pi-crust-core/testing'
 import { runProgram } from './run-program'
 
 test.skipIf(SKIP_INTEGRATION)(

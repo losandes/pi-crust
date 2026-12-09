@@ -1,5 +1,8 @@
 import { spawn } from 'node:child_process'
-import { errorMessage, safeParseSettlement } from '../../../../../lib/typedefs'
+import {
+  errorMessage,
+  safeParseSettlement,
+} from '@polyn/pi-crust-core/typedefs'
 import type { TShellResult, TShellSpec } from '../typedefs/task'
 import { forwardTermination, signalGroup } from './forward-termination'
 

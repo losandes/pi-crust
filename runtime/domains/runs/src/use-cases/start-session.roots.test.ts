@@ -9,12 +9,12 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { crustConfigSchema } from '../../../../lib/contracts'
-import { SKIP_INTEGRATION } from '../../../../testing/integration'
 import {
   restoreTerminal,
+  SKIP_INTEGRATION,
   silenceTerminal,
-} from '../../../../testing/terminal-capture'
+} from '@polyn/pi-crust-core/testing'
+import { crustConfigSchema } from '../../../../lib/contracts'
 import { startSession } from './start-session'
 
 const git = (cwd: string, ...args: readonly string[]): void => {

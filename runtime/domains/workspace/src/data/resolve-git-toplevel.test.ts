@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { SKIP_INTEGRATION } from '../../../../testing/integration'
+import { SKIP_INTEGRATION } from '@polyn/pi-crust-core/testing'
 import { resolveGitToplevel } from './resolve-git-toplevel'
 
 for (const repository of [true, false]) {

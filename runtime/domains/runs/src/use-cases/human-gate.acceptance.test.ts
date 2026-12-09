@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
+import { terminalOutput } from '@polyn/pi-crust-core/testing'
 import { EXIT } from '../../../../lib/contracts'
-import { terminalOutput } from '../../../../testing/terminal-capture'
 import { renderDecisionRequest, writeDecisionRequest } from './human-gate'
 import { gateFixture } from './human-gate-fixture.test'
 import { finishWaiting } from './run-activity-run'

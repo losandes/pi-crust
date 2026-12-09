@@ -1,4 +1,4 @@
-import { errorMessage, settleAsync } from '@typedefs'
+import { errorMessage, settleAsync } from '@polyn/pi-crust-core/typedefs'
 import {
   currentColorsFrom,
   noColors,

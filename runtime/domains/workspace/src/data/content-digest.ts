@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
-import { safeParseSettlement } from '../../../../../lib/typedefs'
+import { safeParseSettlement } from '@polyn/pi-crust-core/typedefs'
 
 /**
  * The SHA-256 of a file's bytes, as hex.

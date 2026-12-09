@@ -1,4 +1,7 @@
-import { DIED_REASON, type TRunLiveness } from '@run-liveness'
+import {
+  DIED_REASON,
+  type TRunLiveness,
+} from '@polyn/pi-crust-core/run-liveness'
 import type { ActivityRun, Session } from '../shared/types'
 
 export type TRunFacts = Readonly<{

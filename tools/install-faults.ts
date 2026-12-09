@@ -1,5 +1,5 @@
+import { safeParseSettlement } from '@polyn/pi-crust-core/typedefs'
 import { parse } from 'smol-toml'
-import { safeParseSettlement } from '../lib/typedefs'
 
 /** Compare the documented public environment with the stamped example. */
 export const envExampleFaults = (

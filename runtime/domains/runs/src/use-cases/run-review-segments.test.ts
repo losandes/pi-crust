@@ -8,6 +8,11 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import {
+  restoreTerminal,
+  silenceTerminal,
+  terminalOutput,
+} from '@polyn/pi-crust-core/testing'
 import type {
   TActivityContext,
   TEnvelopeBase,
@@ -22,11 +27,6 @@ import {
   WARNING_EVENT,
 } from '../../../../lib/contracts'
 import { runWithTracer } from '../../../../testing/fake-activity'
-import {
-  restoreTerminal,
-  silenceTerminal,
-  terminalOutput,
-} from '../../../../testing/terminal-capture'
 import type { TAgentPorts } from '../../../activities'
 import { runnableActivities } from '../../../activities'
 import { emptyUsage } from '../../../agents'

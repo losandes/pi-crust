@@ -28,9 +28,9 @@ import {
   forgetRunDirectory,
   resolveRunDirectory,
   sessionsDirIn,
-} from '../../../lib/run-directories/index'
-import { openDatabase } from '../../../lib/sqlite/index'
-import { safeParseSettlement } from '../../../lib/typedefs/index'
+} from '@polyn/pi-crust-core/run-directories'
+import { openDatabase } from '@polyn/pi-crust-core/sqlite'
+import { safeParseSettlement } from '@polyn/pi-crust-core/typedefs'
 import { loadConfig } from '../../domains/config/index'
 import {
   parseAge,

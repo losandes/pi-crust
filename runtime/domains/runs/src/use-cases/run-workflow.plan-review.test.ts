@@ -5,7 +5,8 @@ import { dirname, join } from 'node:path'
 import {
   resolveRunDirectory,
   sessionsDirIn,
-} from '../../../../../lib/run-directories'
+} from '@polyn/pi-crust-core/run-directories'
+import { restoreTerminal, silenceTerminal } from '@polyn/pi-crust-core/testing'
 import type { TEnvelopeBase, TStage } from '../../../../lib/contracts'
 import {
   buildOutputSchema,
@@ -14,10 +15,6 @@ import {
   reviewOutputSchema,
 } from '../../../../lib/contracts'
 import { configText } from '../../../../testing/config-document'
-import {
-  restoreTerminal,
-  silenceTerminal,
-} from '../../../../testing/terminal-capture'
 import type { TAgentPorts } from '../../../activities'
 import { emptyUsage } from '../../../agents'
 import { loadConfig } from '../../../config'

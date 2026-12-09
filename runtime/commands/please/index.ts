@@ -1,4 +1,4 @@
-import { safeParseSettlement } from '../../../lib/typedefs/index'
+import { safeParseSettlement } from '@polyn/pi-crust-core/typedefs'
 import { loadConfig } from '../../domains/config/index'
 import { shellLine } from '../../domains/runs/index'
 import { resolveWaitingRuns, resolveWaits } from '../../domains/trace/index'

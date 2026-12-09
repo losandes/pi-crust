@@ -11,13 +11,13 @@
 
 import { spawnSync } from 'node:child_process'
 import { join } from 'node:path'
-import type { TSettlement } from '../../../../../lib/typedefs'
+import type { TSettlement } from '@polyn/pi-crust-core/typedefs'
 import {
   errorMessage,
   fail,
   safeParseSettlement,
   succeed,
-} from '../../../../../lib/typedefs'
+} from '@polyn/pi-crust-core/typedefs'
 import type {
   TActivityContext,
   TActivityOptions,

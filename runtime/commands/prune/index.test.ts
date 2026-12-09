@@ -7,15 +7,15 @@ import { renderUsage } from '../_args/render-usage'
 
 const USAGE = renderUsage(command)
 
-import { createTracer } from '../../domains/trace/index'
-import { DEFAULT_DB, EXIT } from '../../lib/contracts/index'
-import { configText } from '../../testing/config-document'
-import { invokeDefinition } from '../../testing/definition-fixture.test'
 import {
   restoreTerminal,
   silenceTerminal,
   terminalOutput,
-} from '../../testing/terminal-capture'
+} from '@polyn/pi-crust-core/testing'
+import { createTracer } from '../../domains/trace/index'
+import { DEFAULT_DB, EXIT } from '../../lib/contracts/index'
+import { configText } from '../../testing/config-document'
+import { invokeDefinition } from '../../testing/definition-fixture.test'
 import { COMMANDS } from '..'
 import command from './index'
 
@@ -419,7 +419,7 @@ for (const confirmed of [false, true]) {
     async () => {
       // given
       const { claimRunDirectory, registeredRepositoryPath, sessionsDirIn } =
-        await import('../../../lib/run-directories/index')
+        await import('@polyn/pi-crust-core/run-directories')
       const { readFileSync, rmSync } = await import('node:fs')
       const root = scratch()
       const dbPath = join(root, 'crust.db')

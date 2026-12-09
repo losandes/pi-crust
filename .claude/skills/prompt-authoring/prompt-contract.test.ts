@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { SKIP_INTEGRATION } from '../../../runtime/testing/integration'
+import { SKIP_INTEGRATION } from '@polyn/pi-crust-core/testing'
 
 const CHECKER = join(import.meta.dir, 'scripts', 'prompt-contract.ts')
 const SHELL_CHECKER = join(import.meta.dir, 'scripts', 'check-prompt.sh')

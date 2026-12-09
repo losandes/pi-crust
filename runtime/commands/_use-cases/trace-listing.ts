@@ -1,4 +1,4 @@
-import { safeParseSettlement } from '../../../lib/typedefs'
+import { safeParseSettlement } from '@polyn/pi-crust-core/typedefs'
 import { loadConfig } from '../../domains/config'
 import { resolveTraceListing } from '../../domains/trace'
 import { resolveDataPaths } from '../../domains/workspace'

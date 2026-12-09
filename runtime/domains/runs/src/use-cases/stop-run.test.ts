@@ -3,18 +3,18 @@ import { spawn } from 'node:child_process'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { safeParseSettlement } from '../../../../../lib/typedefs'
+import {
+  restoreTerminal,
+  SKIP_INTEGRATION,
+  silenceTerminal,
+  terminalOutput,
+} from '@polyn/pi-crust-core/testing'
+import { safeParseSettlement } from '@polyn/pi-crust-core/typedefs'
 import type { TStopCause } from '../../../../lib/contracts'
-import { SKIP_INTEGRATION } from '../../../../testing/integration'
 import {
   processRows,
   waitFor,
 } from '../../../../testing/stoppable-run-fixture.test'
-import {
-  restoreTerminal,
-  silenceTerminal,
-  terminalOutput,
-} from '../../../../testing/terminal-capture'
 import { createTracer, mutateSessionStopped } from '../../../trace'
 import { readTrace } from '../../../trace/src/data/trace-reader'
 import { createConsole } from './report-to-console'

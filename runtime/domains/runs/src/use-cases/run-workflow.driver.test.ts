@@ -1,8 +1,8 @@
-import { parse } from 'smol-toml'
 import {
   resolveRunDirectory,
   sessionsDirIn,
-} from '../../../../../lib/run-directories'
+} from '@polyn/pi-crust-core/run-directories'
+import { parse } from 'smol-toml'
 import { configText, tomlText } from '../../../../testing/config-document'
 /**
  * `run-workflow.ts` (COVERAGE-WORKFLOW-DRIVERS.md).
@@ -47,17 +47,17 @@ import {
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import {
+  restoreTerminal,
+  SKIP_INTEGRATION,
+  silenceTerminal,
+  terminalOutput,
+} from '@polyn/pi-crust-core/testing'
+import {
   activityRunParams,
   crustConfigSchema,
   EXIT,
 } from '../../../../lib/contracts'
 import { plain } from '../../../../lib/terminal'
-import { SKIP_INTEGRATION } from '../../../../testing/integration'
-import {
-  restoreTerminal,
-  silenceTerminal,
-  terminalOutput,
-} from '../../../../testing/terminal-capture'
 import type { TAgentPorts } from '../../../activities'
 import type { TPiResult, TResolveModel } from '../../../agents'
 import { emptyUsage } from '../../../agents'

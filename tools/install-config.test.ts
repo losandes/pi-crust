@@ -12,9 +12,9 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
+import { SKIP_INTEGRATION } from '@polyn/pi-crust-core/testing'
 import { parse } from 'smol-toml'
 import { readSnapshot } from '../runtime/domains/setup'
-import { SKIP_INTEGRATION } from '../runtime/testing/integration'
 import { FRESH_INSTALL_FILES, installFaults } from './install-faults'
 
 const MODES = [[], ['--refresh'], ['--force']] as const

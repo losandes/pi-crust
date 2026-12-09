@@ -9,9 +9,8 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { SKIP_INTEGRATION, terminalOutput } from '@polyn/pi-crust-core/testing'
 import type { TEnvelopeBase, TRun } from '../../../../lib/contracts'
-import { SKIP_INTEGRATION } from '../../../../testing/integration'
-import { terminalOutput } from '../../../../testing/terminal-capture'
 import { observedPayload, PATHS_TOUCHED } from '../../../policy'
 import {
   COMMIT_REFUSED_EVENT,

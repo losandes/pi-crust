@@ -3,7 +3,7 @@
 import { spawn, spawnSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
-import { safeParseSettlement } from '../../../../../lib/typedefs'
+import { safeParseSettlement } from '@polyn/pi-crust-core/typedefs'
 import { DEFAULT_CONFIG_PATH } from '../../../../lib/contracts'
 import {
   configPathFromEnv,

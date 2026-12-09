@@ -1,4 +1,4 @@
-import { openDatabase } from '../../../../../lib/sqlite'
+import { openDatabase } from '@polyn/pi-crust-core/sqlite'
 
 export const STOPPED_ACTIVITY_REASON =
   'the run was stopped while this activity run was open'

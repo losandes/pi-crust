@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test'
 import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { SKIP_INTEGRATION } from '../runtime/testing/integration'
+import { SKIP_INTEGRATION } from '@polyn/pi-crust-core/testing'
 import { main } from './check-install'
 
 for (const mode of ['real', 'failed', 'empty'] as const) {

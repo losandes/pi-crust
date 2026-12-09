@@ -2,13 +2,13 @@ import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { readdirSync, readFileSync, rmSync, statSync } from 'node:fs'
 import { dirname } from 'node:path'
-import { z } from 'zod'
 import {
   fail,
   safeParseSettlement,
   succeed,
   type TSettlement,
-} from '../../../../../lib/typedefs'
+} from '@polyn/pi-crust-core/typedefs'
+import { z } from 'zod'
 import { fileExists, nowIso, writeText } from '../../../../lib/system'
 import { headAt, matchesHead } from '../../../workspace'
 import type {

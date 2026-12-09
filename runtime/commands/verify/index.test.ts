@@ -9,10 +9,10 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { SKIP_INTEGRATION } from '@polyn/pi-crust-core/testing'
 import { EXIT } from '../../lib/contracts/index'
 import { configText } from '../../testing/config-document'
 import { invokeDefinition } from '../../testing/definition-fixture.test'
-import { SKIP_INTEGRATION } from '../../testing/integration'
 import { COMMANDS } from '..'
 import command from './index'
 

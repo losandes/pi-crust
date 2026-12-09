@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { SKIP_INTEGRATION } from '@polyn/pi-crust-core/testing'
 import type {
   TActivityContext,
   TActivityRunHandle,
@@ -17,7 +18,6 @@ import {
   DEFAULT_ACTIVITY_OPTIONS,
   reviewOutput,
 } from '../../../../lib/contracts'
-import { SKIP_INTEGRATION } from '../../../../testing/integration'
 import { shippedConfig } from '../../../../testing/shipped-layer'
 import { emptyUsage } from '../../../agents'
 import { resolveBaseBranch, selectRange } from '../../../workspace'

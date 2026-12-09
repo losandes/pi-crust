@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { SKIP_INTEGRATION, terminalOutput } from '@polyn/pi-crust-core/testing'
 import type {
   TActivityContext,
   TActivityRun,
@@ -10,8 +11,6 @@ import type {
   TRun,
 } from '../../../../lib/contracts'
 import { activityRunParams } from '../../../../lib/contracts'
-import { SKIP_INTEGRATION } from '../../../../testing/integration'
-import { terminalOutput } from '../../../../testing/terminal-capture'
 import type { TTerminalActivity } from '../../../activities'
 import { readRunState } from '../../../trace'
 import { outstandingCommits } from './deliver'

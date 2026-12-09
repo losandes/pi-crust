@@ -3,8 +3,9 @@ import { expect, test } from 'bun:test'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { MIGRATIONS, SCHEMA } from '@polyn/pi-crust-core/trace-schema'
 import { activityRunParams, agentConfigSchema } from '../../../../lib/contracts'
-import { createTracer, MIGRATIONS, SCHEMA } from './trace-db'
+import { createTracer } from './trace-db'
 
 const scratch = (): string =>
   mkdtempSync(join(tmpdir(), 'crust-trace-db-test-'))

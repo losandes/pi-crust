@@ -1,12 +1,12 @@
 import { expect, test } from 'bun:test'
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { SKIP_INTEGRATION } from '@polyn/pi-crust-core/testing'
 import {
   buildOutputSchema,
   crustConfigSchema,
   reviewOutputSchema,
 } from '../../../../lib/contracts'
-import { SKIP_INTEGRATION } from '../../../../testing/integration'
 import type { TAgentPorts } from '../../../activities'
 import { runnableActivities } from '../../../activities'
 import { emptyUsage } from '../../../agents'

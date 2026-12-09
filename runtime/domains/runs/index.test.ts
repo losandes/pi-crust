@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { SKIP_INTEGRATION } from '../../testing/integration'
+import { SKIP_INTEGRATION } from '@polyn/pi-crust-core/testing'
 import {
   INVOCATION_FILENAME,
   recordedInvocation,

@@ -2,17 +2,17 @@ import { expect, test } from 'bun:test'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import {
+  restoreTerminal,
+  silenceTerminal,
+  terminalOutput,
+} from '@polyn/pi-crust-core/testing'
 import type { TActivityContext, TRun, TUnit } from '../../../../lib/contracts'
 import {
   contextEnvelopeSchema,
   crustConfigSchema,
 } from '../../../../lib/contracts'
 import { fakeActivity, runWithTracer } from '../../../../testing/fake-activity'
-import {
-  restoreTerminal,
-  silenceTerminal,
-  terminalOutput,
-} from '../../../../testing/terminal-capture'
 import { attemptLedger } from './attempts'
 import { runUnits } from './run-activities'
 

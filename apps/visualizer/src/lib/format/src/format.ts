@@ -1,4 +1,4 @@
-import { isOk, safeParseSettlement } from '@typedefs'
+import { isOk, safeParseSettlement } from '@polyn/pi-crust-core/typedefs'
 
 export function ts(iso: string | null | undefined): number {
   if (!iso) return Number.NaN

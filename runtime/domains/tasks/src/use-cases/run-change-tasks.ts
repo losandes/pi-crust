@@ -1,5 +1,8 @@
 import { isAbsolute, join, posix } from 'node:path'
-import { errorMessage, safeParseSettlement } from '../../../../../lib/typedefs'
+import {
+  errorMessage,
+  safeParseSettlement,
+} from '@polyn/pi-crust-core/typedefs'
 import type { TTask } from '../../../../lib/contracts'
 import { operatorEnv } from '../../../../lib/system'
 import { canonicalActivityName } from '../../../activities'

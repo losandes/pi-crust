@@ -1,8 +1,8 @@
 import {
   resolveRunDirectory,
   sessionsDirIn,
-} from '../../../lib/run-directories/index'
-import { safeParseSettlement } from '../../../lib/typedefs/index'
+} from '@polyn/pi-crust-core/run-directories'
+import { safeParseSettlement } from '@polyn/pi-crust-core/typedefs'
 import {
   openPiSession,
   piPath,

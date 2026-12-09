@@ -1,10 +1,11 @@
 import { expect, test } from 'bun:test'
 import { writeFileSync } from 'node:fs'
-import { writePendingEngineerAction } from '../../../../../lib/engineer-actions'
+import { writePendingEngineerAction } from '@polyn/pi-crust-core/engineer-actions'
 import {
   resolveRunDirectory,
   sessionsDirIn,
-} from '../../../../../lib/run-directories'
+} from '@polyn/pi-crust-core/run-directories'
+import { SKIP_INTEGRATION } from '@polyn/pi-crust-core/testing'
 import type { TStage } from '../../../../lib/contracts'
 import {
   EXIT,
@@ -12,7 +13,6 @@ import {
   pullRequestOutput,
 } from '../../../../lib/contracts'
 import { configText } from '../../../../testing/config-document'
-import { SKIP_INTEGRATION } from '../../../../testing/integration'
 import type { TDeliveryPorts } from '../../../activities'
 import { readRunState, resolveWaits } from '../../../trace'
 import {

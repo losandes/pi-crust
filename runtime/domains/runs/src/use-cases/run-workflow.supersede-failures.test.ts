@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { SKIP_INTEGRATION } from '@polyn/pi-crust-core/testing'
 import type { TActivityRunStatus, TStage } from '../../../../lib/contracts'
 import {
   activityRunParams,
@@ -8,7 +9,6 @@ import {
   pullRequestOutput,
 } from '../../../../lib/contracts'
 import { configText } from '../../../../testing/config-document'
-import { SKIP_INTEGRATION } from '../../../../testing/integration'
 import type { TDeliveryPorts } from '../../../activities'
 import { readRunState } from '../../../trace'
 import { gateFixture, portsFor, review, work } from './human-gate-fixture.test'

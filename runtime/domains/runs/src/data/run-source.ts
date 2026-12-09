@@ -1,6 +1,6 @@
 import { relative } from 'node:path'
-import { resolveRunDirectory } from '../../../../../lib/run-directories'
-import { fail, safeParseSettlement } from '../../../../../lib/typedefs'
+import { resolveRunDirectory } from '@polyn/pi-crust-core/run-directories'
+import { fail, safeParseSettlement } from '@polyn/pi-crust-core/typedefs'
 import type { TActivityRunState, TRun } from '../../../../lib/contracts'
 import { handoffDirFor } from '../../../handoff'
 import type { TImportPorts } from '../../../imports'

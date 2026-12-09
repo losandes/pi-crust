@@ -7,7 +7,7 @@
  * `db.test.ts` and `writes.test.ts` both import, not a unit with its own
  * decision logic to cover.
  *
- * `SCHEMA` and `MIGRATIONS` come from `runtime/domains/trace/src/data/trace-db.ts`
+ * `SCHEMA` and `MIGRATIONS` come from `@polyn/pi-crust-core/trace-schema`
  * (1.1.2) rather than being restated here, and both are applied (1.1.3) so a
  * fixture database has every column a tracer's own `migrate()` would add —
  * `sessions.archived`, in particular, which `setArchived` requires and which
@@ -15,13 +15,10 @@
  * created without it.
  */
 import { Database } from 'bun:sqlite'
-import { mkdtempSync } from 'node:fs'
+import { mkdirSync, mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import {
-  MIGRATIONS,
-  SCHEMA,
-} from '../../../runtime/domains/trace/src/data/trace-db'
+import { dirname, join } from 'node:path'
+import { MIGRATIONS, SCHEMA } from '@polyn/pi-crust-core/trace-schema'
 
 export interface TSessionRow {
   run_id: string
@@ -73,9 +70,11 @@ export interface TEventRow {
  * Create a fresh temporary directory (1.1.5) and a crust.db inside it
  * carrying the real schema plus migrations, and return its path.
  */
-export const fixtureDbPath = (): string => {
-  const dir = mkdtempSync(join(tmpdir(), 'crust-fixture-'))
-  const path = join(dir, 'crust.db')
+export const fixtureDbPath = (): string =>
+  fixtureDbAt(join(mkdtempSync(join(tmpdir(), 'crust-fixture-')), 'crust.db'))
+
+export const fixtureDbAt = (path: string): string => {
+  mkdirSync(dirname(path), { recursive: true })
   const db = new Database(path, { create: true })
   db.run(SCHEMA)
   for (const [table, column, declaration] of MIGRATIONS) {

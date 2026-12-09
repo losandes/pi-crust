@@ -22,6 +22,7 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { restoreTerminal, silenceTerminal } from '@polyn/pi-crust-core/testing'
 import type {
   TActivityContext,
   TEnvelopeBase,
@@ -34,10 +35,6 @@ import {
   DEFAULT_ACTIVITY_OPTIONS,
 } from '../../../../lib/contracts'
 import { runWithTracer } from '../../../../testing/fake-activity'
-import {
-  restoreTerminal,
-  silenceTerminal,
-} from '../../../../testing/terminal-capture'
 import { REPORT_FILENAME } from '../../../gates'
 import { attemptLedger } from './attempts'
 import { runReviseLoop } from './revise-loop'

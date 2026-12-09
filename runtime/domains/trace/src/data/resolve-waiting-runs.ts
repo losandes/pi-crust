@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs'
-import { openDatabase, type TDatabase } from '../../../../../lib/sqlite'
+import { openDatabase, type TDatabase } from '@polyn/pi-crust-core/sqlite'
 
 export type TWaitingRun = Readonly<{
   run_id: string

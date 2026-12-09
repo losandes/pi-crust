@@ -1,4 +1,4 @@
-import { fail, succeed, type TSettlement } from '../../../../../lib/typedefs'
+import { fail, succeed, type TSettlement } from '@polyn/pi-crust-core/typedefs'
 import type { TSessionName, TWorkReference } from '../typedefs/work-source'
 import { CRUST_SESSION_ID } from './resolve-session-file'
 

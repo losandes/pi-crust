@@ -1,6 +1,6 @@
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { safeParseSettlement } from '../../lib/typedefs'
+import { safeParseSettlement } from '@polyn/pi-crust-core/typedefs'
 import { loadConfigWithNotes } from '../domains/config'
 import type { TPiCrustConfig } from '../lib/contracts'
 import type { TEnv } from '../lib/system'

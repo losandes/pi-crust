@@ -1,4 +1,4 @@
-import type { TSettlement } from '../../../../../lib/typedefs'
+import type { TSettlement } from '@polyn/pi-crust-core/typedefs'
 
 export type TWorkReference =
   | Readonly<{

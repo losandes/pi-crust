@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, expect, test } from 'bun:test'
-import type { TTracer } from '../../../../lib/contracts'
 import {
   restoreTerminal,
   silenceTerminal,
   terminalOutput,
-} from '../../../../testing/terminal-capture'
+} from '@polyn/pi-crust-core/testing'
+import type { TTracer } from '../../../../lib/contracts'
 import {
   createConsole,
   PROMPT_BODY_CHARS,

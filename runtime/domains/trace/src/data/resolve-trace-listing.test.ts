@@ -9,8 +9,8 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { SCHEMA } from '@polyn/pi-crust-core/trace-schema'
 import { resolveTraceListing } from './resolve-trace-listing'
-import { SCHEMA } from './trace-db'
 
 test(
   [

@@ -7,7 +7,12 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { join } from 'node:path'
-import { ENGINEER_ACTION_FILENAME } from '../../../lib/engineer-actions/index'
+import { ENGINEER_ACTION_FILENAME } from '@polyn/pi-crust-core/engineer-actions'
+import {
+  restoreTerminal,
+  SKIP_INTEGRATION,
+  silenceTerminal,
+} from '@polyn/pi-crust-core/testing'
 import { resumeRecordedRun } from '../../domains/runs'
 import { createTracer, readRunState } from '../../domains/trace'
 import type { TRevises } from '../../lib/contracts'
@@ -15,12 +20,7 @@ import {
   configurationFixture,
   invokeDefinition,
 } from '../../testing/definition-fixture.test'
-import { SKIP_INTEGRATION } from '../../testing/integration'
 import { runDefinition } from '../../testing/run-command'
-import {
-  restoreTerminal,
-  silenceTerminal,
-} from '../../testing/terminal-capture'
 import { tokenRepo } from '../../testing/token-repo'
 import { renderEntry } from '../_args/render-usage'
 import { resumeCommand } from './index'

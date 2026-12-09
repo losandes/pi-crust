@@ -14,9 +14,9 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, relative } from 'node:path'
+import { SKIP_INTEGRATION } from '@polyn/pi-crust-core/testing'
 import { COMMANDS } from '../runtime/commands'
 import { PACKAGE_ROOT } from '../runtime/lib/system'
-import { SKIP_INTEGRATION } from '../runtime/testing/integration'
 import { buildPackage, buildPackageWith, main } from './build-package'
 
 const filesUnder = (dir: string): readonly string[] =>
@@ -90,6 +90,14 @@ test.skipIf(SKIP_INTEGRATION)(
         dependencies: manifest.dependencies,
         publishConfig: { access: 'public' },
       })
+      for (const path of actual.filter((path) => path.endsWith('.js'))) {
+        expect(readFileSync(join(out, path), 'utf8')).not.toMatch(
+          /(?:from\s*|import\s*\(|import\s*)['"]@polyn\/pi-crust-core/,
+        )
+      }
+      expect(readFileSync(join(out, 'runtime/cli.js'), 'utf8')).toContain(
+        'CREATE TABLE IF NOT EXISTS sessions',
+      )
       expect(actual).toContain('apps/visualizer/dist/index.html')
       expect(
         actual.some((path) => path.startsWith('apps/visualizer/dist/assets/')),

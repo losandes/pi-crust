@@ -10,13 +10,10 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { restoreTerminal, silenceTerminal } from '@polyn/pi-crust-core/testing'
+import { safeParseSettlement } from '@polyn/pi-crust-core/typedefs'
 import { z } from 'zod'
-import { safeParseSettlement } from '../../../../../lib/typedefs'
 import { activityRunParams, crustConfigSchema } from '../../../../lib/contracts'
-import {
-  restoreTerminal,
-  silenceTerminal,
-} from '../../../../testing/terminal-capture'
 import { createTracer } from '../../../trace'
 import { createRun } from './create-run'
 import { reviseActivity, reviseName } from './revise-loop'

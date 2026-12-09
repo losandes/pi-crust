@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test'
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { restoreTerminal, silenceTerminal } from '@polyn/pi-crust-core/testing'
 import type {
   TEnvelopeBase,
   TGateReport,
@@ -12,10 +13,6 @@ import {
   WARNING_EVENT,
   warningPayload,
 } from '../../../../lib/contracts'
-import {
-  restoreTerminal,
-  silenceTerminal,
-} from '../../../../testing/terminal-capture'
 import { createTracer } from '../../../trace'
 import {
   createConsole,

@@ -1,4 +1,7 @@
-import { safeParseSettlement, type TSettlement } from '../../../lib/typedefs'
+import {
+  safeParseSettlement,
+  type TSettlement,
+} from '@polyn/pi-crust-core/typedefs'
 import type { TUsageError } from '../_args/command'
 
 export const resolveText =

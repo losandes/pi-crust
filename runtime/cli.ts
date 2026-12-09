@@ -1,5 +1,5 @@
 #!/usr/bin/env bun
-import { errorMessage, settleAsync } from '../lib/typedefs'
+import { errorMessage, settleAsync } from '@polyn/pi-crust-core/typedefs'
 import { COMMANDS } from './commands'
 import type { TRunnableCommand } from './commands/_args/command'
 import { flushExit } from './commands/_data/flush-exit'

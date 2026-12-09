@@ -1,4 +1,7 @@
-import { errorMessage, safeParseSettlement } from '../../../lib/typedefs'
+import {
+  errorMessage,
+  safeParseSettlement,
+} from '@polyn/pi-crust-core/typedefs'
 import { writeLine } from '../../lib/terminal'
 import { defineArgs } from '../_args/arg-specs'
 import {

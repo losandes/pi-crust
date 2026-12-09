@@ -1,4 +1,4 @@
-import { openDatabase } from '../../../../../lib/sqlite'
+import { openDatabase } from '@polyn/pi-crust-core/sqlite'
 
 type TRecord = Readonly<{
   runId: string

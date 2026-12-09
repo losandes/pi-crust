@@ -1,4 +1,4 @@
-import type { TSettlement } from '@typedefs'
+import type { TSettlement } from '@polyn/pi-crust-core/typedefs'
 import { createContext, useContext } from 'react'
 
 export const DEFAULT_POLL_MS = 500

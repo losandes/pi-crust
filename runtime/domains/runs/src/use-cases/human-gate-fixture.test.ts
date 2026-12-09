@@ -1,6 +1,7 @@
 import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
+import { restoreTerminal, silenceTerminal } from '@polyn/pi-crust-core/testing'
 import type {
   TActivityContext,
   TEnvelopeBase,
@@ -12,10 +13,6 @@ import {
   reviewOutputSchema,
 } from '../../../../lib/contracts'
 import { configText } from '../../../../testing/config-document'
-import {
-  restoreTerminal,
-  silenceTerminal,
-} from '../../../../testing/terminal-capture'
 import type { TAgentPorts } from '../../../activities'
 import type { TPiRequest } from '../../../agents'
 import { emptyUsage } from '../../../agents'

@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process'
+import { safeParseSettlement } from '@polyn/pi-crust-core/typedefs'
 import { z } from 'zod'
-import { safeParseSettlement } from '../../../../../lib/typedefs'
 import {
   EXIT,
   RUN_STOPPED_EVENT,

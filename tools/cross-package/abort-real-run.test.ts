@@ -1,11 +1,11 @@
 import { expect, test } from 'bun:test'
-import { SKIP_INTEGRATION } from '../../../runtime/testing/integration'
+import { SKIP_INTEGRATION } from '@polyn/pi-crust-core/testing'
+import { abortRun, liveAbortPorts } from '../../apps/visualizer/server/abort'
+import { PiCrustDb } from '../../apps/visualizer/server/db'
 import {
   alive,
   stoppableRun,
-} from '../../../runtime/testing/stoppable-run-fixture.test'
-import { abortRun, liveAbortPorts } from './abort'
-import { PiCrustDb } from './db'
+} from '../../runtime/testing/stoppable-run-fixture.test'
 
 for (const repeat of [false, true]) {
   test.skipIf(SKIP_INTEGRATION)(

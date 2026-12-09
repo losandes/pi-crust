@@ -12,8 +12,8 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { SKIP_INTEGRATION } from '@polyn/pi-crust-core/testing'
 import type { TPathSettings } from '../domains/policy'
-import { SKIP_INTEGRATION } from '../testing/integration'
 import { activateWith } from './path-policy'
 
 type TPi = Parameters<ReturnType<typeof activateWith>>[0]

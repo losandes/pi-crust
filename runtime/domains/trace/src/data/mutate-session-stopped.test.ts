@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { openDatabase } from '../../../../../lib/sqlite'
+import { openDatabase } from '@polyn/pi-crust-core/sqlite'
 import { activityRunParams } from '../../../../lib/contracts'
 import {
   mutateSessionStopped,

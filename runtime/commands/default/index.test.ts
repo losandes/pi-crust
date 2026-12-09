@@ -1,10 +1,10 @@
 import { expect, test } from 'bun:test'
-import { runDefinition } from '../../testing/run-command'
 import {
   restoreTerminal,
   silenceTerminal,
   terminalOutput,
-} from '../../testing/terminal-capture'
+} from '@polyn/pi-crust-core/testing'
+import { runDefinition } from '../../testing/run-command'
 import { COMMANDS } from '..'
 import command from './index'
 

@@ -1,0 +1,16 @@
+{
+  "name": "@polyn/pi-crust-core",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./engineer-actions": "./src/engineer-actions/index.ts",
+    "./repository-path": "./src/repository-path/index.ts",
+    "./run-directories": "./src/run-directories/index.ts",
+    "./run-liveness": "./src/run-liveness/index.ts",
+    "./sqlite": "./src/sqlite/index.ts",
+    "./testing": "./src/testing/index.ts",
+    "./trace-schema": "./src/trace-schema/index.ts",
+    "./typedefs": "./src/typedefs/index.ts"
+  }
+}

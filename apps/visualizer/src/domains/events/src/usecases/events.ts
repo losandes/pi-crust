@@ -1,4 +1,4 @@
-import { safeParseSettlement, settledOr } from '@typedefs'
+import { safeParseSettlement, settledOr } from '@polyn/pi-crust-core/typedefs'
 import { agentRole, paletteColor } from '@/lib/palette'
 import type {
   AgentStartPayload,

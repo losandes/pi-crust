@@ -1,7 +1,8 @@
 import { expect, test } from 'bun:test'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { ENGINEER_ACTION_FILENAME } from '../../../lib/engineer-actions'
+import { ENGINEER_ACTION_FILENAME } from '@polyn/pi-crust-core/engineer-actions'
+import { SKIP_INTEGRATION } from '@polyn/pi-crust-core/testing'
 import {
   gateFixture,
   portsFor,
@@ -14,7 +15,6 @@ import { resolveWaits } from '../../domains/trace'
 import { engineerName } from '../../domains/workspace'
 import { EXIT, operatorPlanOutput } from '../../lib/contracts'
 import { configText } from '../../testing/config-document'
-import { SKIP_INTEGRATION } from '../../testing/integration'
 import { runDefinition } from '../../testing/run-command'
 import { resumeCommand } from './index'
 

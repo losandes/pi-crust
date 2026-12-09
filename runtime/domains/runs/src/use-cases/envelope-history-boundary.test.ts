@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { restoreTerminal, silenceTerminal } from '@polyn/pi-crust-core/testing'
 import type {
   TActivity,
   TActivityContext,
@@ -17,10 +18,6 @@ import {
   reviewOutputSchema,
 } from '../../../../lib/contracts'
 import { fakeActivity } from '../../../../testing/fake-activity'
-import {
-  restoreTerminal,
-  silenceTerminal,
-} from '../../../../testing/terminal-capture'
 import type { TAgentPorts } from '../../../activities'
 import { runnableActivities } from '../../../activities'
 import type { TPiRequest } from '../../../agents'

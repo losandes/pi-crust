@@ -2,6 +2,11 @@ import { expect, test } from 'bun:test'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import {
+  restoreTerminal,
+  SKIP_INTEGRATION,
+  silenceTerminal,
+} from '@polyn/pi-crust-core/testing'
 import type {
   TActivityContext,
   TPiCrustConfig,
@@ -12,11 +17,6 @@ import {
   DEFAULT_ACTIVITY_OPTIONS,
 } from '../../../../lib/contracts'
 import { runWithTracer } from '../../../../testing/fake-activity'
-import { SKIP_INTEGRATION } from '../../../../testing/integration'
-import {
-  restoreTerminal,
-  silenceTerminal,
-} from '../../../../testing/terminal-capture'
 import { runnableActivities, type TAgentPorts } from '../../../activities'
 import { emptyUsage, type TPiRequest } from '../../../agents'
 import { readRunState } from '../../../trace'

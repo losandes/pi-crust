@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { SKIP_INTEGRATION } from '../../../../testing/integration'
+import { SKIP_INTEGRATION } from '@polyn/pi-crust-core/testing'
 import { openPiSession } from './open-pi-session'
 
 for (const code of [7, 0]) {

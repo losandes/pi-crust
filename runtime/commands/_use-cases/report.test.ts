@@ -65,13 +65,13 @@ for (const status of RUN_END_STATUSES) {
   )
 }
 
-import { invokeDefinition } from '../../testing/definition-fixture.test'
-import { SKIP_INTEGRATION } from '../../testing/integration'
 import {
   restoreTerminal,
+  SKIP_INTEGRATION,
   silenceTerminal,
   terminalOutput,
-} from '../../testing/terminal-capture'
+} from '@polyn/pi-crust-core/testing'
+import { invokeDefinition } from '../../testing/definition-fixture.test'
 import { tokenRepo } from '../../testing/token-repo'
 import { reportCommand } from './report'
 

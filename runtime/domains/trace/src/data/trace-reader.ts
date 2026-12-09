@@ -8,8 +8,8 @@
  * from.
  */
 
+import { openDatabase, type TDatabase } from '@polyn/pi-crust-core/sqlite'
 import { z } from 'zod'
-import { openDatabase, type TDatabase } from '../../../../../lib/sqlite'
 import { fileExists } from '../../../../lib/system'
 export type TTraceSessionRow = Readonly<{
   run_id: string

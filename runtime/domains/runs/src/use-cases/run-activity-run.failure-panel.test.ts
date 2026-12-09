@@ -2,12 +2,12 @@ import { expect, test } from 'bun:test'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { activityRunParams, crustConfigSchema } from '../../../../lib/contracts'
 import {
   restoreTerminal,
   silenceTerminal,
   terminalOutput,
-} from '../../../../testing/terminal-capture'
+} from '@polyn/pi-crust-core/testing'
+import { activityRunParams, crustConfigSchema } from '../../../../lib/contracts'
 import { createTracer } from '../../../trace'
 import { createRun } from './create-run'
 import { runActivityRun } from './run-activity-run'

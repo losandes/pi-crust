@@ -1,4 +1,4 @@
-import { fail, succeed, type TSettlement } from '../../../../../lib/typedefs'
+import { fail, succeed, type TSettlement } from '@polyn/pi-crust-core/typedefs'
 import type { TPiCrustConfig, TUnit } from '../../../../lib/contracts'
 import { resolveAgent } from '../../../config'
 

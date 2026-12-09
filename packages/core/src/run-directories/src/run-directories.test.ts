@@ -8,8 +8,8 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { SKIP_INTEGRATION } from '../../../runtime/testing/integration'
 import { openDatabase } from '../../sqlite'
+import { SKIP_INTEGRATION } from '../../testing'
 import {
   claimRunDirectory,
   forgetRunDirectory,

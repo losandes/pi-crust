@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { DIED_REASON } from '@run-liveness'
+import { DIED_REASON } from '@polyn/pi-crust-core/run-liveness'
 import { presentRun } from './liveness'
 
 for (const mode of [

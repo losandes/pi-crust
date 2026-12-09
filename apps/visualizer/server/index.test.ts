@@ -9,12 +9,15 @@ import {
 } from 'node:fs'
 import { devNull } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
-import { claimRunDirectory, sessionsDirIn } from '../../../lib/run-directories'
-import { SKIP_INTEGRATION } from '../../../runtime/testing/integration'
+import {
+  claimRunDirectory,
+  sessionsDirIn,
+} from '@polyn/pi-crust-core/run-directories'
 import {
   restoreTerminal,
+  SKIP_INTEGRATION,
   silenceTerminal,
-} from '../../../runtime/testing/terminal-capture'
+} from '@polyn/pi-crust-core/testing'
 import { RUN_REQUIRED, UNREADABLE_LISTING } from './colors.ts'
 import { fixtureDbPath, insertSession } from './trace-db-fixture.test'
 import { NO_RUNTIME } from './writes.ts'

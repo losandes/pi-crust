@@ -11,8 +11,8 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { safeParseSettlement } from '../../../../../lib/typedefs'
-import { SKIP_INTEGRATION } from '../../../../testing/integration'
+import { SKIP_INTEGRATION } from '@polyn/pi-crust-core/testing'
+import { safeParseSettlement } from '@polyn/pi-crust-core/typedefs'
 import { historyPaths, snapshotTree } from './working-tree'
 
 const NAMES = [

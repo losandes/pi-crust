@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { fail, succeed } from '@typedefs'
+import { fail, succeed } from '@polyn/pi-crust-core/typedefs'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import {

@@ -1,4 +1,4 @@
-import { safeParseSettlement, settledOr } from '@typedefs'
+import { safeParseSettlement, settledOr } from '@polyn/pi-crust-core/typedefs'
 import { z } from 'zod'
 import type { EventRow } from '@/domains/events'
 import { ts } from '@/lib/format'

@@ -89,12 +89,12 @@ for (const kind of ['escalated', 'plan', 'acceptance', 'delivery', 'other'])
 
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { terminalOutput } from '@polyn/pi-crust-core/testing'
 import type {
   TEnvelopeBase,
   TRun,
   TTreeWarning,
 } from '../../../../lib/contracts'
-import { terminalOutput } from '../../../../testing/terminal-capture'
 import type { TGateReason } from './human-gate'
 import { finishWaiting } from './run-activity-run'
 

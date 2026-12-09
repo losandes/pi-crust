@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process'
 import { constants } from 'node:os'
-import { settleAsync, type TSettlement } from '../../../../../lib/typedefs'
+import { settleAsync, type TSettlement } from '@polyn/pi-crust-core/typedefs'
 
 export const openPiSession = (
   argv: readonly string[],

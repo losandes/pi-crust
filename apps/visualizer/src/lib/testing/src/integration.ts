@@ -1,4 +1,8 @@
-import { safeParseSettlement, settleAsync, settledOr } from '@typedefs'
+import {
+  safeParseSettlement,
+  settleAsync,
+  settledOr,
+} from '@polyn/pi-crust-core/typedefs'
 
 export const integrationEnabled = (
   env: Readonly<Record<string, string | undefined>>,

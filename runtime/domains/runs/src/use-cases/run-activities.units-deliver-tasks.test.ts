@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
 import { rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { SKIP_INTEGRATION } from '../../../../testing/integration'
+import { SKIP_INTEGRATION } from '@polyn/pi-crust-core/testing'
 import { attemptLedger } from './attempts'
 import { chainMoments } from './moment-tasks'
 import { runUnits } from './run-activities'

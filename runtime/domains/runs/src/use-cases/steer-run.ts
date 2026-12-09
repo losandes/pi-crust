@@ -4,12 +4,12 @@ import {
   registeredRepositoryPath,
   resolveRunDirectory,
   sessionsDirIn,
-} from '../../../../../lib/run-directories'
+} from '@polyn/pi-crust-core/run-directories'
 import {
   errorMessage,
   safeParseSettlement,
   settledOr,
-} from '../../../../../lib/typedefs'
+} from '@polyn/pi-crust-core/typedefs'
 import { appendText, ensureDir } from '../../../../lib/system'
 import { appendSteering } from '../../../agents'
 import {

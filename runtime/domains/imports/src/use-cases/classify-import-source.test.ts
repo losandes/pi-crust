@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { fail, succeed } from '../../../../../lib/typedefs'
+import { fail, succeed } from '@polyn/pi-crust-core/typedefs'
 import { classifyImportSource } from './classify-import-source'
 
 test(

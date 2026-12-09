@@ -1,8 +1,5 @@
 import { expect, test } from 'bun:test'
-import {
-  restoreTerminal,
-  silenceTerminal,
-} from '../../../../testing/terminal-capture'
+import { restoreTerminal, silenceTerminal } from '@polyn/pi-crust-core/testing'
 import { sessionLifecycle } from './start-session'
 
 const captureTerminal = () => {
@@ -90,10 +87,10 @@ import {
   ENGINEER_ACTION_EVENT,
   ENGINEER_ACTION_FILENAME,
   writePendingEngineerAction,
-} from '../../../../../lib/engineer-actions'
+} from '@polyn/pi-crust-core/engineer-actions'
+import { terminalOutput } from '@polyn/pi-crust-core/testing'
 import type { TRunState } from '../../../../lib/contracts'
 import { activityRunParams, crustConfigSchema } from '../../../../lib/contracts'
-import { terminalOutput } from '../../../../testing/terminal-capture'
 import { defaultHandoffDir, recordedHandoffDir } from '../../../handoff'
 import {
   createTracer,
@@ -762,7 +759,7 @@ const SKIP_PLACEMENT_INTEGRATION =
 const placementFixture = async (withLinked = false) => {
   const { spawnSync } = await import('node:child_process')
   const { registeredRepositoryPath, runIdTaken, sessionsDirIn } = await import(
-    '../../../../../lib/run-directories'
+    '@polyn/pi-crust-core/run-directories'
   )
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'crust-placement-')))
   const primary = join(root, 'notes')

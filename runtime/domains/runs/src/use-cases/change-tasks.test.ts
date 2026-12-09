@@ -9,13 +9,13 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { TActivity, TActivityRun, TRun } from '../../../../lib/contracts'
-import { activityRunParams, crustConfigSchema } from '../../../../lib/contracts'
-import { SKIP_INTEGRATION } from '../../../../testing/integration'
 import {
   restoreTerminal,
+  SKIP_INTEGRATION,
   silenceTerminal,
-} from '../../../../testing/terminal-capture'
+} from '@polyn/pi-crust-core/testing'
+import type { TActivity, TActivityRun, TRun } from '../../../../lib/contracts'
+import { activityRunParams, crustConfigSchema } from '../../../../lib/contracts'
 import { observedPayload, PATHS_TOUCHED } from '../../../policy'
 import { liveTaskPorts, runChangeTasks } from '../../../tasks'
 import { createTracer } from '../../../trace'

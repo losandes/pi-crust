@@ -2,6 +2,11 @@ import { expect, test } from 'bun:test'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import {
+  restoreTerminal,
+  silenceTerminal,
+  terminalOutput,
+} from '@polyn/pi-crust-core/testing'
 import { EXIT } from '../../lib/contracts/index'
 import { invokeDefinition } from '../../testing/definition-fixture.test'
 import { runDefinition } from '../../testing/run-command'
@@ -9,11 +14,6 @@ import {
   EMPTY_REPOSITORY_PATH,
   withShippedPackage,
 } from '../../testing/shipped-layer'
-import {
-  restoreTerminal,
-  silenceTerminal,
-  terminalOutput,
-} from '../../testing/terminal-capture'
 import { COMMANDS } from '..'
 import { renderUsage } from '../_args/render-usage'
 import command from './index'

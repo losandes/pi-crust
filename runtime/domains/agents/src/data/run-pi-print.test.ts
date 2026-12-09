@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { SKIP_INTEGRATION } from '../../../../testing/integration'
+import { SKIP_INTEGRATION } from '@polyn/pi-crust-core/testing'
 import { runPiPrint } from './run-pi-print'
 
 for (const code of [0, 1]) {

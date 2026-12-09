@@ -1,8 +1,8 @@
 import { expect, test } from 'bun:test'
 import { readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { SKIP_INTEGRATION } from '@polyn/pi-crust-core/testing'
 import { activityRunParams, EXIT } from '../../../../lib/contracts'
-import { SKIP_INTEGRATION } from '../../../../testing/integration'
 import { observedPayload, PATHS_TOUCHED } from '../../../policy'
 import { readRunState } from '../../../trace'
 import {

@@ -9,15 +9,12 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { restoreTerminal, silenceTerminal } from '@polyn/pi-crust-core/testing'
 import {
   activityConfigSchema,
   activityRunParams,
   crustConfigSchema,
 } from '../../../../lib/contracts'
-import {
-  restoreTerminal,
-  silenceTerminal,
-} from '../../../../testing/terminal-capture'
 import { listSupersedingHandoffs } from '../../../activities'
 import { handoffDocument } from '../../../policy'
 import { createTracer, resolveHandoffWrites } from '../../../trace'
