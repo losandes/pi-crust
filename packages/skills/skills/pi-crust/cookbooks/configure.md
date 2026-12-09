@@ -81,15 +81,15 @@ To change a Lifecycle, restate every Stage to retain: a later `stages` list repl
 
 These declarations are refused:
 
-| Declaration                                                                              | Reason                                           |
-| ---------------------------------------------------------------------------------------- | ------------------------------------------------ |
-| Both strategies, neither strategy, an empty Activity list or an unknown Stage key        | A Stage needs one nonempty, unambiguous strategy |
-| Duplicate Stage names                                                                    | An approval point could not identify one Stage   |
-| One Activity repeated inside a Stage                                                     | It could race itself under concurrency           |
-| Concurrent overlapping writes                                                            | Activities could overwrite each other's work     |
-| A judge and writer sharing a concurrent Stage                                            | The judge would read unfinished work             |
-| An import entry inside a Lifecycle                                                       | Use `--import <source>` at launch instead        |
-| A terminal Activity before the last position of the last Stage, or in a concurrent Stage | Delivery follows the settled chain               |
+| Declaration                                                                              | Reason                                              |
+| ---------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| Both strategies, neither strategy, an empty Activity list or an unknown Stage key        | A Stage needs one nonempty, unambiguous strategy    |
+| Duplicate Stage names                                                                    | An approval point could not identify one Stage      |
+| One Activity repeated inside a Stage                                                     | It could race itself under concurrency              |
+| Concurrent overlapping writes                                                            | Activities could overwrite each other's work        |
+| A judge and writer sharing a concurrent Stage                                            | The judge would read unfinished work                |
+| An import entry inside a Lifecycle                                                       | Use `crust run --import <source>` at launch instead |
+| A terminal Activity before the last position of the last Stage, or in a concurrent Stage | Delivery follows the settled chain                  |
 
 ## Keep one repository's data inside it
 
