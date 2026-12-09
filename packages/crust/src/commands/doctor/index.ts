@@ -46,7 +46,8 @@ export const doctorCommand = (deps: Readonly<{ packageRoot: string }>) =>
           }
           const report = inspectSetup({
             ...ports,
-            ...args,
+            ...(args.config === undefined ? {} : { config: args.config }),
+            ...(args.db === undefined ? {} : { db: args.db }),
             version: version.data,
           })
           ports.say(

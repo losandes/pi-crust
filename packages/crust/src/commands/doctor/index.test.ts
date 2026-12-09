@@ -14,6 +14,50 @@ import { doctorCommand } from './index'
 import { inspectSetup } from './inspect-setup'
 import { renderDoctor } from './render-doctor'
 
+for (const configFlag of [false, true]) {
+  for (const dbFlag of [false, true]) {
+    test(
+      [
+        'given @SC3 optional doctor path flags and environment defaults',
+        `when config flag=${configFlag} and db flag=${dbFlag}`,
+        'it should forward supplied paths and resolve omitted options from the environment',
+      ].join(', '),
+      async () => {
+        // given
+        using f = configurationFixture()
+        writeFileSync(join(f.root, 'package.json'), '{"version":"9.9.9"}')
+        const command = doctorCommand({ packageRoot: f.root })
+        const ports = {
+          ...f.ports,
+          env: {
+            ...f.ports.env,
+            CRUST_CONFIG: configFlag ? join(f.root, 'missing.toml') : f.config,
+            CRUST_DB: join(f.root, 'environment.db'),
+          },
+        }
+        // when
+        const actual = await runDefinition(
+          command,
+          ports,
+        )([
+          '--json',
+          ...(configFlag ? ['--config', f.config] : []),
+          ...(dbFlag ? ['--db', 'flag.db'] : []),
+        ])
+        // then
+        expect(actual.code).toBe(0)
+        expect(actual.warned).toEqual([])
+        expect(actual.said).toHaveLength(1)
+        const report = JSON.parse(actual.said[0] ?? '')
+        expect(report.config.path).toBe(f.config)
+        expect(report.trace.db_path).toBe(
+          join(f.root, dbFlag ? 'flag.db' : 'environment.db'),
+        )
+      },
+    )
+  }
+}
+
 for (const state of ['valid', 'malformed', 'invalid-settings'] as const) {
   test(
     [
