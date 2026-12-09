@@ -170,7 +170,7 @@ export type TInvocation = Readonly<{
   contains: readonly string[]
 }>
 export const invocations = (
-  fixture: Readonly<{ runId: string; brokenConfig: string }>,
+  fixture: Readonly<{ runId: string; brokenConfig: string; version: string }>,
 ): readonly TInvocation[] => {
   const row = (
     argv: readonly string[],
@@ -190,6 +190,12 @@ export const invocations = (
     ...['default', '--version', 'update', 'list', 'config'].map((name) =>
       row([name]),
     ),
+    row(['doctor', '--json'], 0, [
+      '"schema_version": 1',
+      `"version": "${fixture.version}"`,
+      '"detected": true',
+    ]),
+    row(['list', '--json'], 0, ['"schema_version": 1', '"lifecycles": [']),
     row(['verify'], 0, ['no tasks are declared']),
     row(['run', 'x', '--lifecycle', 'no-such-lifecycle'], 2, [
       'unknown lifecycle: no-such-lifecycle',

@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test'
 import { COMMANDS } from '../src/commands'
+import { DEFAULT_CONFIG_PATH } from '../src/lib/contracts'
 import {
   archiveFaults,
   externalIPv4,
@@ -180,7 +181,7 @@ const valid: TArchive = {
     'README.md',
     'LICENSE',
     'docs/config.md',
-    'templates/project/pi-crust.toml',
+    `templates/project/${DEFAULT_CONFIG_PATH}`,
     'templates/project/env.pi-crust.example',
     'templates/machine/config/a.example.toml',
     'runtime/config/crust.config.toml',
@@ -261,13 +262,17 @@ for (const row of [
   )
 test(
   [
-    'given setup files and command definitions',
+    'given @SC13 setup files and installed command definitions',
     'when preparing verification inputs',
     'it should exclude Git internals and exercise every installed command',
   ].join(', '),
   () => {
     // given
-    const fixture = { runId: 'chkpkg01', brokenConfig: '/scratch/broken.toml' }
+    const fixture = {
+      runId: 'chkpkg01',
+      brokenConfig: '/scratch/broken.toml',
+      version: '9.9.9',
+    }
     // when
     const rows = invocations(fixture)
     // then
@@ -277,11 +282,11 @@ test(
         '.git/HEAD',
         '.git/objects/a/b',
         '.gitignore',
-        'pi-crust.toml',
+        DEFAULT_CONFIG_PATH,
       ]),
-    ).toEqual(['.gitignore', 'pi-crust.toml'])
+    ).toEqual(['.gitignore', DEFAULT_CONFIG_PATH])
     expect(rows).toHaveLength(
-      25 +
+      27 +
         COMMANDS.length +
         COMMANDS.filter((doc) => doc.lifecycle !== undefined).length,
     )
@@ -305,6 +310,22 @@ test(
       if (!['init', 'observe'].includes(doc.name))
         expect(rows.some((row) => row.argv[0] === doc.name)).toBe(true)
     }
+    expect(rows.find((row) => row.argv.join(' ') === 'doctor --json')).toEqual({
+      argv: ['doctor', '--json'],
+      status: 0,
+      env: {},
+      contains: [
+        '"schema_version": 1',
+        '"version": "9.9.9"',
+        '"detected": true',
+      ],
+    })
+    expect(rows.find((row) => row.argv.join(' ') === 'list --json')).toEqual({
+      argv: ['list', '--json'],
+      status: 0,
+      env: {},
+      contains: ['"schema_version": 1', '"lifecycles": ['],
+    })
     expect(rows.find((row) => row.argv[0] === 'demo')?.env).toEqual({
       CRUST_CONFIG: fixture.brokenConfig,
     })

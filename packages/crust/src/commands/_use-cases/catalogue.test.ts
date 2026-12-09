@@ -1,11 +1,106 @@
 import { expect, test } from 'bun:test'
+import { writeFileSync } from 'node:fs'
+import { loadConfig } from '../../domains/config'
 import { layersFixture } from '../../testing/config-layers'
 import {
   EMPTY_REPOSITORY_PATH,
   withShippedPackage,
 } from '../../testing/shipped-layer'
 import type { TCatalogue } from './catalogue'
-import { catalogueOf, renderCatalogue } from './catalogue'
+import {
+  catalogueDocument,
+  catalogueOf,
+  checkedCatalogueDocument,
+  describeCatalogue,
+  renderCatalogue,
+} from './catalogue'
+
+test(
+  [
+    'given @SC9 merged custom entries and ordered Stages',
+    'when projecting the catalogue',
+    'it should preserve canonical names descriptions visibility and terminal placement',
+  ].join(', '),
+  () => {
+    // given
+    using f = layersFixture({
+      'package/crust.activities.toml':
+        '[activities.build]\npurpose = "old"\naliases = ["make"]\nwrites = ["a"]\n[activities.review]\nwrites = ["b"]\n[planners.operator]\nwrites = []\n[planners.triage]\nwrites = []\n[terminal.gh-pull-request]\nwrites = []\n',
+      'machine/crust.activities.toml':
+        '[activities.build]\npurpose = "later"\nhidden = true\n[activities.machine-only]\nwrites = []\n',
+    })
+    writeFileSync(
+      f.repositoryPath,
+      '[activities.repo-only]\nwrites = []\n[lifecycles.custom]\nstages = [{ name = "parallel", concurrent = ["make", "review"] }, { name = "finish", serial = ["gh-pull-request"] }]\n',
+    )
+    const cfg = loadConfig(f.repositoryPath, f.env)
+    // when
+    const actual = checkedCatalogueDocument(cfg)
+    // then
+    expect(actual.lifecycles).toEqual([
+      {
+        name: 'custom',
+        description: '',
+        stages: [
+          {
+            name: 'parallel',
+            strategy: 'concurrent',
+            activities: ['build', 'review'],
+          },
+          {
+            name: 'finish',
+            strategy: 'serial',
+            activities: ['gh-pull-request'],
+          },
+        ],
+      },
+    ])
+    expect(actual.activities.map((entry) => entry.name)).toEqual([
+      'build',
+      'review',
+      'machine-only',
+      'repo-only',
+    ])
+    expect(actual.activities[0]).toEqual({
+      name: 'build',
+      description: 'later',
+      hidden: true,
+    })
+    expect(actual.activities[1]?.description).toBe('')
+    expect(actual.terminal.map((entry) => entry.name)).toEqual([
+      'gh-pull-request',
+    ])
+    expect(describeCatalogue(actual).activities[0]?.detail).toBe(
+      'later (hidden from menus)',
+    )
+  },
+)
+
+test(
+  [
+    'given @SC9 @SC10 empty or invalid Lifecycle references',
+    'when checking rather than merely describing',
+    'it should preserve empty categories and report every unknown Stage',
+  ].join(', '),
+  () => {
+    // given
+    using f = layersFixture()
+    const cfg = loadConfig(f.repositoryPath, f.env)
+    // when
+    const empty = checkedCatalogueDocument(cfg)
+    writeFileSync(
+      f.repositoryPath,
+      '[lifecycles.bad]\nstages = [{ name = "one", serial = ["missing"] }, { name = "two", serial = ["other"] }]\n',
+    )
+    const bad = loadConfig(f.repositoryPath, f.env)
+    // then
+    expect(empty.lifecycles).toEqual([])
+    expect(catalogueDocument(bad).lifecycles).toHaveLength(1)
+    expect(() => checkedCatalogueDocument(bad)).toThrow(
+      "lifecycle configuration cannot run:\n  bad: stage 'one' names unknown activity(s): missing\n  bad: stage 'two' names unknown activity(s): other",
+    )
+  },
+)
 
 const SHIPPED_CONFIG = EMPTY_REPOSITORY_PATH
 

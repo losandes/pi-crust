@@ -5,6 +5,7 @@ import c20 from './ask'
 import c5 from './config'
 import c1 from './default'
 import c3 from './demo'
+import doctor from './doctor'
 import c8 from './gh-issue'
 import c0 from './help'
 import c2 from './init'
@@ -36,6 +37,7 @@ export const COMMANDS: readonly TRunnableCommand[] = [
   c3,
   c4,
   c5,
+  doctor,
   c6,
   c7,
   c8,

@@ -13,6 +13,7 @@
 
 import type {
   TActivity,
+  TActivityConfig,
   TActivityOptions,
   TPiCrustConfig,
   TTerminalConfig,
@@ -49,13 +50,23 @@ export const unknownActivities = (
   names: readonly string[],
   registry: readonly TResolvedActivity[],
 ): readonly string[] =>
-  canonicalActivityNames(
+  unknownActivityNames(
     registry.map((one) => one.config),
     names,
-  ).filter(
+  )
+
+export const unknownActivityNames = (
+  activities: readonly TActivityConfig[],
+  names: readonly string[],
+): readonly string[] =>
+  canonicalActivityNames(activities, names).filter(
     (name) =>
-      !(isImportName(name) || isPlannerName(name) || isTerminalName(name)) &&
-      resolvedNamed(registry, name) === undefined,
+      !(
+        isImportName(name) ||
+        isPlannerName(name) ||
+        isTerminalName(name) ||
+        activities.some((activity) => activity.name === name)
+      ),
   )
 
 /**

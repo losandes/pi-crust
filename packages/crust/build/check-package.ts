@@ -518,6 +518,7 @@ const main = async (argv: readonly string[]): Promise<number> => {
     for (const invocation of invocations({
       runId: 'chkpkg01',
       brokenConfig: join(scratch, 'broken.toml'),
+      version: z.string().parse(manifest.version),
     })) {
       const result = await invoke(invocation.argv, invocation.env)
       const found = invocationFaults(invocation, result, prefix)

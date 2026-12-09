@@ -3,7 +3,7 @@ import { errorMessage } from '@polyn/pi-crust-core/typedefs'
 import { PACKAGE_ROOT } from '../../lib/system'
 import { defineArgs } from '../_args/arg-specs'
 import { defineCommand } from '../_args/command'
-import { resolvePackageVersion } from './resolve-package-version'
+import { resolvePackageVersion } from '../_data/resolve-package-version'
 export const versionCommand = (deps: Readonly<{ packageRoot: string }>) => {
   const command = defineCommand({
     ...({

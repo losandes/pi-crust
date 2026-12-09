@@ -1,3 +1,21 @@
+import { z } from 'zod'
+
+export const configFaultSchema = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('malformed'),
+    path: z.string(),
+    line: z.number(),
+    column: z.number(),
+  }),
+  z.object({
+    kind: z.literal('unreadable'),
+    path: z.string(),
+    code: z.string(),
+  }),
+  z.object({ kind: z.literal('missing'), path: z.string() }),
+  z.object({ kind: z.literal('invalid-settings'), keys: z.array(z.string()) }),
+])
+
 export const LAYER_NAMES = ['package', 'machine', 'repository'] as const
 export type TLayerName = (typeof LAYER_NAMES)[number]
 export const ENTRY_SECTIONS = [
