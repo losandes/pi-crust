@@ -51,7 +51,7 @@ import {
   StatusChip,
 } from '@/lib/_components'
 import { cx } from '@/lib/cx'
-import { fmtClock, payloadOk, ts } from '@/lib/format'
+import { fmtClock, ts } from '@/lib/format'
 import { highlightJson, highlightJsonText } from '@/lib/markdown'
 import { modelIcon, modelName } from '@/lib/models'
 import type { ActivityRun, GateResult } from '../typedefs/activity-run'
@@ -65,6 +65,7 @@ import {
   violations,
 } from '../usecases/activity-run-facts'
 import { engineerMessageOf } from '../usecases/derive-engineer-actions'
+import { deriveEventFailure } from '../usecases/derive-event-failure'
 import {
   deriveGatesVerdict,
   type TGatesVerdict,
@@ -1043,12 +1044,10 @@ export const ActivityRunDetail = ({
                     {event.type}
                   </span>
                   <span
+                    data-testid="event-summary"
                     className={cx(
                       styles.eventName,
-                      !(
-                        event.type === 'tool_call' &&
-                        payloadOk(event.payload_json)
-                      ) && 'text-red',
+                      deriveEventFailure(event) && 'text-red',
                     )}
                     title={eventLabel(event)}
                   >
