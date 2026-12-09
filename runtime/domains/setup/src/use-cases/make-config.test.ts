@@ -19,7 +19,7 @@ for (const mode of ['fresh', 'existing', 'force'] as const) {
       }
       const template = join(
         import.meta.dir,
-        '../templates/project/pi-crust.toml',
+        '../../../../../templates/project/pi-crust.toml',
       )
       const destination = join(root, 'pi-crust.toml')
       if (mode !== 'fresh') writeFileSync(destination, '# mine\n')

@@ -201,7 +201,7 @@ The test tasks run [`bunt`](https://github.com/losandes/buntap) — a bun-test r
 
 **Unpaired coverage is only meaningful over the whole repository.** `--coverage` without `--paired` measures every file a run loads, including files imported from outside the scope whose own tests were not in it — so a scoped run reports those as uncovered and is lying. `bun test runtime --coverage` reports `lib/typedefs/src/settlement.ts` at 71.43% functions, which looks like a gap and is not: that module is imported by `runtime` and tested by `lib/typedefs/src/settlement.test.ts`, which a `runtime` scope never ran. Measured whole, the same file is at 100%.
 
-The gate settles repository-wide coverage with `mise run test:agent`. It names every root — `apps/visualizer lib runtime scripts` — and that list is load-bearing in both directions. A new top-level directory that is not added to it gets its tests skipped while its source is still measured by whatever imports it, which is exactly how `settlement.ts` spent a day appearing to be 80% covered after it moved to `lib/`.
+The gate settles repository-wide coverage with `mise run test:agent`. It names every root — `apps/visualizer lib runtime tools` — and that list is load-bearing in both directions. A new top-level directory that is not added to it gets its tests skipped while its source is still measured by whatever imports it, which is exactly how `settlement.ts` spent a day appearing to be 80% covered after it moved to `lib/`.
 
 `buntap` is what makes the coverage verdict legible, because **`bun test --coverage` fails silently**. `bunfig.toml` sets `coverageThreshold`, bun applies it PER FILE, and a file below it makes bun exit non-zero having printed no message at all — a scoped `bun test runtime --coverage` exits 1 with no `error:` line, nothing but the ordinary coverage table and `0 fail`. Read straight, a run that failed its gate looks exactly like a run that passed. `buntap` reads the same threshold and says so:
 
@@ -213,7 +213,7 @@ COVERAGE FAIL 2 files below the minimum (functions 90.00%, lines 90.00%)
 
 Because coverage is judged per file, a package whose total is 96% still fails on one 40% file.
 
-Lint is `biome.json` at the root, with the convention plugins in `.biome/`. `mise run lint` is `biome check` over `apps`, `lib`, `runtime`, `scripts` and `templates`. The first four are the roots the test tasks name, for the same reason: a root nobody names is a root nobody checks. `templates` holds `project/pi-crust.toml`, `project/env.pi-crust.example` and `machine/config/*.toml`, none of which Biome processes. mise appends anything after `--` to the command, so `mise run lint -- --max-diagnostics=500` raises the cap when it truncates the report, and `mise run lint -- --fix` applies Biome's fixes.
+Lint is `biome.json` at the root, with the convention plugins in `.biome/`. `mise run lint` is `biome check` over `apps`, `lib`, `runtime`, `tools` and `templates`. The first four are the roots the test tasks name, for the same reason: a root nobody names is a root nobody checks. `templates` holds `project/pi-crust.toml`, `project/env.pi-crust.example` and `machine/config/*.toml`, none of which Biome processes. mise appends anything after `--` to the command, so `mise run lint -- --max-diagnostics=500` raises the cap when it truncates the report, and `mise run lint -- --fix` applies Biome's fixes.
 
 Resolve diagnostics introduced by the change before reporting it complete.
 

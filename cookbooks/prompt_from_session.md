@@ -72,7 +72,7 @@ Rules:
 Run the citation check from the repository the prompt is about, passing the prompt on stdin so no scratch file is left behind:
 
 ```bash
-bun <pi-crust>/scripts/check-prompt-citations.ts - <<'PROMPT'
+bun <pi-crust>/tools/check-prompt-citations.ts - <<'PROMPT'
 <the prompt>
 PROMPT
 ```

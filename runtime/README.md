@@ -31,9 +31,11 @@ runtime/
 │   ├── gates/        acceptance, disputes and regressions
 │   ├── handoff/      inter-Activity artifacts and session documents
 │   ├── imports/      referenced work and provenance
+│   ├── observation/  trace UI launch and asset resolution
 │   ├── planning/     Activities and Lifecycles turned into a plan
 │   ├── policy/       governed paths and deterministic checks
 │   ├── runs/         run execution and orchestration
+│   ├── setup/        repository and machine setup
 │   ├── trace/        the trace store and its readers
 │   └── workspace/    Git, worktrees, roots and data paths
 ├── lib/

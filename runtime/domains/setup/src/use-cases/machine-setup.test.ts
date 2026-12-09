@@ -10,8 +10,8 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { readSnapshot } from '../data/machine-examples'
 import type { TInstallDeps } from './install'
-import { readSnapshot } from './machine-examples'
 import {
   carryOutMachineSetup,
   planMachineSetup,
@@ -57,7 +57,7 @@ const fixture = () => {
   }
 }
 const flags = { skip: false, update: false, yes: false }
-const source = join(import.meta.dir, '../templates/machine/config')
+const source = join(import.meta.dir, '../../../../../templates/machine/config')
 
 for (const [answer, kind] of [
   ['', 'place'],

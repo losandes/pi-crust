@@ -10,9 +10,9 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { readSnapshot, snapshotFaults } from '../runtime/domains/setup'
 import { machineConfigDir } from '../runtime/lib/system'
 import { envExampleFaults, installFaults } from './install-faults'
-import { readSnapshot, snapshotFaults } from './machine-examples'
 
 export type TCheckInstallDeps = Readonly<{
   packageRoot: string

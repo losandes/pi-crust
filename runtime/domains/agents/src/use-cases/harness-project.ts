@@ -10,7 +10,7 @@
  * time by `data/pi-host.ts`.
  *
  * Pure, so the mapping can be tested without a pi install or a compiler.
- * `scripts/typecheck-harness.ts` writes it out and runs tsc over it.
+ * `tools/typecheck-harness.ts` writes it out and runs tsc over it.
  */
 
 import { join } from 'node:path'

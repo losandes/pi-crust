@@ -3,8 +3,8 @@
  * check-prompt-citations — verify the paths a prompt cites before a run reads it.
  *
  * Usage:
- *     bun <pi-crust>/scripts/check-prompt-citations.ts <path>...
- *     pbpaste | bun <pi-crust>/scripts/check-prompt-citations.ts -
+ *     bun <pi-crust>/tools/check-prompt-citations.ts <path>...
+ *     pbpaste | bun <pi-crust>/tools/check-prompt-citations.ts -
  *
  * Exit codes: 0 = clean, 1 = violations found, 2 = usage error.
  *

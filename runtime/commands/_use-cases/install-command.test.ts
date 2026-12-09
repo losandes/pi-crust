@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { TEMPLATES } from '../../../scripts/install'
+import { TEMPLATES } from '../../domains/setup'
 import { configurationFixture } from '../../testing/definition-fixture.test'
 import { runDefinition } from '../../testing/run-command'
 import { installCommand } from './install-command'

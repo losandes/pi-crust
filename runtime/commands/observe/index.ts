@@ -1,5 +1,9 @@
 import { z } from 'zod'
-import { main, observeDeps, type TObserveDeps } from '../../../scripts/observe'
+import {
+  observe,
+  observeDeps,
+  type TObserveDeps,
+} from '../../domains/observation'
 import { defineArgs } from '../_args/arg-specs'
 import { defineCommand } from '../_args/command'
 export const observeCommand = (
@@ -65,7 +69,9 @@ export const observeCommand = (
             ...(args.strictPort ? ['--strictPort'] : []),
           ]
           return new Promise<number>((resolve) => {
-            const code = main({ ...deps, env: ports.env, exit: resolve })(argv)
+            const code = observe({ ...deps, env: ports.env, exit: resolve })(
+              argv,
+            )
             if (code !== 0) resolve(code)
           })
         })(),

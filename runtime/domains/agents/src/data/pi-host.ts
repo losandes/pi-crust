@@ -16,7 +16,7 @@ import { whichOnPath } from '../../../../lib/system'
  * the host has not learned that an import is broken; it has learned nothing,
  * and should say so instead of failing.
  *
- * `scripts/typecheck-harness.ts` is the caller: it points a TypeScript
+ * `tools/typecheck-harness.ts` is the caller: it points a TypeScript
  * project at whatever this returns.
  */
 

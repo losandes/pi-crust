@@ -1,12 +1,12 @@
 import { lstatSync, mkdirSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import { safeParseSettlement } from '../lib/typedefs'
+import { safeParseSettlement } from '../../../../../lib/typedefs'
 import {
   machineConfigDir,
   machineConfigDirFromEnv,
-} from '../runtime/lib/system'
+} from '../../../../lib/system'
+import { placeMachineExamples, placementReport } from '../data/machine-examples'
 import type { TInstallDeps } from './install'
-import { placeMachineExamples, placementReport } from './machine-examples'
 
 export type TMachinePlan =
   | Readonly<{ kind: 'none' }>

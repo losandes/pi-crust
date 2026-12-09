@@ -2,25 +2,20 @@
 /** Launch Vite from a clone, or the prebuilt UI and API from an installed package. */
 import { spawn, spawnSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
-import { safeParseSettlement } from '../lib/typedefs'
-import { loadConfig } from '../runtime/domains/config'
+import { join } from 'node:path'
+import { safeParseSettlement } from '../../../../../lib/typedefs'
+import { DEFAULT_CONFIG_PATH } from '../../../../lib/contracts'
 import {
-  observeDbPath,
-  observeEnv,
-  type TObserveEnv,
-} from '../runtime/domains/trace'
-import { repoRoot, resolveDataPaths } from '../runtime/domains/workspace'
-import { DEFAULT_CONFIG_PATH } from '../runtime/lib/contracts'
-import { configPathFromEnv, type TEnv } from '../runtime/lib/system'
+  configPathFromEnv,
+  PACKAGE_ROOT,
+  type TEnv,
+} from '../../../../lib/system'
+import { loadConfig } from '../../../config'
+import { observeDbPath, observeEnv, type TObserveEnv } from '../../../trace'
+import { repoRoot, resolveDataPaths } from '../../../workspace'
 
 export const visualizerDir = (): string =>
-  resolve(
-    dirname(new URL(import.meta.url).pathname),
-    '..',
-    'apps',
-    'visualizer',
-  )
+  join(PACKAGE_ROOT, 'apps', 'visualizer')
 
 // ChildProcess uses null to represent a process that has not exited.
 export type TObserveChild = Readonly<{

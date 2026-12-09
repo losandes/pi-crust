@@ -102,7 +102,7 @@ Each does one thing. Public commands use `crust`; `make-config.ts` is invoked by
 | ------------------------------------------------------------------ | ---------------------------------------------------------------------- |
 | Set pi-crust up in the current repo; `crust update` repeats setup. | `crust init`                                                           |
 | Inspect effective settings and their source                        | `crust config`                                                         |
-| Write just the roster, when the rest is already there              | `bun <pi-crust>/scripts/make-config.ts`                                |
+| Write just the roster, when the rest is already there              | `bun <pi-crust>/runtime/domains/setup/src/use-cases/make-config.ts`    |
 | Add a Lifecycle or an Activity                                     | edit the appropriate table in `~/.pi-crust/config/` or `pi-crust.toml` |
 | Boot the trace UI                                                  | `crust observe`                                                        |
 

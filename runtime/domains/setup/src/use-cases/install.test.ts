@@ -9,13 +9,13 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { resolveDataPaths } from '../runtime/domains/workspace'
-import { machineConfigDir } from '../runtime/lib/system'
+import { machineConfigDir } from '../../../../lib/system'
+import { resolveDataPaths } from '../../../workspace'
+import { readSnapshot } from '../data/machine-examples'
 import { main } from './install'
-import { readSnapshot } from './machine-examples'
 
 const MODES = [[], ['--refresh'], ['--force']] as const
-const TEMPLATES = join(import.meta.dir, '../templates')
+const TEMPLATES = join(import.meta.dir, '../../../../../templates')
 const filesUnder = (root: string): readonly string[] =>
   readdirSync(root, { recursive: true, withFileTypes: true })
     .filter((entry) => entry.isFile())

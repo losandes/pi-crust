@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import {
   restoreTerminal,
   silenceTerminal,
-} from '../runtime/testing/terminal-capture'
+} from '../../../../testing/terminal-capture'
 import {
   main,
   observeDeps,

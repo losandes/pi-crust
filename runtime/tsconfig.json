@@ -13,14 +13,7 @@
    * from outside its own directory, and a file reached only through an
    * import is checked but never reported as the project's own.
    */
-  "include": [
-    ".",
-    "../lib/**/*.ts",
-    "../scripts/install.ts",
-    "../scripts/observe.ts",
-    "../scripts/machine-setup.ts",
-    "../scripts/machine-examples.ts"
-  ],
+  "include": [".", "../lib/**/*.ts"],
   /*
    * `extensions` is pi's, not ours. It imports @earendil-works/*
    * and typebox — modules the pi host provides to an extension at run time
@@ -29,7 +22,7 @@
    * checker gets ignored, and it would make this project unusable on a
    * machine with no pi at all.
    *
-   * Excluded HERE is not unchecked. `scripts/typecheck-harness.ts` runs the
+   * Excluded HERE is not unchecked. `tools/typecheck-harness.ts` runs the
    * same compiler over that directory against the pi actually installed on
    * the machine, which is the only version whose API the extensions will
    * ever meet. Run it with `mise run typecheck`. `data` is runtime output.

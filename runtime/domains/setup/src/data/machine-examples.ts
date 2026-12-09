@@ -8,7 +8,10 @@ import {
   rmSync,
 } from 'node:fs'
 import { dirname, join, relative, resolve } from 'node:path'
-import { safeParseSettlement, type TSettlement } from '../lib/typedefs'
+import {
+  safeParseSettlement,
+  type TSettlement,
+} from '../../../../../lib/typedefs'
 
 /** Relative file names to base64 contents; undefined means the path is absent. */
 export type TSnapshot = Readonly<Record<string, string>> | undefined

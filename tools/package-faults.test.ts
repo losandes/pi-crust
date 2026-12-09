@@ -65,7 +65,7 @@ for (const argv of [
       expect(actual.status).toBe('error')
       if (actual.status === 'error')
         expect(actual.error.message).toBe(
-          'usage: bun scripts/check-package.ts --archive <path.tgz> --node-bin <directory holding node and npm>',
+          'usage: bun tools/check-package.ts --archive <path.tgz> --node-bin <directory holding node and npm>',
         )
     },
   )

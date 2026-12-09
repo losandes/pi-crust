@@ -29,7 +29,7 @@ jobs:
         run: mise deps install --monorepo
 
       - name: Plan the release
-        run: bun scripts/release-plan.ts >> "$GITHUB_ENV"
+        run: bun tools/release-plan.ts >> "$GITHUB_ENV"
 
       - name: Confirm the release targets a branch
         run: git ls-remote --exit-code --heads origin "refs/heads/$RELEASE_BRANCH"
@@ -53,7 +53,7 @@ jobs:
       - name: Check the archive under the minimum Node without bun
         run: |
           mise install "node@$RELEASE_MIN_NODE"
-          bun scripts/check-package.ts \
+          bun tools/check-package.ts \
             --archive "$RUNNER_TEMP/$RELEASE_ARCHIVE" \
             --node-bin "$(mise where "node@$RELEASE_MIN_NODE")/bin"
 

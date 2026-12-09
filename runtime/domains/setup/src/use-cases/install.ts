@@ -17,16 +17,15 @@
  */
 
 import { copyFileSync, existsSync, readFileSync, rmSync } from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
-import type { askText } from '../runtime/commands/_data/ask'
-import { skipMachineConfigFromEnv, type TEnv } from '../runtime/lib/system'
+import { join } from 'node:path'
+import {
+  PACKAGE_ROOT,
+  skipMachineConfigFromEnv,
+  type TEnv,
+} from '../../../../lib/system'
 import { carryOutMachineSetup, planMachineSetup } from './machine-setup'
 
-export const TEMPLATES = resolve(
-  dirname(new URL(import.meta.url).pathname),
-  '..',
-  'templates',
-)
+export const TEMPLATES = join(PACKAGE_ROOT, 'templates')
 
 /**
  * Paths the stamp used to own, removed when an install finds them.
@@ -117,7 +116,7 @@ export type TInstallDeps = Readonly<{
   env: TEnv
   home: string
   interactive: boolean
-  ask: typeof askText
+  ask: (title: string, fallback?: string) => Promise<string | undefined>
   write: (text: string) => unknown
   warn: (text: string) => unknown
 }>
