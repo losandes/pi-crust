@@ -1,0 +1,12 @@
+{
+  "name": "polyn",
+  "owner": { "name": "Polyn" },
+  "description": "Addons for pi-crust, which runs repeatable Lifecycles of coding agents in a repository",
+  "plugins": [
+    {
+      "name": "pi-crust",
+      "source": "./packages/skills",
+      "description": "The pi-crust skill: guides a developer through the crust command line by intent. Requires the crust command line, which is installed separately."
+    }
+  ]
+}
