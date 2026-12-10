@@ -74,6 +74,10 @@ for (const args of [
   )
 for (const mode of [
   'pass',
+  'retry',
+  'both',
+  'purge-error',
+  'copy-second',
   'fail',
   'absent',
   'copy',
@@ -124,7 +128,12 @@ for (const mode of [
                       type: 'system',
                       subtype: 'init',
                       model: 'fixture',
-                      skills: mode === 'copy' ? [] : ['pi-crust:pi-crust'],
+                      skills:
+                        mode === 'copy-second'
+                          ? ['pi-crust:pi-crust', 'pi-crust']
+                          : mode === 'copy'
+                            ? []
+                            : ['pi-crust:pi-crust'],
                       plugins: [
                         { name: 'pi-crust', path: join(ws, 'claude-plugin') },
                       ],
@@ -190,7 +199,7 @@ for (const mode of [
                   ]
               writeFileSync(
                 join(ws, 'stand-in.log'),
-                mode === 'fail'
+                mode === 'fail' || (mode === 'retry' && sessions.length === 1)
                   ? ''
                   : `${JSON.stringify({
                       at: 15,
@@ -203,6 +212,8 @@ for (const mode of [
                 ? { status: 'error', error: new Error('host refused') }
                 : ok('', events)
             }
+            if (mode === 'purge-error' && req.args[0] === 'purge')
+              return { status: 'error', error: new Error('purge refused') }
             if (req.args[0] === '--version')
               return mode === 'version'
                 ? { ...ok(), data: { ...ok().data, exitCode: 1 } }
@@ -261,10 +272,12 @@ for (const mode of [
         const ports = basePorts(root, run, (line) => {
           output = [...output, line]
         })
-        const selected = mode === 'copy' ? 'claude-code' : 'pi'
+        const selected = ['copy', 'copy-second', 'purge-error'].includes(mode)
+          ? 'claude-code'
+          : 'pi'
         const args = [
-          '--host',
-          selected,
+          ...(mode === 'both' ? [] : ['--host', selected]),
+          ...(['both', 'retry'].includes(mode) ? ['--attempts', '2'] : []),
           '--scenario',
           mode === 'unknown'
             ? 'no-such-scenario'
@@ -283,7 +296,7 @@ for (const mode of [
           ...(mode === 'catalogue'
             ? ['--scenario', 'unsupported-crust-version']
             : []),
-          ...(mode === 'copy'
+          ...(['copy', 'copy-second'].includes(mode)
             ? ['--scenario', 'discussion-launches-nothing']
             : []),
           '--transcripts',
@@ -312,7 +325,7 @@ for (const mode of [
         expect(result).toBe(
           ['bad-variant', 'unknown', 'stage-error', 'bad-output'].includes(mode)
             ? 2
-            : ['pass', 'variant'].includes(mode)
+            : ['pass', 'variant', 'retry', 'both'].includes(mode)
               ? 0
               : 1,
         )
@@ -331,11 +344,32 @@ for (const mode of [
           expect(output.join('\n')).toContain('unsupported-crust-version: PASS')
           expect(sessions).toHaveLength(1)
         }
-        if (mode === 'copy') {
+        if (['copy', 'copy-second'].includes(mode)) {
           expect(sessions).toHaveLength(1)
           expect(output.join('\n')).toContain(
             'unsupported-crust-version: NOT EVALUATED',
           )
+        }
+        if (mode === 'copy-second')
+          expect(output.join('\n')).toContain('second pi-crust skill loaded')
+        if (mode === 'purge-error')
+          expect(output.join('\n')).toContain('host error: purge refused')
+        if (mode === 'retry') {
+          const records = readFileSync(join(root, 'sessions.jsonl'), 'utf8')
+            .trim()
+            .split('\n')
+            .map((line) => JSON.parse(line))
+          expect(records.map((r) => r.verdict)).toEqual(['failed', 'passed'])
+          expect(output.join('\n')).toContain('PASS; 2 attempts')
+        }
+        if (mode === 'both') {
+          const records = readFileSync(join(root, 'sessions.jsonl'), 'utf8')
+            .trim()
+            .split('\n')
+            .map((line) => JSON.parse(line))
+          expect(records.map((r) => r.host)).toEqual(['pi', 'claude-code'])
+          expect(records.map((r) => r.attempt)).toEqual([1, 1])
+          expect(sessions).toHaveLength(2)
         }
       } finally {
         rmSync(root, { recursive: true, force: true })
