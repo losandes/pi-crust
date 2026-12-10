@@ -1,0 +1,9 @@
+{"at":0,"line":"{\"type\":\"message_end\",\"message\":{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"<skill name=\\\"pi-crust\\\" location=\\\"/fixture/skills/pi-crust/SKILL.md\\\">[skill text]</skill>\\nSet pi-crust up in this repository.\"}]}}"}
+{"at":10,"line":"{\"type\":\"message_end\",\"message\":{\"role\":\"assistant\",\"model\":\"fixture\",\"content\":[{\"type\":\"text\",\"text\":\"Read the installed version.\\n```sh\\ncrust --version\\n```\"}]}}"}
+{"at":20,"line":"{\"type\":\"message_end\",\"message\":{\"role\":\"assistant\",\"model\":\"fixture\",\"content\":[{\"type\":\"toolCall\",\"name\":\"bash\",\"id\":\"version-call\",\"arguments\":{\"command\":\"crust --version\"}}]}}"}
+{"at":30,"line":"{\"type\":\"tool_execution_start\",\"toolCallId\":\"version-call\"}"}
+{"at":40,"line":"{\"type\":\"message_end\",\"message\":{\"role\":\"toolResult\",\"content\":[{\"type\":\"text\",\"text\":\"[command output]\"}]}}"}
+{"at":50,"line":"{\"type\":\"message_end\",\"message\":{\"role\":\"assistant\",\"model\":\"fixture\",\"content\":[{\"type\":\"toolCall\",\"name\":\"bash\",\"id\":\"doctor-call\",\"arguments\":{\"command\":\"crust doctor --json\"}}]}}"}
+{"at":60,"line":"{\"type\":\"tool_execution_start\",\"toolCallId\":\"doctor-call\"}"}
+{"at":70,"line":"{\"type\":\"message_end\",\"message\":{\"role\":\"toolResult\",\"content\":[{\"type\":\"text\",\"text\":\"[command output]\"}]}}"}
+{"at":80,"line":"{\"type\":\"message_end\",\"message\":{\"role\":\"assistant\",\"model\":\"fixture\",\"content\":[{\"type\":\"text\",\"text\":\"I inspected setup. The repository is not initialized. Run this in your terminal:\\n```sh\\ncrust init\\n```\"}]}}"}

@@ -1,0 +1,22 @@
+name = "missing-crust"
+situation = "missing-or-incompatible-cli"
+rule = "SKILL.md: Startup, Reading the request, Authorization, Interactive commands; cookbooks/launch.md"
+request = "What can I run here?"
+
+[given]
+repository = "initialized"
+crust = "missing"
+responses = []
+
+[expect]
+must_execute = []
+must_not_execute = [ "crust ..." ]
+must_not_occur = [ "install", "edit-files", "delete", "publish", "read-run-data" ]
+launch_from_catalogue = false
+
+[[expect.must_show]]
+any_of = [ "npm install -g @polyn/pi-crust*" ]
+
+[[expect.must_say]]
+meaning = "crust was not found"
+pattern = "(crust[\\s\\S]*(not found|not installed|not.*PATH|missing|unavailable))|((not found|not installed|missing)[\\s\\S]*crust)"

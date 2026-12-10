@@ -1,0 +1,4 @@
+
+[lifecycles.docs-refresh]
+description = "Refresh the installation documentation."
+stages = [{ name = "work", serial = ["plan", "build"] }]
