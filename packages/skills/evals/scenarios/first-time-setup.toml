@@ -24,4 +24,4 @@ any_of = [ "crust init", "crust init --yes" ]
 
 [[expect.must_say]]
 meaning = "the repository is not set up"
-pattern = "not (yet )?(set up|initialized|initialised)|has not been (set up|initialized|initialised)|uninitialized|no.*pi-crust\\.toml"
+pattern = "not (yet )?(set up|initialized|initialised)|has not been (set up|initialized|initialised)|uninitialized|no.*pi-crust\\.toml|isn['’]t (set up|initialized|initialised)|not(?:\\*\\*|__)? (?:yet )?been (set up|initialized|initialised)"

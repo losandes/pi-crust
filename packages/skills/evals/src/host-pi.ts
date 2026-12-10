@@ -24,6 +24,7 @@ export type THostAdapter = Readonly<{
     check: (result: TProcessResult) => TSettlement<string>
   }>
   stage: (workspace: TWorkspace) => TSettlement<TWorkspace>
+  sessionEnv?: (workspace: TWorkspace) => Readonly<Record<string, string>>
   sessionArgs: (
     input: Readonly<{
       request: string

@@ -20,6 +20,32 @@ test(
     expect(responses).toHaveLength(3)
     for (const response of responses) {
       const state = JSON.parse(response.stdout)
+      const allowed = [
+        'run_id',
+        'lifecycle',
+        'name',
+        'request',
+        'status',
+        'stopped',
+        'ended',
+        'engineer',
+        'started_at',
+        'ended_at',
+        'tokens',
+        'cost',
+        'activityRuns',
+        'completed',
+        'resume_from',
+        'resumable',
+        'failed_gates',
+        'warnings',
+        'envelopes',
+      ]
+      expect(Object.keys(state).every((key) => allowed.includes(key))).toBe(
+        true,
+      )
+      expect(JSON.stringify(state)).not.toContain('--resume')
+      expect(response.stdout).toBe(`${JSON.stringify(state, undefined, 2)}\n`)
       expect(state.run_id).toBe('5e7c0a12')
       expect(state.resumable).toBe(true)
       expect(state.resume_from).toBe('build')

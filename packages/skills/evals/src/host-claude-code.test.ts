@@ -159,6 +159,9 @@ test(
           'utf8',
         ),
       ).toBe(readFileSync(join(source, 'skills/pi-crust/SKILL.md'), 'utf8'))
+      expect(claudeCodeAdapter.sessionEnv?.(staged.data)).toEqual({
+        CLAUDE_CODE_TMPDIR: join(root, 'tmp'),
+      })
       const args = claudeCodeAdapter.sessionArgs({
         request: 'request',
         model: 'model',

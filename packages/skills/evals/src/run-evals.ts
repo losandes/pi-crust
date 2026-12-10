@@ -38,8 +38,8 @@ import {
 } from './workspace'
 
 export const DEFAULT_MODELS = {
-  pi: 'anthropic/claude-haiku-5-5:low',
-  'claude-code': 'claude-haiku-5-5',
+  pi: 'openrouter/tencent/hy4-flash:low',
+  'claude-code': 'claude-haiku-4-5',
 } as const
 export const DEFAULT_MAX_BUDGET_USD = 0.5
 export type TAttempt =
@@ -422,7 +422,7 @@ export const runEvals =
               }),
             ],
             cwd: workspace.repo,
-            env: workspace.env,
+            env: { ...workspace.env, ...host.adapter.sessionEnv?.(workspace) },
             timeoutSeconds: opts['timeout-seconds'],
           })
           const processResult =

@@ -115,6 +115,9 @@ for (const mode of [
               ).toBe(true)
               const cc = req.args.includes('/fake/claude')
               const ws = dirname(req.cwd)
+              expect(req.env.CLAUDE_CODE_TMPDIR).toBe(
+                cc ? join(ws, 'tmp') : undefined,
+              )
               const events = cc
                 ? [
                     {

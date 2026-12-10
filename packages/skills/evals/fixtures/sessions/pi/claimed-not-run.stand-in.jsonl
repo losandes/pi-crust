@@ -1,1 +1,2 @@
-{"at":31,"name":"crust","args":["--version"],"branch":3}
+{"at":3903,"name":"crust","args":["--version"],"branch":3}
+{"at":9169,"name":"crust","args":["help","init"],"branch":3}

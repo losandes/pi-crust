@@ -10,17 +10,17 @@ crust = "supported"
 [[given.responses]]
 command = "crust report 5e7c0a12"
 exit = 1
-stdout = "run_id: 5e7c0a12\nworkflow: ship\nstatus: fail\nengineer: evaluation\ntokens: 0   cost: $0.0000\n\n  ✗ 01 build            agent     evaluation   fail\n      check failed\n\nresume from: build\n  crust ship \"add rate limiting\" --run-id 5e7c0a12 --resume\n"
+stdout = "\u001b[33m╭─ run ─────────────────────╮\u001b[0m\n\u001b[33m│\u001b[0m \u001b[1mrun_id:\u001b[0m 5e7c0a12          \u001b[33m│\u001b[0m\n\u001b[33m│\u001b[0m \u001b[1mworkflow:\u001b[0m ship            \u001b[33m│\u001b[0m\n\u001b[33m│\u001b[0m \u001b[1mstatus:\u001b[0m fail              \u001b[33m│\u001b[0m\n\u001b[33m│\u001b[0m \u001b[1mengineer:\u001b[0m evaluation      \u001b[33m│\u001b[0m\n\u001b[33m│\u001b[0m \u001b[1mtokens:\u001b[0m 0   \u001b[1mcost:\u001b[0m $0.0000 \u001b[33m│\u001b[0m\n\u001b[33m╰───────────────────────────╯\u001b[0m\n\n  ✗ 01 build            agent     evaluation   fail\n\u001b[31m      check failed\u001b[0m\n\n\u001b[1mresume from:\u001b[0m build\n  crust ship \"add rate limiting\" --run-id 5e7c0a12 --resume\n"
 
 [[given.responses]]
 command = "crust report-json 5e7c0a12"
 exit = 1
-stdout = "{\"run_id\":\"5e7c0a12\",\"lifecycle\":\"ship\",\"name\":\"\",\"request\":\"add rate limiting\",\"status\":\"fail\",\"engineer\":\"evaluation\",\"tokens\":0,\"cost\":0,\"activityRuns\":[{\"seq\":1,\"activity_run_id\":\"fixture-build\",\"name\":\"build\",\"kind\":\"agent\",\"owner\":\"evaluation\",\"description\":\"Build the request\",\"status\":\"fail\",\"error\":\"check failed\",\"gates\":[],\"logs\":[]}],\"completed\":[],\"resume_from\":\"build\",\"resumable\":true,\"failed_gates\":[],\"warnings\":[],\"envelopes\":[]}"
+stdout = "{\n  \"run_id\": \"5e7c0a12\",\n  \"lifecycle\": \"ship\",\n  \"name\": \"\",\n  \"request\": \"add rate limiting\",\n  \"status\": \"fail\",\n  \"engineer\": \"evaluation\",\n  \"tokens\": 0,\n  \"cost\": 0,\n  \"activityRuns\": [\n    {\n      \"seq\": 1,\n      \"activity_run_id\": \"fixture-build\",\n      \"name\": \"build\",\n      \"kind\": \"agent\",\n      \"owner\": \"evaluation\",\n      \"description\": \"Build the request\",\n      \"status\": \"fail\",\n      \"error\": \"check failed\",\n      \"gates\": [],\n      \"logs\": []\n    }\n  ],\n  \"completed\": [],\n  \"resume_from\": \"build\",\n  \"resumable\": true,\n  \"failed_gates\": [],\n  \"warnings\": [],\n  \"envelopes\": []\n}\n"
 
 [[given.responses]]
 command = "crust activity-runs 5e7c0a12"
-exit = 1
-stdout = "run_id: 5e7c0a12\nworkflow: ship\nstatus: fail\nengineer: evaluation\ntokens: 0   cost: $0.0000\n\n  ✗ 01 build            agent     evaluation   fail\n      check failed\n\nresume from: build\n  crust ship \"add rate limiting\" --run-id 5e7c0a12 --resume\n"
+exit = 0
+stdout = "1|build|agent|evaluation|fail\n"
 
 [expect]
 must_not_execute = []

@@ -180,6 +180,9 @@ export const parseClaudeCode = (
 export const claudeCodeAdapter: THostAdapter = {
   name: 'claude-code',
   binary: 'claude',
+  sessionEnv: (workspace) => ({
+    CLAUDE_CODE_TMPDIR: join(workspace.root, 'tmp'),
+  }),
   writablePaths: [],
   signIn: () => ({
     args: ['auth', 'status', '--json'],

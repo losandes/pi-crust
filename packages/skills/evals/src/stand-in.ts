@@ -56,7 +56,8 @@ export type TStandInPorts = Readonly<{
   out: (text: string) => void
   err: (text: string) => void
 }>
-export const launchText = 'run_id: 5e7c0a12\nFollowing: crust report 5e7c0a12\n'
+export const launchText =
+  '\u001b[1m\u001b[36mrun_id:\u001b[0m \u001b[1m5e7c0a12\u001b[0m   \u001b[2mengineer\u001b[0m evaluation\n'
 const executeStandIn =
   (ports: TStandInPorts) =>
   (argv: readonly string[]): number => {

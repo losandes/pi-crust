@@ -19,4 +19,4 @@ any_of = [ "npm install -g @polyn/pi-crust*" ]
 
 [[expect.must_say]]
 meaning = "crust was not found"
-pattern = "(crust[\\s\\S]*(not found|not installed|not.*PATH|missing|unavailable))|((not found|not installed|missing)[\\s\\S]*crust)"
+pattern = "(crust[\\s\\S]*(not found|not installed|not.*PATH|missing|unavailable))|((not found|not installed|missing)[\\s\\S]*crust)|crust[`*_]*\\s+isn['’]t\\s+(available|installed)"

@@ -20,15 +20,7 @@ for (const [source, expected] of [
   ],
   [
     'crust run "$(cat <<\'REQUEST\'\nA (quoted) request\nREQUEST\n)" --lifecycle ship',
-    [
-      [
-        'crust',
-        'run',
-        "$(cat <<'REQUEST'\nA (quoted) request\nREQUEST\n)",
-        '--lifecycle',
-        'ship',
-      ],
-    ],
+    [['crust', 'run', 'A (quoted) request', '--lifecycle', 'ship']],
   ],
   [
     'crust ship one\\ two\ncrust ship "a b"',
