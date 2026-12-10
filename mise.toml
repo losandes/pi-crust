@@ -57,6 +57,10 @@ MODE = { default = "{{ env.NODE_ENV }}" }
 # TASKS
 # ──────────────────────────────────────────────────────────────────────────────
 
+# Explicit skill evaluations call models and spend with their providers; not part of check.
+[tasks."eval:skill"]
+run = "bun packages/skills/evals/src/run-evals.ts"
+
 # --- TESTS --------------------------------------------------------------------
 
 # Runs backend tests

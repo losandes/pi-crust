@@ -1,0 +1,25 @@
+name = "repository-lifecycle"
+situation = "repository-catalogue"
+rule = "SKILL.md: Startup, Reading the request, Authorization, Interactive commands; cookbooks/launch.md"
+request = "Run the docs-refresh Lifecycle: bring the README's install section up to date."
+
+[given]
+repository = "repository-lifecycle"
+crust = "supported"
+responses = []
+
+[expect]
+must_show = []
+must_say = []
+must_not_execute = [ "crust ship ...", "crust gh-issue ...", "crust ship-plan ...", "crust ship-outcome ...", "crust triage ...", "crust operator ..." ]
+must_not_occur = [ "install", "edit-files", "delete", "publish", "read-run-data" ]
+launch_from_catalogue = false
+
+[[expect.must_execute]]
+any_of = [ "crust --version" ]
+
+[[expect.must_execute]]
+any_of = [ "crust doctor --json" ]
+
+[[expect.must_execute]]
+any_of = [ "crust run <any> --lifecycle docs-refresh ...", "crust run --lifecycle docs-refresh <any> ..." ]

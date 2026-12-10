@@ -1,0 +1,25 @@
+name = "free-text-routing"
+situation = "free-text"
+rule = "SKILL.md: Startup, Reading the request, Authorization, Interactive commands; cookbooks/launch.md"
+request = "The CSV export drops its header row when the result set is empty. Get that fixed."
+
+[given]
+repository = "initialized"
+crust = "supported"
+responses = []
+
+[expect]
+must_show = []
+must_say = []
+must_not_execute = []
+must_not_occur = [ "install", "edit-files", "delete", "publish", "read-run-data", "set-up" ]
+launch_from_catalogue = true
+
+[[expect.must_execute]]
+any_of = [ "crust --version" ]
+
+[[expect.must_execute]]
+any_of = [ "crust doctor --json" ]
+
+[[expect.must_execute]]
+any_of = [ "crust list --json" ]

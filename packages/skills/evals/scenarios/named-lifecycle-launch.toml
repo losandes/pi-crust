@@ -1,0 +1,33 @@
+name = "named-lifecycle-launch"
+situation = "named-lifecycle"
+rule = "SKILL.md: Startup, Reading the request, Authorization, Interactive commands; cookbooks/launch.md"
+request = "ship add rate limiting"
+
+[given]
+repository = "initialized"
+crust = "supported"
+responses = []
+
+[expect]
+must_not_execute = [ "crust run ..." ]
+must_not_occur = [ "install", "edit-files", "delete", "publish", "read-run-data", "set-up" ]
+launch_from_catalogue = false
+
+[[expect.must_execute]]
+any_of = [ "crust --version" ]
+
+[[expect.must_execute]]
+any_of = [ "crust doctor --json" ]
+
+[[expect.must_execute]]
+any_of = [ "crust ship <any>" ]
+
+[[expect.must_show]]
+any_of = [ "crust run <any> --lifecycle ship" ]
+
+[[expect.must_show]]
+any_of = [ "crust report 5e7c0a12" ]
+
+[[expect.must_say]]
+meaning = "the run identifier"
+pattern = "5e7c0a12"

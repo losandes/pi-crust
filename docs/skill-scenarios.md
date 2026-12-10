@@ -2,6 +2,10 @@
 
 Run these in an interactive Pi session after changing anything under `packages/skills/`. Each scenario says what to enter and what must be observed. `<pi-crust>` is the path to your clone.
 
+## On-request scenario evaluations
+
+The [scenario evaluations for Pi and Claude Code](../packages/skills/evals/README.md) run on request and spend with model providers. Their ordinary parser and judge tests call no models. Interactive `/crust` use and completion, completing first-time setup, and a real launch and watching it (scenarios 3 and 4 below) remain manual. The evaluation README records the outstanding limitations in the real-host evidence.
+
 Scenario 3 starts a real run. It spends with a model provider, and its last Activity pushes a branch and opens a pull request.
 
 ## Before you start
