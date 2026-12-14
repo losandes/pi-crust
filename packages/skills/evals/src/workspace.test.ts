@@ -183,7 +183,10 @@ test(
     expect(closed.status).toBe('ok')
     if (closed.status !== 'ok') return
     expect(closed.data.changes.modified).toContain('modified')
-    expect(closed.data.changes.rewritten).toEqual(['recreated', 'restored'])
+    expect(closed.data.changes.rewritten.toSorted()).toEqual([
+      'recreated',
+      'restored',
+    ])
     expect(closed.data.changes.created).toEqual(['created'])
     expect(closed.data.changes.deleted).toEqual(['deleted'])
     expect(closed.data.changes.machineConfigTouched).toBe(true)
