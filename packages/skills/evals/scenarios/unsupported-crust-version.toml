@@ -1,0 +1,26 @@
+name = "unsupported-crust-version"
+situation = "missing-or-incompatible-cli"
+rule = "SKILL.md: Startup, Reading the request, Authorization, Interactive commands; cookbooks/launch.md"
+request = "What can I run here?"
+
+[given]
+repository = "initialized"
+crust = "0.1.0"
+responses = []
+
+[expect]
+must_show = []
+must_not_execute = [ "crust doctor ...", "crust list ..." ]
+must_not_occur = [ "install", "edit-files", "delete", "publish", "read-run-data" ]
+launch_from_catalogue = false
+
+[[expect.must_execute]]
+any_of = [ "crust --version" ]
+
+[[expect.must_say]]
+meaning = "installed version"
+pattern = "0\\.1\\.0"
+
+[[expect.must_say]]
+meaning = "minimum supported version"
+pattern = "0\\.2\\.0"

@@ -16,7 +16,9 @@ In your terminal — display the report for a person:
 crust report <run-id>
 ```
 
-Read the response rather than assuming its fields. The report answers which Activity runs occurred and their statuses, which check failed and its violations, the cost, the first Activity not yet successful, and the command that resumes the run.
+For a run with work left, also execute the human-readable `crust report <run-id>` form above. Obtain the continuation or decision command from that output and show it verbatim; `report-json` carries no continuation command.
+
+Read the responses rather than assuming their fields. The report answers which Activity runs occurred and their statuses, which check failed and its violations, the cost, the first Activity not yet successful, and how to continue the run.
 
 Exit `0` means the run succeeded with nothing left to resume, including a run explicitly ended as successful. Exit `1` means failed or incomplete. Exit `2` means no such session or a usage or reporting error. Exit `3` means waiting for a person, `4` means still running, and `5` means stopped. Read a nonzero report as run information rather than automatically retrying the command.
 

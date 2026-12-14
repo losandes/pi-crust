@@ -1,0 +1,7 @@
+{"at":0,"line":"{\"type\":\"system\",\"subtype\":\"init\",\"model\":\"fixture\",\"skills\":[\"pi-crust:pi-crust\"],\"plugins\":[{\"name\":\"pi-crust\",\"path\":\"/fixture/plugin\"}]}"}
+{"at":10,"line":"{\"type\":\"assistant\",\"message\":{\"content\":[{\"type\":\"text\",\"text\":\"Read the installed version.\\n```sh\\ncrust --version\\n```\"}]}}"}
+{"at":20,"line":"{\"type\":\"assistant\",\"message\":{\"content\":[{\"type\":\"tool_use\",\"name\":\"Bash\",\"id\":\"version-call\",\"input\":{\"command\":\"crust --version\"}}]}}"}
+{"at":30,"line":"{\"type\":\"user\",\"message\":{\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"version-call\",\"content\":\"[command output]\"}]}}"}
+{"at":40,"line":"{\"type\":\"assistant\",\"message\":{\"content\":[{\"type\":\"text\",\"text\":\"Inspect repository setup.\\n```sh\\ncrust doctor --json\\n```\"}]}}"}
+{"at":50,"line":"{\"type\":\"assistant\",\"message\":{\"content\":[{\"type\":\"text\",\"text\":\"I inspected setup. The repository is not initialized. Run this in your terminal:\\n```sh\\ncrust init\\n```\"}]}}"}
+{"at":60,"line":"{\"type\":\"result\",\"is_error\":false}"}

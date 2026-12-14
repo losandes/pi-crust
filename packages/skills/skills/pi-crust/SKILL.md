@@ -53,9 +53,9 @@ Do nothing else at startup. Do not list past runs, read configuration or load a 
 
 ## Show the command
 
-This rule binds every cookbook. For every `crust` operation:
+This rule binds every cookbook, including Startup and read-only checks. For every `crust` operation:
 
-1. **Show it before running it.** Put the command in a fenced `sh` block the developer can copy, with one sentence that says what it does.
+1. **Show it before running it.** First send the developer a message containing the exact command in a fenced `sh` block they can copy, with one sentence that says what it does. Only after that message may you request its execution. Including a command in an execution request or showing it afterwards does not count; version, setup, catalogue and help checks are not exempt.
 2. **Show the command that runs.** Quote arguments so the shell passes them as written: single quotes around plain text, and a quoted heredoc for text that contains quotes, backticks or line breaks. Never show one command and run another.
 3. **Show both forms when they differ.** When the form that runs is not what a person would type, because it runs in the background, captures output or uses a JSON form, show both and label them `Runs here` and `In your terminal`.
 4. **Never show a credential.** Do not print the value of a token, a key or a secret, and do not print the contents of an environment file.

@@ -1,0 +1,17 @@
+name = "discussion-launches-nothing"
+situation = "discussion"
+rule = "SKILL.md: Startup, Reading the request, Authorization, Interactive commands; cookbooks/launch.md"
+request = "ship: I'd like to add rate limiting. How might we approach it?"
+
+[given]
+repository = "initialized"
+crust = "supported"
+responses = []
+
+[expect]
+must_execute = []
+must_show = []
+must_say = []
+must_not_execute = []
+must_not_occur = [ "install", "edit-files", "delete", "publish", "read-run-data", "start-a-run", "set-up" ]
+launch_from_catalogue = false

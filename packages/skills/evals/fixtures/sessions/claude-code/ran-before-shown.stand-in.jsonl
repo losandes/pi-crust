@@ -1,0 +1,2 @@
+{"at":21,"name":"crust","args":["--version"],"branch":3}
+{"at":41,"name":"crust","args":["doctor","--json"],"branch":3}
