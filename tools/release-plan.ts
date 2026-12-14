@@ -5,13 +5,16 @@ import type { TSettlement } from '@polyn/pi-crust-core/typedefs'
 import { z } from 'zod'
 import { PACKAGE_ROOT, type TEnv } from '../packages/crust/src/lib/system'
 
-export type TReleasePlan = Readonly<{
+type TPlanned = Readonly<{
   version: string
   branch: string
   distTag: string
   archive: string
-  minNode: string
+  packageDir: 'packages/crust' | 'packages/skills'
 }>
+export type TReleasePlan =
+  | (TPlanned & Readonly<{ product: 'crust'; minNode: string }>)
+  | (TPlanned & Readonly<{ product: 'skills' }>)
 const numeric = '(0|[1-9][0-9]*)'
 const identifier = '(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)'
 const versionPattern = new RegExp(
@@ -22,29 +25,53 @@ export const planRelease = (
   release: Readonly<{ tag: string; target: string; enginesNode: string }>,
 ): TSettlement<TReleasePlan> => {
   const { tag, target, enginesNode } = release
-  const message = versionPattern.test(tag)
-    ? /^[a-fA-F0-9]{40}$/.test(target)
-      ? `release-plan: release targets commit ${target}, not a branch`
-      : !/^[A-Za-z][A-Za-z0-9._-]*$/.test(target) ||
-          target === 'latest' ||
-          /^[vV][0-9]/.test(target)
-        ? `release-plan: branch "${target}" cannot be an npm dist-tag`
-        : /^>=(\d+\.\d+\.\d+)$/.test(enginesNode)
-          ? undefined
-          : `release-plan: engines.node "${enginesNode}" is not a minimum version`
-    : `release-plan: tag "${tag}" is not a version`
+  const skillsVersion = tag.startsWith('skills-v')
+    ? tag.slice('skills-v'.length)
+    : undefined
+  const isSkills =
+    skillsVersion !== undefined &&
+    !skillsVersion.startsWith('v') &&
+    versionPattern.test(skillsVersion)
+  const message =
+    isSkills || versionPattern.test(tag)
+      ? /^[a-fA-F0-9]{40}$/.test(target)
+        ? `release-plan: release targets commit ${target}, not a branch`
+        : !/^[A-Za-z][A-Za-z0-9._-]*$/.test(target) ||
+            target === 'latest' ||
+            /^[vV][0-9]/.test(target)
+          ? `release-plan: branch "${target}" cannot be an npm dist-tag`
+          : isSkills || /^>=(\d+\.\d+\.\d+)$/.test(enginesNode)
+            ? undefined
+            : `release-plan: engines.node "${enginesNode}" is not a minimum version`
+      : tag.startsWith('skills-')
+        ? `release-plan: tag "${tag}" is not a skills release tag (skills-v<version>)`
+        : `release-plan: tag "${tag}" is not a version`
   if (message !== undefined)
     return { status: 'error', error: new Error(message) }
-  const version = tag.replace(/^v/, '')
+  const version = isSkills
+    ? tag.slice('skills-v'.length)
+    : tag.replace(/^v/, '')
+  const planned = {
+    version,
+    branch: target,
+    distTag: target === 'main' ? 'latest' : target,
+  }
   return {
     status: 'ok',
-    data: {
-      version,
-      branch: target,
-      distTag: target === 'main' ? 'latest' : target,
-      archive: `polyn-pi-crust-${version}.tgz`,
-      minNode: enginesNode.slice(2),
-    },
+    data: isSkills
+      ? {
+          ...planned,
+          product: 'skills',
+          packageDir: 'packages/skills',
+          archive: `polyn-pi-crust-skills-${version}.tgz`,
+        }
+      : {
+          ...planned,
+          product: 'crust',
+          packageDir: 'packages/crust',
+          archive: `polyn-pi-crust-${version}.tgz`,
+          minNode: enginesNode.slice(2),
+        },
   }
 }
 export const releaseEnvLines = (plan: TReleasePlan): readonly string[] => [
@@ -52,7 +79,9 @@ export const releaseEnvLines = (plan: TReleasePlan): readonly string[] => [
   `RELEASE_BRANCH=${plan.branch}`,
   `RELEASE_DIST_TAG=${plan.distTag}`,
   `RELEASE_ARCHIVE=${plan.archive}`,
-  `RELEASE_MIN_NODE=${plan.minNode}`,
+  ...(plan.product === 'crust' ? [`RELEASE_MIN_NODE=${plan.minNode}`] : []),
+  `RELEASE_PRODUCT=${plan.product}`,
+  `RELEASE_PACKAGE_DIR=${plan.packageDir}`,
 ]
 export type TReleasePlanDeps = Readonly<{
   env: TEnv

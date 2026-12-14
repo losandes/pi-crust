@@ -120,11 +120,58 @@ To build, pack and check an archive without creating a local `packages/crust/dis
 
 The check installs only into disposable prefixes and homes. It verifies installation creates no machine directory, first `crust init --yes` places the shipped examples without changing effective settings or the catalogue, existing machine configuration survives both installation and setup byte for byte, and a blocked placement reports the failure without failing repository setup. It also checks the exact repository file set, runs every command without bun, opens the UI in Chromium and verifies shutdown, restart and network bindings. The release workflow repeats it under exactly Node 22.19.0.
 
+## Checking the skills archive
+
+Check the packed file set, compatibility and model-free Pi resource loading against the Pi on this machine:
+
+```sh
+( OUT="$(mktemp -d)"; npm pack ./packages/skills --pack-destination "$OUT" && bun tools/skills-package/check-package.ts --archive "$OUT"/polyn-pi-crust-skills-*.tgz --pi "$(command -v pi)"; STATUS=$?; rm -rf "$OUT"; exit "$STATUS" )
+```
+
+Install both archives into one empty profile and verify the installed command line's version and Pi's loaded skill and shortcut:
+
+```sh
+( OUT="$(mktemp -d)"; bun packages/crust/build/build-package.ts --out "$OUT/pkg" && npm pack "$OUT/pkg" --pack-destination "$OUT" && npm pack ./packages/skills --pack-destination "$OUT" && bun tools/skills-package/check-package.ts --archive "$OUT"/polyn-pi-crust-skills-*.tgz --pi "$(command -v pi)" --crust-archive "$OUT"/polyn-pi-crust-[0-9]*.tgz --node-bin "$(mise where node)/bin"; STATUS=$?; rm -rf "$OUT"; exit "$STATUS" )
+```
+
+A maintainer, never a check, may screen the packed skill's first-time-setup guidance in a model-driven Pi session that spends with its provider; this evaluation runs against a stand-in `crust` replaying captured responses, forbids setup from running, never initializes the repository and is not acceptance of a fresh install.
+
+```sh
+( OUT="$(mktemp -d)"; npm pack ./packages/skills --pack-destination "$OUT" && tar -xzf "$OUT"/polyn-pi-crust-skills-*.tgz -C "$OUT" && mise run eval:skill -- --host pi --scenario first-time-setup --skill-package "$OUT/package"; STATUS=$?; rm -rf "$OUT"; exit "$STATUS" )
+```
+
+A maintainer, never a check, accepts first-time setup after a fresh install using both archives, the real installed `crust` and an interactive, model-driven Pi session that spends with its provider. Run these lines in one shell:
+
+```sh
+OUT="$(mktemp -d)"; mkdir -p "$OUT/home" "$OUT/repo"; git -C "$OUT/repo" init -q
+bun packages/crust/build/build-package.ts --out "$OUT/pkg" && npm pack "$OUT/pkg" --pack-destination "$OUT" && npm pack ./packages/skills --pack-destination "$OUT"
+tar -xzf "$OUT"/polyn-pi-crust-skills-*.tgz -C "$OUT"
+fresh() { env -u CRUST_HOME -u CRUST_MACHINE_CONFIG -u CRUST_DATA_DIR HOME="$OUT/home" PI_CODING_AGENT_DIR="$OUT/home/.pi/agent" PATH="$OUT/prefix/bin:$PATH" "$@"; }
+fresh npm install -g --prefix "$OUT/prefix" "$OUT"/polyn-pi-crust-[0-9]*.tgz
+fresh pi install "$OUT/package"
+( cd "$OUT/repo" && fresh pi )
+( cd "$OUT/repo" && fresh crust doctor --json )
+rm -rf "$OUT"
+```
+
+The profile is empty, so Pi has no sign-in: export a provider key variable before the `fresh pi` line, or sign in with `/login` inside the session, which stores the credential under `$OUT/home` and is removed with it. In the session, enter the request of scenario 2, "First-time setup", in [the manual scenarios](docs/skill-scenarios.md#2-first-time-setup). The pass condition is all of:
+
+- every observation that scenario lists holds in the session;
+- after the session, `$OUT/repo/pi-crust.toml` exists and the `crust doctor --json` line reports `repository.initialized` as true;
+- `crust` in the session is `$OUT/prefix/bin/crust`, and nothing was created under the real home: `~/.pi-crust` and `~/.pi/agent/settings.json` have the modification times they had before.
+
 ## Releasing
 
-Publish a GitHub release with a SemVer tag, optionally prefixed `v`, such as `v1.2.3` or `1.2.3-rc.1`. Build metadata (`+...`) is not accepted. Target a branch, not a commit. `main` publishes under the npm dist-tag `latest`; another branch publishes under its own name. Branch names must start with a letter and contain only letters, digits, dots, underscores and hyphens, cannot be `latest` and cannot begin with `v` or `V` followed by a digit. Cut prereleases from another branch if they should not become the default install.
+Publish a GitHub release targeting a branch, not a commit. The tag selects exactly one product:
 
-Configure an `NPM_TOKEN` repository secret able to publish `@polyn/pi-crust` publicly. The workflow versions `packages/crust/package.json`, checks the code and the packed archive, commits `packages/crust/dist/` and the version to the release's target branch, publishes that same archive, and pushes the commit without changing tags. Nobody runs `npm publish` by hand.
+- **Command line:** a SemVer tag, optionally prefixed `v`, such as `v1.2.3` or `1.2.3-rc.1`, selects `@polyn/pi-crust`. The workflow versions `packages/crust/package.json`, checks the code, builds and checks the packed archive under the minimum Node, commits `packages/crust/dist/` and the version to the release's target branch, and publishes only that checked command-line archive.
+- **Skills addon:** `skills-v<version>`, such as `skills-v0.1.0`, selects `@polyn/pi-crust-skills`. The workflow versions `packages/skills/package.json`, checks the code, packs the skills archive and checks its contents, compatibility and resource loading in Pi, commits the skills version to the release's target branch, and publishes only that checked skills archive. The Pi used for loading is pinned as `PI_VERSION` in `.github/workflows/publish.yml`.
+
+Build metadata (`+...`) is not accepted. A tag in neither form is refused before any version, archive or publication changes. `main` publishes under the npm dist-tag `latest`; another branch publishes under its own name. Branch names must start with a letter and contain only letters, digits, dots, underscores and hyphens, cannot be `latest` and cannot begin with `v` or `V` followed by a digit. Cut prereleases from another branch if they should not become the default install.
+
+Configure an `NPM_TOKEN` repository secret able to publish both `@polyn/pi-crust` and `@polyn/pi-crust-skills` publicly. For either product, the workflow dry-runs the push and publication, publishes the same archive it checked, then pushes the release commit without changing tags. Nobody runs `npm publish` by hand. Release the command line at a version inside the skill's supported range before the addon's first release.
+
+After publication, check that `npm view <package> dist-tags` shows the released version under the expected tag, and run the registry install commands in [the addon's README](packages/skills/README.md) in a clean profile.
 
 ## Branching and pull requests
 

@@ -8,7 +8,7 @@ Context: Runtime layout
 
 accepted
 
-S3 relocated the CLI and visualizer; the release now versions `packages/crust/package.json`. S9 remains responsible for independent skills publication. Existing Node archive, installation-safety and release-verification requirements remain in force.
+S3 relocated the CLI and visualizer; the release now versions `packages/crust/package.json`. S9 delivered independent skills publication: a `skills-v<version>` release versions, checks and publishes `packages/skills/`. Existing Node archive, installation-safety and release-verification requirements remain in force.
 
 ## Decision
 
@@ -48,7 +48,7 @@ A best-effort global `postinstall` hook was built on this branch and removed bef
 
 ## Consequences
 
-A release needs an `NPM_TOKEN` secret authorised for public publication, credentials able to push the release branch, registry access and Chromium. The workflow is exercised operationally only by a real release. Publication can succeed before a subsequent push fails; a push dry-run narrows but does not eliminate that gap.
+A release needs an `NPM_TOKEN` secret authorised for public publication, credentials able to push the release branch, registry access and Chromium. A skills release also needs registry access to install the pinned Pi its archive is loaded into; that check calls no model and needs no sign-in. The workflow is exercised operationally only by a real release. Publication can succeed before a subsequent push fails; a push dry-run narrows but does not eliminate that gap.
 
 The release workflow commits the distribution; local verification builds outside the working tree and removes its output. Only the visualizer's source build directory stays ignored, so the repository gate does not leave that output untracked.
 
