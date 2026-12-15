@@ -126,7 +126,7 @@ Set `CRUST_HOME=../pi-crust-wip/packages/crust` when invoking `crust` to test pi
 An agent proves its own change with scoped commands and nothing wider. The full gate — lint over every root, typecheck, coverage across the whole repository, the visualizer build and the install check — runs after the agent, so running it yourself spends minutes to learn what the gate will report anyway. That holds in both places an agent works here:
 
 - **Inside a pi-crust run.** After an Activity changes files, the run executes the `change` tasks under `[tasks.*]` in `pi-crust.toml` whose `match` selects those files, and reports a task failure back to the Activity that changed them. At delivery it runs the `deliver` tasks, which take the repository-wide pass
-- **In an interactive session.** CI runs `mise run check` on every push to `main` and every pull request against it (`.github/workflows/check.yml`), and `pr-check` runs its own repository-wide pass before a pull request is opened
+- **In an interactive session.** CI runs `mise run check` on every push to `latest` and every pull request against it (`.github/workflows/check.yml`), and `pr-check` runs its own repository-wide pass before a pull request is opened
 
 ### What an agent runs
 

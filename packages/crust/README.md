@@ -10,7 +10,7 @@ Commands execute this package's runtime. See [Install](../../docs/install.md) fo
 
 Load [the pi-crust skill](../skills/skills/pi-crust/SKILL.md) to set up, configure, launch or observe workflows. It routes each request to its task cookbook.
 
-The optional skills addon guides a developer through `crust` by intent; it does not install `crust`. Install it in Pi with the command below. [The addon's README](https://github.com/losandes/pi-crust/blob/main/packages/skills/README.md) covers Claude Code and other hosts.
+The optional skills addon guides a developer through `crust` by intent; it does not install `crust`. Install it in Pi with the command below. [The addon's README](https://github.com/losandes/pi-crust/blob/latest/packages/skills/README.md) covers Claude Code and other hosts.
 
 ```sh
 pi install npm:@polyn/pi-crust-skills

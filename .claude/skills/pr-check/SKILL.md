@@ -31,11 +31,11 @@ Prose this skill produces follows [write-from-evidence.md](../adr/conventions/wr
 scripts/check-pr.sh
 ```
 
-It compares `HEAD` against the merge base with `main`, so work committed earlier on the branch is in scope, not just what changed since the last commit. Uncommitted edits are included too, because a check that ignores them passes on a tree nobody will push.
+It compares `HEAD` against the merge base with the default branch the remote declares, so work committed earlier on the branch is in scope, not just what changed since the last commit. Uncommitted edits are included too, because a check that ignores them passes on a tree nobody will push.
 
 It runs in two passes. The **scoped** pass checks what the branch touched. The **repository-wide** pass then lints the whole repository and runs every package suite, because a scoped check cannot see a change that breaks something it never opened.
 
-Useful variants: `--base <ref>` when the PR targets something other than `main`, `--no-tests` while iterating because the suites are the slow part, `--no-wide` to skip the repository pass, and `--list` to see what would run without running it.
+Useful variants: `--base <ref>` when the PR targets something other than the default branch, `--no-tests` while iterating because the suites are the slow part, `--no-wide` to skip the repository pass, and `--list` to see what would run without running it.
 
 Exit 1 means a blocking failure, or a dirty working tree. Both stop a pull request for the same reason: what a reviewer reads must be what the checks were run against.
 
