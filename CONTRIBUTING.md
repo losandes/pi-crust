@@ -64,7 +64,15 @@ Load the skill and `/crust` command for one Pi session from the clone root:
 pi -e ./packages/skills
 ```
 
-Confirm Pi lists exactly one `pi-crust` skill. Use `/reload` after edits and run the [manual scenarios](docs/skill-scenarios.md) for changes under `packages/skills/`.
+_Confirm Pi lists exactly one `pi-crust` skill. Use `/reload` after edits and run the [manual scenarios](docs/skill-scenarios.md) for changes under `packages/skills/`._
+
+Now you can use crust inside a pi-session:
+
+```sh
+pi
+# ...
+/crust # tab through auto-completion to get to know the skill
+```
 
 ## Extending the runtime
 
