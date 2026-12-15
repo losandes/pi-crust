@@ -169,7 +169,7 @@ Publish a GitHub release targeting a branch, not a commit. Each product has its 
 - **Command line:** a SemVer tag, optionally prefixed `v`, such as `v1.2.3` or `1.2.3-rc.1`, runs `.github/workflows/publish-crust.yml` and publishes `@polyn/pi-crust`. The workflow versions `packages/crust/package.json`, builds and checks the packed archive under the minimum Node, commits `packages/crust/dist/` and the version to the release's target branch, and publishes only that checked command-line archive.
 - **Skills addon:** `skills-v<version>`, such as `skills-v0.1.0`, runs `.github/workflows/publish-skills.yml` and publishes `@polyn/pi-crust-skills`. The workflow versions `packages/skills/package.json`, packs the skills archive, checks that it holds exactly the expected files and that Pi loads the skill and `/crust` from it, commits the skills version to the release's target branch, and publishes only that checked skills archive. The Pi used for loading is pinned as `PI_VERSION` in that workflow.
 
-Build metadata (`+...`) is not accepted. A tag beginning `skills-` that is not `skills-v<version>`, any other tag that is not a SemVer version, and a release whose target is not a branch on the remote are refused before any version, archive or publication changes. `main` publishes under the npm dist-tag `latest`; another branch publishes under its own name, so do not release from a branch named `latest` or one whose name looks like a version, such as `v2`: npm refuses the latter at publication. Cut prereleases from another branch if they should not become the default install.
+Build metadata (`+...`) is not accepted. A tag beginning `skills-` that is not `skills-v<version>`, any other tag that is not a SemVer version, and a release whose target is not a branch on the remote are refused before any version, archive or publication changes. A release publishes under the npm dist-tag named after its target branch, so a release from `latest` becomes the default install. Do not release from a branch whose name looks like a version, such as `v2`: npm refuses it at publication. Cut prereleases from another branch if they should not become the default install.
 
 Neither workflow re-runs the repository check. Each first confirms that `.github/workflows/check.yml` passed on a push of the commit at the tip of the target branch, and refuses the release otherwise. Publish the release after that check has passed. If the workflow refuses, wait for the check, or land a fix and let it pass, then re-run the refused workflow from the Actions tab; it checks out the branch tip again.
 
@@ -179,11 +179,11 @@ After publication, check that `npm view <package> dist-tags` shows the released 
 
 ## Branching and pull requests
 
-`main` is always installable. Every change arrives through a short-lived branch and a pull request, including the maintainer's.
+`latest` is always installable. Every change arrives through a short-lived branch and a pull request, including the maintainer's.
 
-- Branch from `main`, named `<owner>/<topic>` — `losandes/archive-verb`.
+- Branch from `latest`, named `<owner>/<topic>` — `losandes/archive-verb`.
 - [Conventional Commits](https://www.conventionalcommits.org): `feat:`, `fix:`, `docs:`, `refactor:`, `chore:`. Present tense, imperative.
 - Keep a pull request to one concern. One that fixes a bug and tidies the surrounding file is two reviews pretending to be one.
 - Run the checks. A change is not ready while anything is red.
 - Explain **why**, in the commit body and in the description. What the diff does is already visible; what it is for is not.
-- Rebase rather than merge `main` into your branch; squash on merge, so `main` stays linear and each entry is one reviewable change.
+- Rebase rather than merge `latest` into your branch; squash on merge, so `latest` stays linear and each entry is one reviewable change.

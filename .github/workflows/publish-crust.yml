@@ -66,7 +66,7 @@ jobs:
             echo "version=$VERSION"
             echo "branch=$BRANCH"
             echo "archive=polyn-pi-crust-$VERSION.tgz"
-            echo "dist_tag=$([ "$BRANCH" = main ] && echo latest || echo "$BRANCH")"
+            echo "dist_tag=$BRANCH"
             echo "min_node=$(node -p "require('./packages/crust/package.json').engines.node.replace('>=', '')")"
           } >> "$GITHUB_OUTPUT"
 
