@@ -1,7 +1,6 @@
 {
   "name": "@polyn/pi-crust-skills",
   "version": "0.0.0",
-  "private": true,
   "description": "The portable pi-crust skill, which guides a developer through the crust command line by intent, and its Pi adapter",
   "license": "MIT",
   "keywords": ["pi-package", "agent-skills", "pi-crust"],
@@ -10,6 +9,7 @@
     "adapters/pi/extensions/",
     "!adapters/pi/extensions/**/*.test.ts"
   ],
+  "publishConfig": { "access": "public" },
   "pi": {
     "skills": ["./skills/pi-crust"],
     "extensions": ["./adapters/pi/extensions/crust/index.ts"]

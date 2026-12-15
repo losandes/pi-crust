@@ -1,0 +1,112 @@
+# Publishes @polyn/pi-crust when a release is published with a SemVer tag,
+# optionally prefixed `v`, such as `v1.2.3`. Tags beginning `skills-` belong
+# to publish-skills.yml, so this job skips them.
+name: publish crust
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  # actions: read lets the release confirm check.yml passed on its commit.
+  actions: read
+  contents: write
+
+# Both publish workflows push to the release's target branch; one at a time.
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: ${{ !startsWith(github.event.release.tag_name, 'skills-') }}
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.release.target_commitish }}
+
+      # The release does not re-run the repository check: it runs on every push
+      # to the branch in check.yml. Publish only a commit whose push to the branch
+      # passed that check; a pull request run does not count.
+      - name: Confirm the check passed on this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          SHA="$(git rev-parse HEAD)"
+          PASSED="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow check.yml --commit "$SHA" --event push --status success --json databaseId --jq length)"
+          if [ "$PASSED" = 0 ]; then
+            echo "::error::check.yml has not passed on $SHA; wait for it, or fix it, then publish the release again"; exit 1
+          fi
+
+      - uses: jdx/mise-action@v5
+
+      - name: Install dependencies
+        run: mise deps install --monorepo
+
+      # Validates the tag and the target branch, and derives the values later
+      # steps read as steps.release.outputs.<name>.
+      - name: Plan the release
+        id: release
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+          BRANCH: ${{ github.event.release.target_commitish }}
+        run: |
+          set -euo pipefail
+          VERSION="${TAG#v}"
+          if ! [[ "$VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::tag $TAG is not a SemVer version, optionally prefixed v"; exit 1
+          fi
+          if ! git ls-remote --exit-code --heads origin "refs/heads/$BRANCH" >/dev/null; then
+            echo "::error::the release must target a branch, not $BRANCH"; exit 1
+          fi
+          {
+            echo "version=$VERSION"
+            echo "branch=$BRANCH"
+            echo "archive=polyn-pi-crust-$VERSION.tgz"
+            echo "dist_tag=$([ "$BRANCH" = main ] && echo latest || echo "$BRANCH")"
+            echo "min_node=$(node -p "require('./packages/crust/package.json').engines.node.replace('>=', '')")"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Set the version from the release tag
+        run: npm --prefix packages/crust version "${{ steps.release.outputs.version }}" --no-git-tag-version --allow-same-version
+
+      # The archive check opens the bundled web UI in Chromium.
+      - name: Install Chromium for the archive check
+        working-directory: packages/visualizer
+        run: bunx playwright install --with-deps chromium
+
+      - name: Build the package
+        run: mise run build:package
+
+      - name: Pack the archive
+        run: npm pack ./packages/crust/dist --pack-destination "$RUNNER_TEMP"
+
+      - name: Check the archive under the minimum Node without bun
+        run: |
+          mise install "node@${{ steps.release.outputs.min_node }}"
+          bun packages/crust/build/check-package.ts \
+            --archive "$RUNNER_TEMP/${{ steps.release.outputs.archive }}" \
+            --node-bin "$(mise where "node@${{ steps.release.outputs.min_node }}")/bin"
+
+      - name: Commit the distribution and the version
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add --all --force -- packages/crust/dist
+          git add -- packages/crust/package.json
+          git commit -m "chore(release): ${{ steps.release.outputs.version }}"
+          git push --dry-run origin "HEAD:refs/heads/${{ steps.release.outputs.branch }}"
+
+      - name: Publish to npm
+        env:
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+          NPM_CONFIG_USERCONFIG: ${{ runner.temp }}/npmrc
+        run: |
+          printf '//registry.npmjs.org/:_authToken=${NPM_TOKEN}\n' > "$NPM_CONFIG_USERCONFIG"
+          npm publish "$RUNNER_TEMP/${{ steps.release.outputs.archive }}" --tag "${{ steps.release.outputs.dist_tag }}"
+
+      - name: Push the release commit
+        run: git push origin "HEAD:refs/heads/${{ steps.release.outputs.branch }}"

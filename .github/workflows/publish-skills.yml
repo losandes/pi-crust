@@ -1,0 +1,106 @@
+# Publishes @polyn/pi-crust-skills when a release is published with a tag
+# beginning `skills-`, such as `skills-v0.1.0`. Every other tag belongs to
+# publish-crust.yml, so this job skips it.
+name: publish skills
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  # actions: read lets the release confirm check.yml passed on its commit.
+  actions: read
+  contents: write
+
+# Both publish workflows push to the release's target branch; one at a time.
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: ${{ startsWith(github.event.release.tag_name, 'skills-') }}
+    runs-on: ubuntu-latest
+    env:
+      # The Pi the skills archive is loaded into before it is published.
+      PI_VERSION: 1.4.0
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.release.target_commitish }}
+
+      # The release does not re-run the repository check: it runs on every push
+      # to the branch in check.yml. Publish only a commit whose push to the branch
+      # passed that check; a pull request run does not count.
+      - name: Confirm the check passed on this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          SHA="$(git rev-parse HEAD)"
+          PASSED="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow check.yml --commit "$SHA" --event push --status success --json databaseId --jq length)"
+          if [ "$PASSED" = 0 ]; then
+            echo "::error::check.yml has not passed on $SHA; wait for it, or fix it, then publish the release again"; exit 1
+          fi
+
+      - uses: jdx/mise-action@v5
+
+      - name: Install dependencies
+        run: mise deps install --monorepo
+
+      # Validates the tag and the target branch, and derives the values later
+      # steps read as steps.release.outputs.<name>.
+      - name: Plan the release
+        id: release
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+          BRANCH: ${{ github.event.release.target_commitish }}
+        run: |
+          set -euo pipefail
+          VERSION="${TAG#skills-v}"
+          if ! [[ "$VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::tag $TAG is not skills-v followed by a SemVer version"; exit 1
+          fi
+          if ! git ls-remote --exit-code --heads origin "refs/heads/$BRANCH" >/dev/null; then
+            echo "::error::the release must target a branch, not $BRANCH"; exit 1
+          fi
+          {
+            echo "version=$VERSION"
+            echo "branch=$BRANCH"
+            echo "archive=polyn-pi-crust-skills-$VERSION.tgz"
+            echo "dist_tag=$([ "$BRANCH" = main ] && echo latest || echo "$BRANCH")"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Set the version from the release tag
+        run: npm --prefix packages/skills version "${{ steps.release.outputs.version }}" --no-git-tag-version --allow-same-version
+
+      - name: Pack the archive
+        run: npm pack ./packages/skills --pack-destination "$RUNNER_TEMP"
+
+      - name: Install the pinned Pi
+        run: npm install --prefix "$RUNNER_TEMP/pi" "@earendil-works/pi-coding-agent@$PI_VERSION"
+
+      # Compares the archive's files with packages/skills/packed-files.txt and
+      # confirms Pi loads exactly the skill and /crust from it.
+      - name: Check the archive
+        run: packages/skills/build/check-archive.sh "$RUNNER_TEMP/${{ steps.release.outputs.archive }}" "$RUNNER_TEMP/pi/node_modules/.bin/pi"
+
+      - name: Commit the version
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- packages/skills/package.json
+          git commit -m "chore(release): skills ${{ steps.release.outputs.version }}"
+          git push --dry-run origin "HEAD:refs/heads/${{ steps.release.outputs.branch }}"
+
+      - name: Publish to npm
+        env:
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+          NPM_CONFIG_USERCONFIG: ${{ runner.temp }}/npmrc
+        run: |
+          printf '//registry.npmjs.org/:_authToken=${NPM_TOKEN}\n' > "$NPM_CONFIG_USERCONFIG"
+          npm publish "$RUNNER_TEMP/${{ steps.release.outputs.archive }}" --tag "${{ steps.release.outputs.dist_tag }}"
+
+      - name: Push the release commit
+        run: git push origin "HEAD:refs/heads/${{ steps.release.outputs.branch }}"
