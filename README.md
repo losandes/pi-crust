@@ -18,6 +18,8 @@ cd ../<repo>-<topic>
 crust ship-outcome --import https://github.com/<owner>/<repo>/issues/<number>
 ```
 
+## Getting Started
+
 Install with Node 22.19.0 or later (bun is not required):
 
 ```sh
