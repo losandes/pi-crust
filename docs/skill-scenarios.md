@@ -11,7 +11,7 @@ Scenario 3 starts a real run. It spends with a model provider, and its last Acti
 ## Before you start
 
 - `crust --version` prints a version inside `crustCompatibility.cli` in `<pi-crust>/packages/skills/package.json`
-- No other copy of the skill is installed; see [Switching over from the old personal copy](../CONTRIBUTING.md#switching-over-from-the-old-personal-copy)
+- No other copy of the skill is loaded, so Pi lists exactly one `pi-crust` skill; see [Loading the pi-crust skill from your clone](../CONTRIBUTING.md#loading-the-pi-crust-skill-from-your-clone). A copy installed with `pi install` counts: remove it with `pi remove <path>` while testing another tree
 - Work in a scratch Git repository, not in the pi-crust clone. For scenario 3 it needs a remote you may push a branch to, and a topic branch checked out
 - Start Pi there with `pi -e <pi-crust>/packages/skills`, except in scenario 1
 

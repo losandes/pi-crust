@@ -84,30 +84,30 @@ Records and skills outrank the code around them. Matching the file you are editi
 - Do not bulk-rewrite working code to comply. Migrate what you are already touching for another reason.
 - If you notice a conflict you are not fixing, say so rather than propagating it silently.
 
-## One clone, one truth
+## One clone, one runner
 
-There is exactly one working copy of pi-crust per machine: the linked `crust` command runs from it, and a Pi session loads the user skill from its `packages/skills/`. Two checkouts of one branch merge against each other with no remote involved, and the loser is whichever one you forgot about.
+There is exactly one clone of pi-crust per machine, and work is edited there. The linked `crust` command and the Pi skill run from a separate worktree of that clone, the runner, set up as [CONTRIBUTING.md](CONTRIBUTING.md#running-your-clone-as-crust) describes. Edit in the clone, never in the runner. A second clone merges against the first with no remote involved, and the loser is whichever one you forgot about.
 
 Before the first edit of a task, confirm where you are with `git rev-parse --show-toplevel`. Two trees with identical filenames is the shape of an edit that looks successful and lands nowhere.
 
 ## Editing while runs are in flight
 
-A linked clone executes its working source directly; [CONTRIBUTING.md](CONTRIBUTING.md#running-your-clone-as-crust) describes `bun link` and `CRUST_HOME`. Edits to `packages/crust/src/`, including `packages/crust/src/prompts/`, affect every process started from this clone after the write, including the next Activity of an in-flight run. Repository setup is documented in [Install](docs/install.md).
+The linked `crust` executes the runner's working source directly, so an edit in the clone does not reach a run. Once the runner is advanced to include it, an edit to `packages/crust/src/`, including `packages/crust/src/prompts/`, affects every process started from the runner, including the next Activity of a run still in flight. The developer advances the runner, with `git pull --ff-only origin latest` in it, when no run is in flight. Repository setup is documented in [Install](docs/install.md).
 
 A process already running keeps the modules it imported at startup. Re-run it to exercise a runtime fix; the run that wrote the fix still uses its earlier imports.
 
-Two more things reach back here while a run is live, beyond the runtime code every Activity already resolves out of this clone:
+Two more things reach a live run through the runner:
 
-- `packages/visualizer/` — the `observe` recipe runs the web app out of this repository, so an edit restarts the dev server and the API underneath a UI somebody is watching.
-- Running `bun link` from a worktree's `packages/crust` repoints the `crust` on the PATH, so every `crust` command started afterwards in every repository on the machine runs that worktree's runtime. Use `CRUST_HOME` to run a worktree instead.
+- `packages/visualizer/` — the `observe` recipe runs the web app out of the runner, so advancing the runner restarts the dev server and the API underneath a UI somebody is watching.
+- Running `bun link` from the clone's `packages/crust`, or any tree's other than the runner's, repoints the `crust` on the PATH, so every `crust` command started afterwards in every repository on the machine runs that tree's runtime.
 
-If either would disturb an in-flight run and the work cannot wait, use a worktree and point `CRUST_HOME` at its CLI package directory:
+To run the clone's edits before they reach the runner, set `CRUST_HOME` to the clone's CLI package directory when invoking `crust`:
 
 ```sh
-git worktree add ../pi-crust-wip -b <topic>
+CRUST_HOME=<clone>/packages/crust crust <command>
 ```
 
-Set `CRUST_HOME=../pi-crust-wip/packages/crust` when invoking `crust` to test pi-crust's worktree. `CRUST_HOME` names the CLI package directory, not the checkout root. A worktree of an ordinary target repository uses the installed `crust` without additional setup.
+`CRUST_HOME` names the CLI package directory, not the checkout root. Give an absolute path: a relative one resolves from the directory `crust` starts in. A worktree of an ordinary target repository uses the installed `crust` without additional setup.
 
 ## Never destroy a user's data
 

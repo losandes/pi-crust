@@ -26,7 +26,7 @@ Install with Node 22.19.0 or later (bun is not required):
 npm install -g @polyn/pi-crust
 ```
 
-Cloning, `bun install` and `bun link` are the [contributor's path](https://github.com/losandes/pi-crust/blob/latest/CONTRIBUTING.md#running-your-clone-as-crust). Agents run through pi, which must be on your `PATH` (or named by `PI_PATH`).
+Cloning and linking `crust` from a runner worktree is the [contributor's path](https://github.com/losandes/pi-crust/blob/latest/CONTRIBUTING.md#running-your-clone-as-crust). Agents run through pi, which must be on your `PATH` (or named by `PI_PATH`).
 
 The optional skills addon guides a developer through `crust` by intent; it does not install `crust`. Install it in Pi with the command below. [The addon's README](https://github.com/losandes/pi-crust/blob/latest/packages/skills/README.md) covers Claude Code and other hosts.
 
