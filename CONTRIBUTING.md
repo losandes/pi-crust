@@ -122,17 +122,19 @@ The check installs only into disposable prefixes and homes. It verifies installa
 
 ## Checking the skills archive
 
-Check the packed file set, compatibility and model-free Pi resource loading against the Pi on this machine:
+`packages/skills/build/check-archive.sh` checks a packed skills archive: its files must equal `packages/skills/packed-files.txt`, and a Pi with an empty scratch profile must load exactly the `pi-crust` skill and `/crust` from it. It calls no model, and the skills release runs it against a pinned Pi. Run it against your own Pi before tagging a release:
 
 ```sh
-( OUT="$(mktemp -d)"; npm pack ./packages/skills --pack-destination "$OUT" && bun tools/skills-package/check-package.ts --archive "$OUT"/polyn-pi-crust-skills-*.tgz --pi "$(command -v pi)"; STATUS=$?; rm -rf "$OUT"; exit "$STATUS" )
+( OUT="$(mktemp -d)"; npm pack ./packages/skills --pack-destination "$OUT" && packages/skills/build/check-archive.sh "$OUT"/polyn-pi-crust-skills-*.tgz "$(command -v pi)"; STATUS=$?; rm -rf "$OUT"; exit "$STATUS" )
 ```
 
-Install both archives into one empty profile and verify the installed command line's version and Pi's loaded skill and shortcut:
+When you add, rename or remove a file the archive ships, regenerate the list and commit it with the change:
 
 ```sh
-( OUT="$(mktemp -d)"; bun packages/crust/build/build-package.ts --out "$OUT/pkg" && npm pack "$OUT/pkg" --pack-destination "$OUT" && npm pack ./packages/skills --pack-destination "$OUT" && bun tools/skills-package/check-package.ts --archive "$OUT"/polyn-pi-crust-skills-*.tgz --pi "$(command -v pi)" --crust-archive "$OUT"/polyn-pi-crust-[0-9]*.tgz --node-bin "$(mise where node)/bin"; STATUS=$?; rm -rf "$OUT"; exit "$STATUS" )
+npm pack ./packages/skills --dry-run --json | jq -r '.[0].files[].path' | LC_ALL=C sort > packages/skills/packed-files.txt
 ```
+
+`tools/cross-package/skill-cli-compatibility.test.ts` runs with the rest of the suite. It fails when `crustCompatibility` in `packages/skills/package.json` and the table in `SKILL.md` disagree, or when this repository's command line falls outside that range.
 
 A maintainer, never a check, may screen the packed skill's first-time-setup guidance in a model-driven Pi session that spends with its provider; this evaluation runs against a stand-in `crust` replaying captured responses, forbids setup from running, never initializes the repository and is not acceptance of a fresh install.
 
@@ -162,14 +164,16 @@ The profile is empty, so Pi has no sign-in: export a provider key variable befor
 
 ## Releasing
 
-Publish a GitHub release targeting a branch, not a commit. The tag selects exactly one product:
+Publish a GitHub release targeting a branch, not a commit. Each product has its own workflow, and the tag selects which one runs; the other skips:
 
-- **Command line:** a SemVer tag, optionally prefixed `v`, such as `v1.2.3` or `1.2.3-rc.1`, selects `@polyn/pi-crust`. The workflow versions `packages/crust/package.json`, checks the code, builds and checks the packed archive under the minimum Node, commits `packages/crust/dist/` and the version to the release's target branch, and publishes only that checked command-line archive.
-- **Skills addon:** `skills-v<version>`, such as `skills-v0.1.0`, selects `@polyn/pi-crust-skills`. The workflow versions `packages/skills/package.json`, checks the code, packs the skills archive and checks its contents, compatibility and resource loading in Pi, commits the skills version to the release's target branch, and publishes only that checked skills archive. The Pi used for loading is pinned as `PI_VERSION` in `.github/workflows/publish.yml`.
+- **Command line:** a SemVer tag, optionally prefixed `v`, such as `v1.2.3` or `1.2.3-rc.1`, runs `.github/workflows/publish-crust.yml` and publishes `@polyn/pi-crust`. The workflow versions `packages/crust/package.json`, builds and checks the packed archive under the minimum Node, commits `packages/crust/dist/` and the version to the release's target branch, and publishes only that checked command-line archive.
+- **Skills addon:** `skills-v<version>`, such as `skills-v0.1.0`, runs `.github/workflows/publish-skills.yml` and publishes `@polyn/pi-crust-skills`. The workflow versions `packages/skills/package.json`, packs the skills archive, checks that it holds exactly the expected files and that Pi loads the skill and `/crust` from it, commits the skills version to the release's target branch, and publishes only that checked skills archive. The Pi used for loading is pinned as `PI_VERSION` in that workflow.
 
-Build metadata (`+...`) is not accepted. A tag in neither form is refused before any version, archive or publication changes. `main` publishes under the npm dist-tag `latest`; another branch publishes under its own name. Branch names must start with a letter and contain only letters, digits, dots, underscores and hyphens, cannot be `latest` and cannot begin with `v` or `V` followed by a digit. Cut prereleases from another branch if they should not become the default install.
+Build metadata (`+...`) is not accepted. A tag beginning `skills-` that is not `skills-v<version>`, any other tag that is not a SemVer version, and a release whose target is not a branch on the remote are refused before any version, archive or publication changes. `main` publishes under the npm dist-tag `latest`; another branch publishes under its own name, so do not release from a branch named `latest` or one whose name looks like a version, such as `v2`: npm refuses the latter at publication. Cut prereleases from another branch if they should not become the default install.
 
-Configure an `NPM_TOKEN` repository secret able to publish both `@polyn/pi-crust` and `@polyn/pi-crust-skills` publicly. For either product, the workflow dry-runs the push and publication, publishes the same archive it checked, then pushes the release commit without changing tags. Nobody runs `npm publish` by hand. Release the command line at a version inside the skill's supported range before the addon's first release.
+Neither workflow re-runs the repository check. Each first confirms that `.github/workflows/check.yml` passed on a push of the commit at the tip of the target branch, and refuses the release otherwise. Publish the release after that check has passed. If the workflow refuses, wait for the check, or land a fix and let it pass, then re-run the refused workflow from the Actions tab; it checks out the branch tip again.
+
+Configure an `NPM_TOKEN` repository secret able to publish both `@polyn/pi-crust` and `@polyn/pi-crust-skills` publicly. For either product, the workflow dry-runs the push, publishes the same archive it checked, then pushes the release commit without changing tags. Nobody runs `npm publish` by hand. Release the command line at a version inside the skill's supported range before the addon's first release.
 
 After publication, check that `npm view <package> dist-tags` shows the released version under the expected tag, and run the registry install commands in [the addon's README](packages/skills/README.md) in a clean profile.
 
