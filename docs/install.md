@@ -6,12 +6,7 @@ Install with Node 22.19.0 or later; no bun or clone is needed:
 npm install -g @polyn/pi-crust
 ```
 
-Contributors instead clone pi-crust and run these commands from its root, with bun's global bin directory on their PATH (see [Running your clone as `crust`](../CONTRIBUTING.md#running-your-clone-as-crust)):
-
-```bash
-bun install
-( cd packages/crust && bun link )
-```
+Contributors instead clone pi-crust and link `crust` from a runner worktree, as [Running your clone as `crust`](../CONTRIBUTING.md#running-your-clone-as-crust) describes.
 
 Set a repository up from its Git root:
 

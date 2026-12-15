@@ -7,7 +7,7 @@ Edit in your clone and link `crust` from a separate runner worktree. The linked 
 Install [mise](https://mise.jdx.dev) and [Pi](https://pi.dev). Put `pi` on your `PATH` or set `PI_PATH`. For GitHub delivery, install the [GitHub CLI](https://cli.github.com) and run `gh auth login`.
 
 ```sh
-# Clone the respository and install dependencies
+# Clone the repository and install dependencies
 git clone https://github.com/losandes/pi-crust.git
 cd pi-crust
 mise trust mise.toml
