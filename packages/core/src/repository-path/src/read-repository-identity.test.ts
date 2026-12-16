@@ -20,7 +20,7 @@ for (const repository of [false, true]) {
     [
       'given a scratch directory',
       `when reading identity with repository=${repository}`,
-      'it should tolerate absent origin and missing cwd',
+      'it should report no origin, the real directory and a local owner',
     ].join(', '),
     () => {
       // given
@@ -29,20 +29,10 @@ for (const repository of [false, true]) {
         if (repository) expect(spawnSync('git', ['init', root]).status).toBe(0)
         // when
         const identity = readRepositoryIdentity(root)
-        const missing = readRepositoryIdentity(join(root, 'missing'))
-        const invalid = readRepositoryIdentity(`${root}\0`)
         // then
         expect(identity).toEqual({
           originUrl: undefined,
           primaryClone: realpathSync(root),
-        })
-        expect(missing).toEqual({
-          originUrl: undefined,
-          primaryClone: resolve(root, 'missing'),
-        })
-        expect(invalid).toEqual({
-          originUrl: undefined,
-          primaryClone: `${root}\0`,
         })
         expect(repositoryPathAt(root)[0]).toBe('local')
       } finally {
@@ -51,6 +41,54 @@ for (const repository of [false, true]) {
     },
   )
 }
+test.skipIf(SKIP_INTEGRATION)(
+  [
+    'given a directory that does not exist',
+    'when reading its identity',
+    'it should report no origin and use the absolute path as the primary clone',
+  ].join(', '),
+  () => {
+    // given
+    const root = mkdtempSync(join(tmpdir(), 'repository-identity-'))
+    const missing = join(root, 'missing')
+    try {
+      // when
+      const identity = readRepositoryIdentity(missing)
+      // then
+      expect(identity).toEqual({
+        originUrl: undefined,
+        primaryClone: resolve(missing),
+      })
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  },
+)
+
+test.skipIf(SKIP_INTEGRATION)(
+  [
+    'given a path containing a NUL byte',
+    'when reading its identity',
+    'it should report no origin and keep the path as given as the primary clone',
+  ].join(', '),
+  () => {
+    // given
+    const root = mkdtempSync(join(tmpdir(), 'repository-identity-'))
+    const invalid = `${root}\0`
+    try {
+      // when
+      const identity = readRepositoryIdentity(invalid)
+      // then
+      expect(identity).toEqual({
+        originUrl: undefined,
+        primaryClone: invalid,
+      })
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  },
+)
+
 test.skipIf(SKIP_INTEGRATION)(
   [
     'given a fork and linked worktree reached through a symlink',
