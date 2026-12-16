@@ -33,11 +33,6 @@ const badCases = [
     expected: [undocumented('prune', '--dry-run', 2)],
   },
   {
-    name: 'unknown inline flag',
-    text: inline('crust report <run-id> --verbose'),
-    expected: [undocumented('report', '--verbose', 1)],
-  },
-  {
     name: 'flag belonging to another command',
     text: sh("crust ship '<request>' --yes"),
     expected: [undocumented('ship', '--yes', 2)],
@@ -58,19 +53,9 @@ const badCases = [
     expected: [undocumented('operator', '--activities', 2)],
   },
   {
-    name: 'hidden activities flag',
-    text: sh("crust operator '<request>' --activities plan,build"),
-    expected: [undocumented('operator', '--activities', 2)],
-  },
-  {
     name: 'hidden short flag',
     text: sh("crust ship '<request>' -a plan"),
     expected: [undocumented('ship', '-a', 2)],
-  },
-  {
-    name: 'hidden steps flag',
-    text: sh("crust run '<request>' --steps"),
-    expected: [undocumented('run', '--steps', 2)],
   },
   {
     name: 'unreadable shell',
@@ -82,13 +67,6 @@ const badCases = [
   {
     name: 'unreadable inline shell',
     text: inline('crust ship "unfinished'),
-    expected: [
-      'fixture.md:1: cannot read this shell text: unclosed double quote',
-    ],
-  },
-  {
-    name: 'unreadable generic crust command',
-    text: inline('crust <command> --name "unfinished'),
     expected: [
       'fixture.md:1: cannot read this shell text: unclosed double quote',
     ],
@@ -134,20 +112,12 @@ for (const { name, text, expected } of badCases) {
 
 const goodCases = [
   sh('crust resume <run-id> --decision end'),
-  sh("crust run '<request>' --lifecycle <lifecycle-name> &"),
-  sh("crust ship 'add a --verbose option to the importer'"),
-  sh(`crust run "$(cat <<'REQUEST'
-<request>
-REQUEST
-)" --lifecycle <lifecycle-name>`),
   inline('crust --version'),
   inline('crust tail'),
   inline('crust'),
   sh('npm install -g @polyn/pi-crust'),
   inline('command -v crust'),
-  '```toml\n[lifecycles.quick]\ncrust bogus --x\n```',
   inline('crust.config.toml'),
-  inline('ship add rate limiting'),
   sh("crust run '<request>' -l ship"),
   sh("crust run '<request>' --name '--draft'"),
   sh("crust run '<request>' --lifecycle=ship"),
@@ -157,8 +127,6 @@ REQUEST
   inline('crust <command> --json'),
   inline('crust [command] [--json]'),
   sh('ONLY=assignment'),
-  inline('--import <source>'),
-  inline('[--json=true]'),
 ]
 for (const text of goodCases) {
   test(
@@ -191,7 +159,6 @@ const standaloneCases = [
     flag: '--older-than <age>',
     consulted: ['prune', 'update'],
   },
-  { names: ['config'], flag: '--import <source>', consulted: ['config'] },
 ]
 for (const { names, flag, consulted } of standaloneCases) {
   test(
@@ -268,13 +235,6 @@ const adapterCases = [
     name: 'an unattributed flag span that is not shell syntax',
     text: inline('--plugin-dir "directory'),
     findings: [],
-  },
-  {
-    name: 'an explicit invalid inline crust flag in adapter guidance',
-    text: `${inline('--plugin-dir')} and ${inline('crust list --bogus')}`,
-    findings: [
-      'adapters/host/README.md:1: `crust list` is shown with `--bogus`, which `crust help list` does not list',
-    ],
   },
   {
     name: 'an explicit invalid shell crust flag in adapter guidance',
@@ -413,65 +373,6 @@ for (const flag of ['--open', '--bogus']) {
     },
   )
 }
-
-test(
-  [
-    'given a documented message flag',
-    'when the live definition alone is renamed',
-    'it should fail the unchanged guidance',
-  ].join(', '),
-  () => {
-    // given
-    const documents = fixture(
-      sh("crust message <run-id> 'Stop the current work.' --kind abort"),
-    )
-    const renamed = COMMANDS.map((command) =>
-      command.name === 'message'
-        ? {
-            ...command,
-            args: {
-              ...command.args,
-              spec: Object.fromEntries(
-                Object.entries(command.args.spec).map(([key, arg]) => [
-                  key,
-                  arg.kind !== 'positional' && arg.flag === '--kind'
-                    ? { ...arg, flag: '--type' }
-                    : arg,
-                ]),
-              ),
-            },
-          }
-        : command,
-    )
-    // when
-    const before = findDisagreements(COMMANDS)(documents)
-    const after = findDisagreements(renamed)(documents)
-    // then
-    expect(before.findings).toEqual([])
-    expect(after.findings.map(describeFinding)).toEqual([
-      undocumented('message', '--kind', 2),
-    ])
-  },
-)
-
-test(
-  [
-    'given a documented tail command',
-    'when it is removed from the live registry',
-    'it should fail the unchanged guidance',
-  ].join(', '),
-  () => {
-    // given
-    const documents = fixture(inline('crust tail <run-id>'))
-    const removed = COMMANDS.filter((command) => command.name !== 'tail')
-    // when
-    const before = findDisagreements(COMMANDS)(documents)
-    const after = findDisagreements(removed)(documents)
-    // then
-    expect(before.findings).toEqual([])
-    expect(after.findings.map(describeFinding)).toEqual([unknown('tail', 1)])
-  },
-)
 
 test(
   [

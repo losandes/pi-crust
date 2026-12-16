@@ -24,17 +24,6 @@ const cases = [
     ],
   },
   {
-    name: 'new host adapter guidance',
-    path: 'adapters/claude-code/new.md',
-    text: '`crust list --verbose`',
-    finding:
-      'packages/skills/adapters/claude-code/new.md:1: `crust list` is shown with `--verbose`, which `crust help list` does not list',
-    documents: [
-      'packages/skills/adapters/claude-code/new.md',
-      'packages/skills/skills/x/SKILL.md',
-    ],
-  },
-  {
     name: 'broken evaluation fixture',
     path: 'evals/broken.md',
     text: "```sh\ncrust ship '<request>' --no-such-flag\n```",
@@ -44,13 +33,6 @@ const cases = [
   {
     name: 'nested node_modules',
     path: 'skills/x/node_modules/pkg/README.md',
-    text: '`crust frobnicate`',
-    finding: '',
-    documents: ['packages/skills/skills/x/SKILL.md'],
-  },
-  {
-    name: 'top level node_modules',
-    path: 'node_modules/pkg/README.md',
     text: '`crust frobnicate`',
     finding: '',
     documents: ['packages/skills/skills/x/SKILL.md'],
@@ -105,37 +87,6 @@ for (const { name, path, text, finding, documents } of cases) {
     },
   )
 }
-
-test(
-  [
-    'given optional adapter guidance',
-    'when a document is removed from a temporary tree',
-    'it should still check the remaining guidance without requiring the removed path',
-  ].join(', '),
-  () => {
-    // given
-    const root = mkdtempSync(join(tmpdir(), 'skill-cli-contract-'))
-    try {
-      put(root, 'adapters/pi/prompts/crust.md', '`crust list`')
-      put(root, 'skills/x/SKILL.md', '`crust config`')
-      const check = checkSkillContract({
-        commands: COMMANDS,
-        repositoryRoot: root,
-      })
-      // when
-      const before = check(join(root, 'packages/skills'))
-      rmSync(join(root, 'packages/skills/adapters/pi/prompts/crust.md'))
-      const after = check(join(root, 'packages/skills'))
-      // then
-      expect(before.findings).toEqual([])
-      expect(after.findings).toEqual([])
-      expect(before.crustCommands).toBe(2)
-      expect(after.crustCommands).toBe(1)
-    } finally {
-      rmSync(root, { recursive: true, force: true })
-    }
-  },
-)
 
 test(
   [

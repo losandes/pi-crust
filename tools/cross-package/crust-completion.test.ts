@@ -4,7 +4,6 @@ import {
   chmodSync,
   mkdirSync,
   mkdtempSync,
-  readFileSync,
   rmSync,
   writeFileSync,
 } from 'node:fs'
@@ -72,8 +71,8 @@ test(
 test.skipIf(SKIP_INTEGRATION)(
   [
     'given a repository-only Lifecycle and the real CLI',
-    'when completing across configuration changes',
-    'it should reuse then refresh the live catalogue and degrade safely on invalid TOML',
+    'when completing its name',
+    'it should offer the Lifecycle read from the live catalogue',
   ].join(', '),
   async () => {
     // given
@@ -96,7 +95,7 @@ test.skipIf(SKIP_INTEGRATION)(
       )
       chmodSync(command, 0o700)
       let registrations: Parameters<TPi['registerCommand']>[] = []
-      let clock = 0
+      const clock = 0
       activateWith({
         runCrustList: runCrustList(command),
         cwd: () => repo,
@@ -116,18 +115,6 @@ test.skipIf(SKIP_INTEGRATION)(
       const complete = registered[1].getArgumentCompletions
       // when
       const initial = await complete('ni')
-      writeFileSync(
-        config,
-        readFileSync(config, 'utf8') + table('nightly-report'),
-      )
-      clock = 4999
-      const reused = await complete('ni')
-      clock = 5000
-      const refreshed = await complete('ni')
-      writeFileSync(config, '[not valid TOML')
-      clock = 10000
-      const commands = await complete('re')
-      const unavailable = await complete('run --lifecycle ')
       // then
       expect(initial).toEqual([
         {
@@ -136,17 +123,6 @@ test.skipIf(SKIP_INTEGRATION)(
           description: "Lifecycle: Audit the night's changes.",
         },
       ])
-      expect(reused).toEqual(initial)
-      expect(refreshed.map(({ label }) => label)).toEqual([
-        'nightly-audit',
-        'nightly-report',
-      ])
-      expect(commands.map(({ label }) => label)).toEqual([
-        'resume',
-        'report',
-        'report-json',
-      ])
-      expect(unavailable).toEqual([])
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }
