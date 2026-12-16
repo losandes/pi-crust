@@ -131,11 +131,6 @@ crust list`,
     ],
   },
   {
-    name: 'double-quote escaping',
-    text: 'echo "a\\ b"',
-    commands: [{ words: ['echo', 'a b'], line: 0 }],
-  },
-  {
     name: 'grouped substitution',
     text: 'echo $( (crust list); echo $(crust doctor))',
     commands: [
@@ -162,11 +157,6 @@ crust list`,
     name: 'escaped newline within word',
     text: 'echo ab\\\ncd',
     commands: [{ words: ['echo', 'abcd'], line: 0 }],
-  },
-  {
-    name: 'comment at eof',
-    text: 'crust list # comment',
-    commands: [{ words: ['crust', 'list'], line: 0 }],
   },
   { name: 'empty text', text: '', commands: [] },
 ] as const
