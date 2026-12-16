@@ -42,7 +42,8 @@ Judge the change in `changed_files` against this repository's ratified conventio
 2. If `previous_envelope` carries `disputes`, answer each one before you rule. Check the evidence it cites. Then either withdraw the finding, or restate it with **new** evidence. Repeating a disputed finding with the same evidence ends the loop and sends it to the developer — the harness counts that, not you.
 3. The blocking automated checks have already run — their output is in `previous_envelope`. Read it. Do not re-run them.
 4. Rule on each applicable repository convention, with a `file:line` for every finding.
-5. Write the review to `{{output_document}}`, then emit your `Report` JSON.
+5. Rule on the change's tests as your instructions direct: behaviour the change introduces or alters that no test states, and tests the change adds that restate a behaviour another test already states. Record in `facts` which existing tests you read to decide each.
+6. Write the review to `{{output_document}}`, then emit your `Report` JSON.
 
 ## Report
 
