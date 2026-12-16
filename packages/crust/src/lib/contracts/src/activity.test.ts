@@ -20,7 +20,7 @@ for (const { name, schema } of [
 ]) {
   test(
     [
-      `given #112 requirement 1.2.8, the ${name} config schema`,
+      `given the ${name} config schema`,
       'when a file contains a provider-specific thinking level outside the CLI list',
       'it should preserve that string rather than restrict config to CLI thinking levels',
     ].join(', '),
@@ -196,6 +196,33 @@ test(
     expect(PLANNER_NAMES).toEqual(['operator', 'triage'])
   },
 )
+
+for (const { name, planners } of [
+  { name: 'triage', planners: [{ name: 'operator' }] },
+  {
+    name: 'custom',
+    planners: [{ name: 'operator' }, { name: 'triage' }, { name: 'custom' }],
+  },
+]) {
+  test(
+    [
+      `given Planner entries ${JSON.stringify(planners)}`,
+      'when checking the configured Planners',
+      `it should return one fault naming ${name}`,
+    ].join(', '),
+    () => {
+      // given
+      const given = planners
+
+      // when
+      const actual = plannerFaults(given)
+
+      // then
+      expect(actual).toHaveLength(1)
+      expect(actual[0]).toContain(`'${name}'`)
+    },
+  )
+}
 
 test(
   [

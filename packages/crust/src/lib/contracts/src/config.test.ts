@@ -4,7 +4,7 @@ import { crustConfigSchema, DEFAULT_POLL_MS, taskTriggerFaults } from './config'
 for (const poll_ms of [0, -5, 2.5]) {
   test(
     [
-      `given @SC19 a polling interval of ${poll_ms}`,
+      `given a polling interval of ${poll_ms}`,
       'when parsing configuration',
       'it should reject non-positive or non-integer intervals',
     ].join(', '),
@@ -75,9 +75,9 @@ test(
 
 test(
   [
-    'given #277 SC2 no lane settings',
+    'given no lane settings',
     'when parsing configuration',
-    'it should default both lane colours to empty strings',
+    'it should define every lane and give each an empty colour',
   ].join(', '),
   () => {
     // given
@@ -95,7 +95,7 @@ test(
 for (const color of ['', 'not-a-theme-role', '#123456']) {
   test(
     [
-      `given #277 SC2 a lane colour ${JSON.stringify(color)}`,
+      `given a lane colour ${JSON.stringify(color)}`,
       'when parsing configuration',
       'it should accept any string without colour validation',
     ].join(', '),
@@ -113,7 +113,7 @@ for (const color of ['', 'not-a-theme-role', '#123456']) {
 for (const engineer of [{ colour: 'red' }, { color: 42 }]) {
   test(
     [
-      `given #277 SC2 an invalid lane ${JSON.stringify(engineer)}`,
+      `given an invalid lane ${JSON.stringify(engineer)}`,
       'when parsing configuration',
       'it should reject unknown fields and non-string colours',
     ].join(', '),

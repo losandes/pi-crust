@@ -1,6 +1,52 @@
 import { expect, test } from 'bun:test'
 import type { TChangeSet } from './changes'
-import { baseRefLabel, changeSetEmpty, isRange } from './changes'
+import { baseRefLabel, changeCapture, changeSetEmpty, isRange } from './changes'
+
+for (const { name, params, expected } of [
+  {
+    name: 'only a base',
+    params: { base: 'main' },
+    expected: {
+      base: 'main',
+      namedBy: '',
+      maxDiffLines: 2000,
+      includeUntracked: true,
+    },
+  },
+  {
+    name: 'caller-supplied capture settings',
+    params: {
+      base: 'release',
+      namedBy: 'flag',
+      maxDiffLines: 50,
+      includeUntracked: false,
+    },
+    expected: {
+      base: 'release',
+      namedBy: 'flag',
+      maxDiffLines: 50,
+      includeUntracked: false,
+    },
+  },
+]) {
+  test(
+    [
+      `given ${name}`,
+      'when preparing change capture',
+      'it should use the base and default only omitted settings',
+    ].join(', '),
+    () => {
+      // given
+      const given = params
+
+      // when
+      const actual = changeCapture(given)
+
+      // then
+      expect(actual).toEqual(expected)
+    },
+  )
+}
 
 test(
   [
@@ -85,8 +131,11 @@ test(
     'it should say so is not a range',
   ].join(', '),
   () => {
-    // given, when
-    const actual = isRange('HEAD~1')
+    // given
+    const spec = 'HEAD~1'
+
+    // when
+    const actual = isRange(spec)
 
     // then
     expect(actual).toBe(false)

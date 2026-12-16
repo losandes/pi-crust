@@ -37,6 +37,153 @@ const later: TTreeWarning = { ...uncommitted, note: 'a later refusal' }
 
 test(
   [
+    'given all seven warning kinds',
+    'when explaining them',
+    'it should give each kind a distinct non-empty explanation',
+  ].join(', '),
+  () => {
+    // given
+    const kinds = [
+      'unexpected',
+      'overstep',
+      'refusal',
+      'uncommitted',
+      'recovered',
+      'outside_workspace',
+      'unverified',
+    ] as const
+
+    // when
+    const actual = kinds.map(warningExplanation)
+
+    // then
+    expect(actual.every((explanation) => explanation.trim().length > 0)).toBe(
+      true,
+    )
+    expect(new Set(actual).size).toBe(kinds.length)
+  },
+)
+
+test(
+  [
+    'given two outside-workspace warnings and an attribution warning',
+    'when rendering warnings',
+    'it should group outside-workspace claims separately with their total and every path',
+  ].join(', '),
+  () => {
+    // given
+    const warnings: readonly TTreeWarning[] = [
+      unexpected,
+      { ...unexpected, kind: 'outside_workspace', paths: ['../one.ts'] },
+      {
+        ...unexpected,
+        kind: 'outside_workspace',
+        paths: ['../two.ts', '../three.ts'],
+      },
+    ]
+
+    // when
+    const actual = renderWarnings(warnings)
+    const headline = actual.findIndex((line) =>
+      line.includes('outside the workspace'),
+    )
+    const group = actual.slice(headline)
+
+    // then
+    expect(headline).toBeGreaterThan(-1)
+    expect(actual[headline]).toMatch(/^3\b/)
+    expect(actual[0]).toMatch(/\b1\b/)
+    expect(group).toContain('    - ../one.ts')
+    expect(group).toContain('    - ../two.ts')
+    expect(group).toContain('    - ../three.ts')
+    expect(group).not.toContain('    - src/add.ts')
+  },
+)
+
+test(
+  [
+    'given a payload with an unknown warning kind',
+    'when reading a traced warning',
+    'it should return undefined',
+  ].join(', '),
+  () => {
+    // given
+    const payload = { kind: 'unknown' }
+
+    // when
+    const actual = warningFromPayload(payload)
+
+    // then
+    expect(actual).toBeUndefined()
+  },
+)
+
+for (const { name, fields, expected } of [
+  {
+    name: 'missing fields',
+    fields: {},
+    expected: {
+      activities: [],
+      activityRunIds: [],
+      stage: '',
+      paths: [],
+      note: '',
+    },
+  },
+  {
+    name: 'mistyped fields',
+    fields: {
+      activities: 'build',
+      activity_run_ids: 7,
+      stage: false,
+      paths: {},
+      note: 42,
+    },
+    expected: {
+      activities: [],
+      activityRunIds: [],
+      stage: '',
+      paths: [],
+      note: '',
+    },
+  },
+  {
+    name: 'lists containing strings and non-strings',
+    fields: {
+      activities: ['build', 1],
+      activity_run_ids: [false, 'build-run'],
+      paths: ['src/a.ts', undefined],
+    },
+    expected: {
+      activities: ['build'],
+      activityRunIds: ['build-run'],
+      stage: '',
+      paths: ['src/a.ts'],
+      note: '',
+    },
+  },
+]) {
+  test(
+    [
+      `given a warning payload with ${name}`,
+      'when reading a traced warning',
+      'it should default invalid fields and retain only strings in lists',
+    ].join(', '),
+    () => {
+      // given
+      const payload = { kind: 'unexpected', ...fields }
+
+      // when
+      const actual = warningFromPayload(payload)
+
+      // then
+      expect(actual).toEqual({ kind: 'unexpected', ...expected })
+    },
+  )
+}
+
+test(
+  [
     'given overlapping unmatched paths in standing warnings',
     'when rendering the run summary',
     'it should report the distinct count and explain how to match them',
@@ -130,10 +277,6 @@ test(
     // then
     expect(parsed).toEqual(recovered)
     expect(actual).toEqual([])
-    expect(warningExplanation('recovered')).not.toBe(
-      warningExplanation('uncommitted'),
-    )
-    expect(warningExplanation('recovered')).not.toBe('')
   },
 )
 
