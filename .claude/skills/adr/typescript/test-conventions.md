@@ -34,7 +34,7 @@ When a change alters a behavior a test already states, change that test: add a c
 
 A test's name and comments describe the behavior. They do not carry identifiers that belong to the work that wrote the test, such as an acceptance criterion's number, a scenario tag, a plan's requirement number, a ticket number or a run identifier. Those identifiers mean something only while that work is in progress, and the test outlives it.
 
-Assert on the facts the subject is responsible for, not on wording chosen for a person to read. Assert exact text only when the text is a contract that another program parses or a user types.
+Assert on the facts the subject is responsible for, not on wording chosen for a person to read. Assert exact text only when the text is itself a requirement: output another program parses, a command a user types, or wording the request specifies.
 
 ## File name conventions
 
