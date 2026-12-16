@@ -65,7 +65,7 @@ for (const wal of [false, true]) {
     [
       `given a closed ${wal ? 'WAL' : 'ordinary'} database`,
       'when reopened read-only',
-      'it should read its committed rows and refuse missing files',
+      'it should read its committed rows and refuse a write',
     ].join(', '),
     () => {
       // given
@@ -95,15 +95,33 @@ for (const wal of [false, true]) {
         } finally {
           reader.close()
         }
-        expect(() =>
-          openDatabase(join(dir, 'missing.db'), { readonly: true }),
-        ).toThrow()
       } finally {
         rmSync(dir, { recursive: true, force: true })
       }
     },
   )
 }
+
+test(
+  [
+    'given a path with no database file',
+    'when opening it read-only',
+    'it should refuse to open it',
+  ].join(', '),
+  () => {
+    // given
+    const dir = mkdtempSync(join(tmpdir(), 'crust-sqlite-'))
+    const path = join(dir, 'missing.db')
+    try {
+      // when
+      const open = () => openDatabase(path, { readonly: true })
+      // then
+      expect(open).toThrow()
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  },
+)
 
 for (const throws of [false, true]) {
   test(

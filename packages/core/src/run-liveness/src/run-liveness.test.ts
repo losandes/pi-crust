@@ -26,23 +26,50 @@ for (const [name, rows, result] of [
     },
   )
 }
-for (const code of ['ESRCH', 'EPERM', 'other', undefined]) {
+for (const [name, probe, alive] of [
+  [
+    'throwing an error with code ESRCH',
+    () => {
+      throw { code: 'ESRCH' }
+    },
+    false,
+  ],
+  [
+    'throwing an error with code EPERM',
+    () => {
+      throw { code: 'EPERM' }
+    },
+    true,
+  ],
+  [
+    'throwing an error with another code',
+    () => {
+      throw { code: 'other' }
+    },
+    true,
+  ],
+  [
+    'throwing an error with no code',
+    () => {
+      throw { code: undefined }
+    },
+    true,
+  ],
+  ['returning without throwing', () => undefined, true],
+] as const) {
   test(
     [
-      `given a probe throwing ${code}`,
-      'when a pid is probed',
-      'it should declare death only for ESRCH',
+      `given a probe ${name}`,
+      'when checking whether a process is alive',
+      `it should report the process as ${alive ? 'alive' : 'dead'}`,
     ].join(', '),
     () => {
       // given
-      const probe = () => {
-        throw { code }
-      }
+      const pid = 42
       // when
-      const actual = pidAlive(probe)(42)
+      const actual = pidAlive(probe)(pid)
       // then
-      expect(actual).toBe(code !== 'ESRCH')
-      expect(pidAlive(() => undefined)(42)).toBe(true)
+      expect(actual).toBe(alive)
     },
   )
 }

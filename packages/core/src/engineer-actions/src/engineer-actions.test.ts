@@ -48,13 +48,32 @@ for (const initial of ['missing directory', 'existing file']) {
         expect(written).toEqual({ status: 'ok', data: path })
         expect(actual).toEqual(pending)
         expect(existsSync(path)).toBe(false)
-        expect(takePendingEngineerAction(dir)).toBeUndefined()
       } finally {
         rmSync(root, { recursive: true, force: true })
       }
     },
   )
 }
+
+test(
+  [
+    'given a session directory with no pending action file',
+    'when taking the pending action',
+    'it should return no action',
+  ].join(', '),
+  () => {
+    // given
+    const dir = mkdtempSync(join(tmpdir(), 'engineer-action-'))
+    try {
+      // when
+      const actual = takePendingEngineerAction(dir)
+      // then
+      expect(actual).toBeUndefined()
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  },
+)
 
 test(
   [
@@ -198,9 +217,22 @@ for (const { name, stoppedAt, actions, keep } of freshnessCases) {
       const actual = freshEngineerAction(pending, { stoppedAt, actions })
       // then
       expect(actual).toEqual(keep ? pending : undefined)
-      expect(
-        freshEngineerAction(undefined, { stoppedAt, actions }),
-      ).toBeUndefined()
     },
   )
 }
+
+test(
+  [
+    'given no pending action, no stop time and no recorded actions',
+    'when checking freshness',
+    'it should keep nothing',
+  ].join(', '),
+  () => {
+    // given
+    const recorded = { stoppedAt: undefined, actions: [] }
+    // when
+    const actual = freshEngineerAction(undefined, recorded)
+    // then
+    expect(actual).toBeUndefined()
+  },
+)
