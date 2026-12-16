@@ -112,6 +112,7 @@ test(
 
 for (const { label, reason, extra } of [
   { label: 'unknown', reason: 'unknown-label', extra: {} },
+  { label: 'plan.md', reason: 'unknown-label', extra: {} },
   { label: 'code-review', reason: 'annotating', extra: {} },
   { label: 'build', reason: 'no-document', extra: {} },
   { label: 'plan', reason: 'chain-activity', extra: { chain: ['plan'] } },

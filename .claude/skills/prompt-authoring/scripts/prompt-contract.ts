@@ -208,12 +208,11 @@ const collectTestFiles = (root: string): readonly string[] => {
 }
 
 /**
- * Everything the test suite asserts about prompt text, as one string.
+ * Everything the test suite says about prompt text, as one string.
  *
- * `request-capture.test.ts` and `gh-pull-request/prompt-content.test.ts` read
- * prompt files and assert on their contents, so a section those tests name is
- * part of the contract rather than a heading somebody liked. Searching the
- * corpus is how this script tells one from the other.
+ * A test that reads a prompt file and names one of its sections makes that
+ * section part of the contract rather than a heading somebody liked.
+ * Searching the corpus is how this script tells one from the other.
  */
 const testCorpus = (root: string): string =>
   collectTestFiles(root)
