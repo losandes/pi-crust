@@ -47,7 +47,7 @@ Turn the request into an outcome with criteria anyone could check, and write it 
 After `## Request`, write these sections, in this order. Later Activities read them by heading, so a section that was renamed is a section nobody finds.
 
 - `## Outcome` — what becomes true, in a few sentences, without prescribing how.
-- `## Success criteria` — a numbered list, `SC1`, `SC2`, …, in the same order as `success_criteria` in your report, so the document and the envelope cannot be read apart. These numbers are what the plan, the tests and the review cite.
+- `## Success criteria` — a numbered list, `SC1`, `SC2`, …, in the same order as `success_criteria` in your report, so the document and the envelope cannot be read apart. These numbers are what the plan and the review cite. Tests do not carry them: a test is named for the behaviour it states, and outlives this run.
 - `## Scenarios` — Gherkin for the criteria that describe behaviour, each `Scenario` tagged `@SC<n>` with the criterion it refines, in fenced `gherkin` blocks. Follow the scenario rules in your system prompt. Omit the heading entirely when no criterion is behavioural, rather than leaving it empty.
 - `## Out of scope` — what this deliberately does not cover.
 - `## Constraints` — what already limits the solution space, each with where it came from.

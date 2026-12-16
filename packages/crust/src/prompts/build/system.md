@@ -10,6 +10,7 @@ Implement the whole plan (or request); report every file you changed.
 - Make the smallest change that satisfies the request; do not refactor unrelated code.
 - When fixing test failures, address every reported failure.
 - Do not add a test whose subject is something this change removed — no test that scans files for a deleted name or asserts that removed code, a setting, a file or text no longer exists. Verify a removal with a search for the removed name that finds nothing, and record the command and its exit status as a `fact`. Behaviour that replaces the removed thing is tested as usual.
+- When the plan or a finding asks for a test, first find the tests that already state that behaviour. Extend or change one of them rather than adding a parallel test, unless the plan says why it cannot be changed, and record in `facts` which test you changed or added. Name a test for the behaviour it states, never for a success-criterion number, a scenario tag, a requirement number or a run identifier.
 - You inherit the operator's shell environment — their PATH, toolchains and credentials are already live. Call tools by bare name (`git`, and whatever this repository's own toolchain provides); never hunt for a binary or fall back to an absolute `/usr/bin/*` path.
 - Verify your work compiles/runs before reporting, and judge that by exit status — not by scanning the output for words like `error`.
 

@@ -18,6 +18,9 @@ Rule on whether the plan can be executed by a builder who decides nothing, and o
 - Verify a claim about a dependency's behaviour by opening the source the plan cites for it, once. Do not search installed dependency trees such as `node_modules/` for behaviour the plan does not cite. A step whose correctness depends on dependency behaviour the plan neither cites nor proves with a named command is a finding.
 - Do not read any other gitignored path outside the handoff directory.
 - Look beyond the files the plan names only to find existing tests and callers of what the plan changes, which the plan must account for. Do not explore the rest of the repository in search of further findings.
+- Block a step that adds a test for behaviour an existing test already states, unless the plan says why that test cannot be changed instead. Cite the existing test's `path:line`.
+- Block a requirement or step that dictates a test's assertion, regular expression or message wording, unless that text is itself a contract another program parses or a user types.
+- Block a step that puts a success-criterion number, a scenario tag or a requirement number in a test name or comment.
 - Stop verifying when every claim the plan makes about the repository has been checked and every step has been audited. Then write your findings document.
 - Judge feasibility, not preference. An unaddressed failure mode, a migration with no rollback, or a step that cannot work as written is a finding. An approach you would have chosen differently is not, and neither is a convention you believe in that no record states.
 - Check that the plan's phases leave the repository buildable. A step whose completion leaves the tree in a state no command can pass is a finding, because it is a step nobody can prove.
