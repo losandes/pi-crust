@@ -100,17 +100,23 @@ const unresolved = [
     provisional_answer: '   ',
   },
 ]
+const questionEnvelope = { ...build, unresolved }
 
 for (const { name, envelope, expected } of [
   {
     name: 'a context envelope with unresolved questions',
-    envelope: { ...build, unresolved },
+    envelope: questionEnvelope,
     expected: unresolved,
   },
   { name: 'no envelope', envelope: undefined, expected: [] },
   {
     name: 'an envelope without context fields',
-    envelope: { status: 'success' as const, summary: 'done' },
+    envelope: {
+      status: 'success' as const,
+      summary: 'done',
+      artifacts: [],
+      notes_for_next_agent: '',
+    },
     expected: [],
   },
 ]) {
@@ -136,7 +142,7 @@ for (const { name, envelope, expected } of [
 for (const { name, envelope, expected } of [
   {
     name: 'consequential questions with a provisional answer and a whitespace-only answer',
-    envelope: { ...build, unresolved },
+    envelope: questionEnvelope,
     expected: ['Which behaviour is required?'],
   },
   { name: 'no envelope', envelope: undefined, expected: [] },

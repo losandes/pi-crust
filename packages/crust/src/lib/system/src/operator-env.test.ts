@@ -12,7 +12,7 @@ test(
     const environment = { ...process.env }
 
     // when
-    const actual = operatorEnv()
+    const actual: Readonly<Record<string, string | undefined>> = operatorEnv()
 
     // then
     expect(actual).toEqual(environment)
