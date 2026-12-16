@@ -48,6 +48,16 @@ coveragePathIgnorePatterns = [
   # machine. `copyToClipboard`'s own fallback-ordering logic has no branch
   # that does not end in one of these spawns.
   "packages/crust/src/lib/terminal/src/clipboard.ts",
+  # Package entry files that only re-export names and declare types. They hold
+  # no logic for a test to exercise; the modules they re-export carry the tests.
+  "packages/core/src/engineer-actions/index.ts",
+  "packages/core/src/repository-path/index.ts",
+  "packages/core/src/run-directories/index.ts",
+  "packages/core/src/run-liveness/index.ts",
+  "packages/core/src/sqlite/index.ts",
+  "packages/core/src/testing/index.ts",
+  "packages/core/src/trace-schema/index.ts",
+  "packages/core/src/typedefs/index.ts",
 ]
 
 # Outputs for coverage reports.
