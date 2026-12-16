@@ -1,6 +1,6 @@
 import { Database } from 'bun:sqlite'
 import { expect, test } from 'bun:test'
-import { mkdirSync, mkdtempSync, rmSync, unlinkSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, renameSync, rmSync, unlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { WorkspaceRegistry } from './registry.ts'
@@ -128,29 +128,23 @@ test(
   ].join(', '),
   () => {
     // given — deciding reachability once at startup is the bug this prevents
-    const late = join(
-      mkdtempSync(join(tmpdir(), 'crust-registry-late-')),
-      'late',
-    )
-    const dbPath = join(late, '.pi-crust', 'data', 'crust.db')
-    const registry = new WorkspaceRegistry([
-      { label: 'late', dbPath, root: late },
-    ])
-    expect(registry.sessions()).toEqual([])
+    const late = tree('late', [['dddd1111', '2026-10-06T09:00:00Z']])
+    const pendingPath = `${late.dbPath}.pending`
+    renameSync(late.dbPath, pendingPath)
+    const registry = new WorkspaceRegistry([late])
+    try {
+      expect(registry.sessions()).toEqual([])
 
-    // when — the tree's first run creates the trace
-    const created = tree('late', [['dddd1111', '2026-10-06T09:00:00Z']])
-    const live = new WorkspaceRegistry([
-      { label: 'late', dbPath: created.dbPath, root: created.root },
-    ])
+      // when — the tree's first run creates the trace
+      renameSync(pendingPath, late.dbPath)
+      const actual = registry.sessions()
 
-    // then
-    expect(live.sessions().map((session) => session.run_id)).toEqual([
-      'dddd1111',
-    ])
-    registry.close()
-    live.close()
-    rmSync(late, { recursive: true, force: true })
+      // then
+      expect(actual.map((session) => session.run_id)).toEqual(['dddd1111'])
+    } finally {
+      registry.close()
+      rmSync(join(late.root, '..'), { recursive: true, force: true })
+    }
   },
 )
 

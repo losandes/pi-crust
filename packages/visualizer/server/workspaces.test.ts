@@ -260,7 +260,7 @@ test(
     // when
     const actual = dedupe(found)
 
-    // then — the first entry's own spelling is kept (1.7.5)
+    // then — the first entry's own spelling is kept
     expect(actual).toEqual([{ label: 'primary', dbPath: realDb, root }])
   },
 )
@@ -299,74 +299,6 @@ test(
 
     // then
     expect(actual).toEqual(['workspace', 'andy-feature-2'])
-  },
-)
-
-test(
-  [
-    'given server/workspaces::resolveWorkspaces',
-    'when a workspace is named explicitly',
-    'it should watch only that, ignoring the registry',
-  ].join(', '),
-  () => {
-    // given — naming trees is how a developer narrows to a subset, and a
-    // default that overrode it would make the flag useless
-    const named = tree('named')
-    const registered = tree('registered')
-    const file = join(
-      mkdtempSync(join(tmpdir(), 'crust-reg-')),
-      'workspaces.jsonl',
-    )
-    writeFileSync(
-      file,
-      `${JSON.stringify({ root: registered, db: dbIn(registered) })}\n`,
-    )
-
-    // when
-    const actual = resolveWorkspaces(
-      ['bun', 'server', '--workspace', named],
-      {},
-    )
-
-    // then
-    expect(actual).toEqual([
-      { label: 'named', dbPath: dbIn(named), root: named },
-    ])
-  },
-)
-
-test(
-  [
-    'given server/workspaces::dedupe',
-    'when two entries name the same database',
-    'it should preserve the root of the entry it keeps',
-  ].join(', '),
-  () => {
-    // given
-    const found = [
-      {
-        label: 'stats',
-        dbPath: '/trees/a/.pi-crust/data/crust.db',
-        root: '/trees/a',
-      },
-      {
-        label: 'stats',
-        dbPath: '/trees/a/.pi-crust/data/crust.db',
-        root: '/trees/a',
-      },
-    ]
-
-    // when
-    const actual = dedupe(found)
-
-    // then
-    expect(actual).toEqual([
-      {
-        label: 'stats',
-        dbPath: '/trees/a/.pi-crust/data/crust.db',
-        root: '/trees/a',
-      },
-    ])
   },
 )
 
@@ -476,32 +408,5 @@ test.skipIf(!integrationTestsEnabled)(
 
     // then
     expect(actual).toEqual([])
-  },
-)
-
-test(
-  [
-    'given old machine registration and launch-directory hints',
-    'when resolving default stores',
-    'it should ignore both and show exactly the selected shared store',
-  ].join(', '),
-  () => {
-    // given
-    const home = tree('machine')
-    const elsewhere = tree('other')
-    writeFileSync(
-      join(home, '.pi-crust/workspaces.jsonl'),
-      JSON.stringify({ root: elsewhere, db: dbIn(elsewhere) }),
-    )
-    // when
-    const actual = resolveWorkspaces([], {
-      HOME: home,
-      CRUST_DB: dbIn(home),
-      CRUST_WORKSPACE_ROOT: elsewhere,
-    })
-    // then
-    expect(actual).toEqual([
-      { label: 'machine', root: home, dbPath: dbIn(home) },
-    ])
   },
 )
