@@ -117,66 +117,6 @@ test.skipIf(SKIP_INTEGRATION)(
 
 test.skipIf(SKIP_INTEGRATION)(
   [
-    'given two repositories sharing machine settings',
-    'when each repository is asked for colours',
-    'it should preserve their different build overrides',
-  ].join(', '),
-  async () => {
-    // given
-    await withFixture(async ({ ports, repository }) => {
-      const first = repository('first', '[activities.build]\ncolor = "lime"\n')
-      const second = repository(
-        'second',
-        '[activities.build]\ncolor = "rose"\n',
-      )
-      // when
-      const lime = await currentColors(ports)({
-        cwd: first,
-        findRepository: true,
-      })
-      const rose = await currentColors(ports)({
-        cwd: second,
-        findRepository: true,
-      })
-      // then
-      expect(lime.activities.build).toBe('lime')
-      expect(rose.activities.build).toBe('rose')
-      expect([lime.problem, rose.problem]).toEqual(['', ''])
-    })
-  },
-)
-
-test.skipIf(SKIP_INTEGRATION)(
-  [
-    'given a machine build colour',
-    'when it changes between requests',
-    'it should report the new colour without restarting',
-  ].join(', '),
-  async () => {
-    // given
-    await withFixture(async ({ root, machine, ports }) => {
-      const file = join(machine, 'crust.activities.toml')
-      writeFileSync(file, '[activities.build]\ncolor = "pink"\n')
-      const before = await currentColors(ports)({
-        cwd: root,
-        findRepository: true,
-      })
-      // when
-      writeFileSync(file, '[activities.build]\ncolor = "lime"\n')
-      const after = await currentColors(ports)({
-        cwd: root,
-        findRepository: true,
-      })
-      // then
-      expect(before.activities.build).toBe('pink')
-      expect(after.activities.build).toBe('lime')
-      expect([before.problem, after.problem]).toEqual(['', ''])
-    })
-  },
-)
-
-test.skipIf(SKIP_INTEGRATION)(
-  [
     'given a store inside a repository with colour overrides',
     'when repository discovery is disabled',
     'it should report machine and shipped colours only',

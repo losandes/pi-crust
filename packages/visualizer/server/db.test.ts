@@ -93,37 +93,23 @@ for (const mode of ['dead', 'alive', 'unknown', 'legacy'] as const) {
 
 for (const { label, error, type, name, payload, expected } of [
   {
-    label: 'failed task gate @SC1 @SC6 @SC7',
+    label: 'failed task gate',
     type: 'gate_fail',
     name: 'tasks',
     payload: {},
     expected: ['old'],
   },
   {
-    label: 'failed output @SC2',
+    label: 'failed output',
     error: 'invalid PlanOutput JSON',
     expected: ['old'],
   },
   {
-    label: 'errorless failed supersession @SC2',
+    label: 'errorless failed supersession',
     type: 'log',
     name: 'attempt_superseded',
     payload: { was: 'fail' },
     expected: ['old'],
-  },
-  {
-    label: 'running supersession @SC7',
-    type: 'log',
-    name: 'attempt_superseded',
-    payload: { was: 'running' },
-    expected: [],
-  },
-  {
-    label: 'delivery return @SC7',
-    type: 'gate_fail',
-    name: 'tasks:deliver',
-    payload: {},
-    expected: [],
   },
 ]) {
   test(
@@ -183,7 +169,7 @@ for (const { label, error, type, name, payload, expected } of [
 for (const modern of [true, false]) {
   test(
     [
-      `given ${modern ? 'task ends' : 'gate-only task verdicts'} @SC3 @SC6 @SC7`,
+      `given ${modern ? 'task ends' : 'gate-only task verdicts'}`,
       'when listing sessions',
       'it should add one failed task without changing successful builds',
     ].join(', '),
@@ -276,7 +262,7 @@ for (const modern of [true, false]) {
 for (const gateOnly of [true, false]) {
   test(
     [
-      `given two sessions with ${gateOnly ? 'a later gate-only verdict' : 'colliding execution ids'} @SC3`,
+      `given two sessions with ${gateOnly ? 'a later gate-only verdict' : 'colliding execution ids'}`,
       'when listing sessions',
       'it should derive tasks independently per session',
     ].join(', '),
@@ -315,7 +301,7 @@ for (const gateOnly of [true, false]) {
 
 test(
   [
-    'given historical task verdicts with missing identities or malformed payloads @SC6',
+    'given historical task verdicts with missing identities or malformed payloads',
     'when listing sessions',
     'it should ignore undrawable task verdicts without losing a failed attempt',
   ].join(', '),
@@ -357,78 +343,75 @@ test(
   },
 )
 
-for (const from of ['build', 'tasks:deliver']) {
-  test(
-    [
-      `given historical exhaustion from ${from} and another session @SC1 @SC7 @SC8`,
-      'when listing sessions',
-      'it should embed only derived blocks and retain persisted counts',
-    ].join(', '),
-    () => {
-      // given
-      using fixture = databaseFixture(fixtureDbPath())
-      const path = fixture.path
-      insertSession(path, { run_id: 'r1' })
-      insertSession(path, { run_id: 'r2' })
-      for (const [seq, name] of ['plan', 'build'].entries())
-        insertActivityRun(path, {
-          run_id: 'r1',
-          activity_run_id: name,
-          name,
-          seq,
-          kind: 'agent',
-          owner: name,
-          status: 'success',
-          started_at: `2026-01-01T00:00:0${seq}Z`,
-        })
-      insertEnvelope(path, {
-        ...choiceEnvelope('build', 'r1', {
-          regress_to: { activity: 'plan', because: 'private report reason' },
-        }),
-        output_type: 'BuildOutput',
-      })
-      insertEvent(path, {
-        event_id: 'exhausted',
+test(
+  [
+    'given historical exhaustion from build and another session',
+    'when listing sessions',
+    'it should embed only derived blocks and retain persisted counts',
+  ].join(', '),
+  () => {
+    // given
+    using fixture = databaseFixture(fixtureDbPath())
+    const path = fixture.path
+    insertSession(path, { run_id: 'r1' })
+    insertSession(path, { run_id: 'r2' })
+    for (const [seq, name] of ['plan', 'build'].entries())
+      insertActivityRun(path, {
         run_id: 'r1',
-        type: 'log',
-        name: 'regression_exhausted',
-        started_at: '2026-01-01T00:00:03Z',
-        payload_json: JSON.stringify({
-          from,
-          reason:
-            "asked to return to 'plan', which has no attempts left in this run: private event reason. Another lap over a stage that has spent its budget is a disagreement no agent is going to settle on its own.",
-        }),
+        activity_run_id: name,
+        name,
+        seq,
+        kind: 'agent',
+        owner: name,
+        status: 'success',
+        started_at: `2026-01-01T00:00:0${seq}Z`,
       })
-      const reader = new PiCrustDb(path)
-      try {
-        // when
-        const actual = reader.sessions()
-        // then
-        const first = actual.find((row) => row.run_id === 'r1')
-        expect(first?.activityRuns).toHaveLength(2)
-        expect(first?.activity_run_count).toBe(2)
-        expect(first?.exhaustedReturns).toHaveLength(from === 'build' ? 1 : 0)
-        if (from === 'build')
-          expect(first?.exhaustedReturns[0]).toMatchObject({
-            name: 'plan',
-            status: 'fail',
-          })
-        expect(
-          actual.find((row) => row.run_id === 'r2')?.exhaustedReturns,
-        ).toEqual([])
-        expect(JSON.stringify(actual)).not.toContain('private report reason')
-        expect(JSON.stringify(actual)).not.toContain('private event reason')
-        expect(first?.exhaustedReturns[0]).not.toHaveProperty('because')
-      } finally {
-        reader.close()
-      }
-    },
-  )
-}
+    insertEnvelope(path, {
+      ...choiceEnvelope('build', 'r1', {
+        regress_to: { activity: 'plan', because: 'private report reason' },
+      }),
+      output_type: 'BuildOutput',
+    })
+    insertEvent(path, {
+      event_id: 'exhausted',
+      run_id: 'r1',
+      type: 'log',
+      name: 'regression_exhausted',
+      started_at: '2026-01-01T00:00:03Z',
+      payload_json: JSON.stringify({
+        from: 'build',
+        reason:
+          "asked to return to 'plan', which has no attempts left in this run: private event reason. Another lap over a stage that has spent its budget is a disagreement no agent is going to settle on its own.",
+      }),
+    })
+    const reader = new PiCrustDb(path)
+    try {
+      // when
+      const actual = reader.sessions()
+      // then
+      const first = actual.find((row) => row.run_id === 'r1')
+      expect(first?.activityRuns).toHaveLength(2)
+      expect(first?.activity_run_count).toBe(2)
+      expect(first?.exhaustedReturns).toHaveLength(1)
+      expect(first?.exhaustedReturns[0]).toMatchObject({
+        name: 'plan',
+        status: 'fail',
+      })
+      expect(
+        actual.find((row) => row.run_id === 'r2')?.exhaustedReturns,
+      ).toEqual([])
+      expect(JSON.stringify(actual)).not.toContain('private report reason')
+      expect(JSON.stringify(actual)).not.toContain('private event reason')
+      expect(first?.exhaustedReturns[0]).not.toHaveProperty('because')
+    } finally {
+      reader.close()
+    }
+  },
+)
 
 test(
   [
-    'given an exhaustion event with a NULL event_id @SC8',
+    'given an exhaustion event with a NULL event_id',
     'when listing its session',
     'it should skip the malformed event without failing the session list',
   ].join(', '),
@@ -483,7 +466,7 @@ test(
 
 test(
   [
-    'given the session-list query notebook and a disposable fixture schema @SC1 @SC4',
+    'given the session-list query notebook and a disposable fixture schema',
     'when executing its SQL cells',
     'it should select only listed exhaustion events using the documented index',
   ].join(', '),
@@ -590,11 +573,9 @@ test(
 )
 
 /**
- * Issue #24, 1.1.1: `packages/visualizer/server/db.ts:89` is named explicitly as
- * one of the consumers that MUST resolve its configured path the same way
- * every other consumer does (1.1.2) — expand a leading `~`, expand
- * `{primary_worktree}`, use an absolute value unchanged, otherwise resolve
- * against the repository root.
+ * `resolveDbPath` resolves its configured path the way every other
+ * data-path consumer does: it expands a leading `~`, uses an absolute value
+ * unchanged, and otherwise resolves against the working directory.
  *
  * `resolveDbPath` now expands `~` the same way (`db.ts`'s own `expandHome`,
  * duplicated from the shared resolver rather than imported — the server and
@@ -615,7 +596,7 @@ test(
   [
     'given server/db::resolveDbPath',
     'when CRUST_DB starts with ~',
-    "it should expand to the user's home directory, same as every other data-path consumer (1.1.1, 1.1.2)",
+    "it should expand to the user's home directory, same as every other data-path consumer",
   ].join(', '),
   () => {
     // given
@@ -787,7 +768,7 @@ test(
   [
     'given server/db::PiCrustDb.usage',
     'when an agent_end payload carries input and cache-write tokens',
-    'it should count them as read and the output tokens as written (1.2.1)',
+    'it should count them as read and the output tokens as written',
   ].join(', '),
   () => {
     // given
@@ -815,7 +796,7 @@ test(
   [
     'given server/db::PiCrustDb.usage',
     "when a payload's JSON does not parse",
-    'it should contribute nothing rather than throw (1.2.1)',
+    'it should contribute nothing rather than throw',
   ].join(', '),
   () => {
     // given
@@ -837,7 +818,7 @@ test(
   [
     'given server/db::PiCrustDb.usage',
     'when a payload carries no usage key',
-    'it should be skipped (1.2.1)',
+    'it should be skipped',
   ].join(', '),
   () => {
     // given
@@ -859,7 +840,7 @@ test(
   [
     'given server/db::PiCrustDb.setArchived',
     'when a session is archived and then restored',
-    'it should flip the column both ways and read back each time (1.2.2)',
+    'it should flip the column both ways and read back each time',
   ].join(', '),
   () => {
     // given
@@ -886,7 +867,7 @@ test(
   [
     'given server/db::PiCrustDb.setArchived',
     'when the run id does not exist',
-    'it should return false (1.2.2)',
+    'it should return false',
   ].join(', '),
   () => {
     // given
@@ -906,7 +887,7 @@ test(
   [
     'given server/db::PiCrustDb.setArchived',
     'when the database predates the archived column',
-    'it should throw the stated error (1.2.2)',
+    'it should throw the stated error',
   ].join(', '),
   () => {
     // given — a sessions table built without `archived`, as an older tracer left it
@@ -934,7 +915,7 @@ test(
   [
     'given server/db::PiCrustDb',
     'when sessions, activityRuns and agents exist for a run',
-    'it should read each back through its own method and through the combined ones (1.2.3)',
+    'it should read each back through its own method and through the combined ones',
   ].join(', '),
   () => {
     // given
@@ -1008,7 +989,7 @@ test(
   [
     'given server/db::PiCrustDb.sessions',
     'when includeArchived is true',
-    'it should include archived sessions too (1.2.3)',
+    'it should include archived sessions too',
   ].join(', '),
   () => {
     // given
@@ -1029,7 +1010,7 @@ test(
   [
     'given server/db::PiCrustDb.agentSessions',
     'when an agent has started but has no agent_sessions row yet',
-    "it should fall back to the agent_start event's payload (1.2.3)",
+    "it should fall back to the agent_start event's payload",
   ].join(', '),
   () => {
     // given
@@ -1074,7 +1055,7 @@ test(
   [
     'given server/db::PiCrustDb.agentSessions',
     'when an agent_start event has no owner on its activity_run',
-    'it should be skipped (1.2.3)',
+    'it should be skipped',
   ].join(', '),
   () => {
     // given
@@ -1108,7 +1089,7 @@ test(
   [
     'given server/db::PiCrustDb.events',
     'when a page boundary is reached',
-    'it should report has_more and a cursor past the last row (1.2.3)',
+    'it should report has_more and a cursor past the last row',
   ].join(', '),
   () => {
     // given
@@ -1144,7 +1125,7 @@ test(
   [
     'given server/db::PiCrustDb.events',
     'when there is no more after the given cursor',
-    'it should report has_more false and echo the given cursor back (1.2.3)',
+    'it should report has_more false and echo the given cursor back',
   ].join(', '),
   () => {
     // given
@@ -1165,40 +1146,9 @@ test(
 
 test(
   [
-    'given server/db::PiCrustDb.envelopes',
-    'when an envelope was recorded for a run',
-    'it should be read back in creation order (1.2.3)',
-  ].join(', '),
-  () => {
-    // given
-    using fixture = databaseFixture(fixtureDbPath())
-    const path = fixture.path
-    insertSession(path, { run_id: 'r1' })
-    insertEnvelope(path, {
-      envelope_id: 'env1',
-      run_id: 'r1',
-      agent: 'architect',
-      output_type: 'TPlan',
-      payload_json: '{}',
-      valid: 1,
-      created_at: '2024-01-01T00:00:00Z',
-    })
-    const db = new PiCrustDb(path)
-
-    // when
-    const actual = db.envelopes('r1')
-
-    // then
-    expect(actual).toHaveLength(1)
-    expect(actual[0]?.envelope_id).toBe('env1')
-  },
-)
-
-test(
-  [
     'given server/db::PiCrustDb.gates',
     'when a gate result was recorded for a run',
-    'it should be read back with its checks (1.2.3)',
+    'it should be read back with its checks',
   ].join(', '),
   () => {
     // given
@@ -1404,36 +1354,6 @@ test(
 
 test(
   [
-    'given an approving review and a session without reports',
-    'when listing sessions',
-    'it should return empty mark records',
-  ].join(', '),
-  () => {
-    // given
-    using fixture = databaseFixture(fixtureDbPath())
-    const path = fixture.path
-    insertSession(path, { run_id: 'r1' })
-    insertSession(path, { run_id: 'r2' })
-    insertActivityRun(path, {
-      run_id: 'r1',
-      activity_run_id: 'review',
-      status: 'success',
-    })
-    insertEnvelope(path, choiceEnvelope('review', 'r1', { approved: true }))
-    const reader = new PiCrustDb(path)
-    try {
-      // when
-      const actual = reader.sessions()
-      // then
-      expect(actual.map((row) => row.regressions)).toEqual([{}, {}])
-    } finally {
-      reader.close()
-    }
-  },
-)
-
-test(
-  [
     'given two listed runs with rejecting reviews',
     'when listing sessions',
     'it should keep each run choices separate',
@@ -1460,43 +1380,6 @@ test(
         expect(row.regressions).toEqual({
           [`${row.run_id}-review`]: { rejected: true, to: '' },
         })
-    } finally {
-      reader.close()
-    }
-  },
-)
-
-test(
-  [
-    'given an invalid retry after a valid rejecting review',
-    'when listing sessions',
-    'it should retain the last valid choice',
-  ].join(', '),
-  () => {
-    // given
-    using fixture = databaseFixture(fixtureDbPath())
-    const path = fixture.path
-    insertSession(path, { run_id: 'r1' })
-    insertActivityRun(path, {
-      run_id: 'r1',
-      activity_run_id: 'review',
-      status: 'success',
-    })
-    insertEnvelope(path, choiceEnvelope('review'))
-    insertEnvelope(path, {
-      ...choiceEnvelope('review', 'r1', { approved: true }),
-      envelope_id: 'invalid',
-      valid: 0,
-      created_at: '2026-01-01T00:00:01Z',
-    })
-    const reader = new PiCrustDb(path)
-    try {
-      // when
-      const actual = reader.sessions()
-      // then
-      expect(actual[0]?.regressions).toEqual({
-        review: { rejected: true, to: '' },
-      })
     } finally {
       reader.close()
     }

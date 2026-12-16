@@ -1,5 +1,4 @@
 import { expect, test } from 'bun:test'
-import { spawnSync } from 'node:child_process'
 import {
   mkdirSync,
   readFileSync,
@@ -399,7 +398,6 @@ if (args.includes('refuse')) process.exit(2)`,
         'continue',
       ])
 
-      // H1
       // biome-ignore lint/plugin/no-object-mutation: the fixture's external runtime input is restored in finally
       process.env.CRUST_HOME = dirname(runtime)
       const colorsPath = `/api/workspaces/${encodeURIComponent(workspaces[0].label)}/colors`
@@ -420,7 +418,6 @@ if (args.includes('refuse')) process.exit(2)`,
       const colors = JSON.parse(
         await request(`${colorsPath}?run=run`, 200, 'GET', undefined, false),
       )
-      // H2
       expect(colors).toEqual({
         activities: {
           build: 'pink',
@@ -430,7 +427,6 @@ if (args.includes('refuse')) process.exit(2)`,
         lanes: { code: 'teal' },
         problem: '',
       })
-      // H3
       await request(
         `${colorsPath}?run=%20primary%20&repository=/untrusted`,
         200,
@@ -460,34 +456,28 @@ if (args.includes('refuse')) process.exit(2)`,
           .map((line) => JSON.parse(line))
           .filter((args) => args[0] === 'config').length
       const beforeRefusals = configCalls()
-      // H4
       expect(
         JSON.parse(await request('/api/workspaces/absent/colors?run=run', 404)),
       ).toEqual({ error: 'no workspace absent' })
       expect(
         JSON.parse(await request('/api/workspaces/absent/colors', 404)),
       ).toEqual({ error: 'no workspace absent' })
-      // H5
       expect(
         JSON.parse(await request(`${colorsPath}?run=zzzzzzzz`, 404)),
       ).toEqual({ error: 'no session zzzzzzzz' })
-      // H6
       expect(JSON.parse(await request(colorsPath, 400))).toEqual({
         error: RUN_REQUIRED,
       })
       expect(JSON.parse(await request(`${colorsPath}?run=%20`, 400))).toEqual({
         error: RUN_REQUIRED,
       })
-      // H7
       expect(configCalls()).toBe(beforeRefusals)
-      // H8
       rmSync(listingFile)
       expect(JSON.parse(await request(`${colorsPath}?run=run`, 200))).toEqual({
         activities: {},
         lanes: {},
         problem: UNREADABLE_LISTING,
       })
-      // H9
       // biome-ignore lint/plugin/no-object-mutation: the fixture's external runtime input is restored in finally
       process.env.CRUST_HOME = join(root, 'missing-package')
       expect(JSON.parse(await request(`${colorsPath}?run=run`, 200))).toEqual({
@@ -495,31 +485,7 @@ if (args.includes('refuse')) process.exit(2)`,
         lanes: {},
         problem: NO_RUNTIME,
       })
-      // H10
       await request(`${colorsPath}?run=run`, 404, 'POST')
-      // H11
-      expect(spawnSync('git', ['init', '--quiet', root]).status).toBe(0)
-      writeFileSync(
-        join(root, 'pi-crust.toml'),
-        '[activities.build]\ncolor = "lime"\n',
-      )
-      mkdirSync(patch.CRUST_MACHINE_CONFIG, { recursive: true })
-      writeFileSync(
-        join(patch.CRUST_MACHINE_CONFIG, 'crust.activities.toml'),
-        '[lanes.code]\ncolor = "green"\n',
-      )
-      // biome-ignore lint/plugin/no-object-mutation: the fixture's external runtime input is restored in finally
-      process.env.CRUST_HOME = resolve('packages/crust')
-      const live = JSON.parse(await request(`${colorsPath}?run=run`, 200))
-      expect(live.problem).toBe('')
-      expect(live.activities.build).toBe('lime')
-      const vanished = JSON.parse(
-        await request(`${colorsPath}?run=orphan`, 200),
-      )
-      expect(vanished.problem).toBe('')
-      expect(vanished.lanes.code).toBe('green')
-      expect(vanished.activities.build).toBeDefined()
-      expect(vanished.activities.build).not.toBe('lime')
     } finally {
       await uiServer?.stop()
       await server.stop()

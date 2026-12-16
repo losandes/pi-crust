@@ -1,5 +1,5 @@
 /**
- * A temporary SQLite database carrying the real pi-crust schema (1.1.1).
+ * A temporary SQLite database carrying the real pi-crust schema.
  *
  * Named `*.test.ts` so bun's test runner skips it for coverage — it defines
  * no `test()` of its own, and `bun test`'s coverage reporter excludes test
@@ -8,7 +8,7 @@
  * decision logic to cover.
  *
  * `SCHEMA` and `MIGRATIONS` come from `@polyn/pi-crust-core/trace-schema`
- * (1.1.2) rather than being restated here, and both are applied (1.1.3) so a
+ * rather than being restated here, and both are applied so a
  * fixture database has every column a tracer's own `migrate()` would add —
  * `sessions.archived`, in particular, which `setArchived` requires and which
  * `CREATE TABLE IF NOT EXISTS` alone would never add to a table already
@@ -67,7 +67,7 @@ export interface TEventRow {
 }
 
 /**
- * Create a fresh temporary directory (1.1.5) and a crust.db inside it
+ * Create a fresh temporary directory and a crust.db inside it
  * carrying the real schema plus migrations, and return its path.
  */
 export const fixtureDbPath = (): string =>
@@ -107,14 +107,14 @@ const insert = (
   db.close()
 }
 
-/** Insert a sessions row (1.1.4), defaulting every optional column to null. */
+/** Insert a sessions row, defaulting every optional column to null. */
 export const insertSession = (dbPath: string, row: TSessionRow): void =>
   insert(dbPath, 'sessions', row)
 
-/** Insert an activity_runs row (1.1.4). */
+/** Insert an activity_runs row. */
 export const insertActivityRun = (dbPath: string, row: TActivityRunRow): void =>
   insert(dbPath, 'activity_runs', row)
 
-/** Insert an events row (1.1.4). */
+/** Insert an events row. */
 export const insertEvent = (dbPath: string, row: TEventRow): void =>
   insert(dbPath, 'events', row)

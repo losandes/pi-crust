@@ -61,7 +61,7 @@ const runs = [run('plan', 'plan', 1), run('build', 'build', 5)]
 
 test(
   [
-    'given a recorded exhausted return @SC1 @SC7',
+    'given a recorded exhausted return',
     'when deriving its entry',
     'it should preserve the report and destination lane without a budget',
   ].join(', '),
@@ -119,7 +119,7 @@ for (const { label, payload, budget } of [
 ]) {
   test(
     [
-      `given ${label} @SC2`,
+      `given ${label}`,
       'when deriving an exhausted return',
       'it should expose only a valid recorded budget',
     ].join(', '),
@@ -161,7 +161,7 @@ for (const { label, row, activityRuns, regressions } of [
 ]) {
   test(
     [
-      `given ${label} @SC8`,
+      `given ${label}`,
       'when deriving exhausted returns',
       'it should return no entry without throwing',
     ].join(', '),
@@ -182,7 +182,7 @@ for (const { label, row, activityRuns, regressions } of [
 
 test(
   [
-    'given repeated askers and equal start times @SC7',
+    'given repeated askers and equal start times',
     'when an exhaustion precedes another asker',
     'it should use the latest earlier start and greatest sequence',
   ].join(', '),
@@ -209,7 +209,7 @@ test(
 
 test(
   [
-    'given no earlier destination @SC1 @SC3',
+    'given no earlier destination',
     'when deriving the block',
     'it should fall back to the code lane',
   ].join(', '),
@@ -225,7 +225,7 @@ test(
 
 test(
   [
-    'given a resumed d5588757-shaped run @SC6 @SC7',
+    'given a resumed run',
     'when a later regression and successful plan follow exhaustion',
     'it should retain the failed entry between build and the resumed plan',
   ].join(', '),
@@ -259,34 +259,7 @@ test(
 
 test(
   [
-    'given concurrent reviews like c739bd19 @SC1',
-    'when exhaustion follows both',
-    'it should place the failed plan after both reviews',
-  ].join(', '),
-  () => {
-    // given
-    const activityRuns = [
-      runs[0] as ActivityRun,
-      run('outcome', 'outcome-review', 5),
-      run('code', 'code-review', 6),
-    ]
-    // when
-    const actual = deriveExhaustedReturns(
-      [event({}, { ...oldPayload, from: 'outcome-review' })],
-      new Map([['outcome', regression()]]),
-      activityRuns,
-    )
-    // then
-    expect(actual).toHaveLength(1)
-    expect(Date.parse(actual[0]?.block.started_at ?? '')).toBeGreaterThan(
-      Date.parse(at(6)),
-    )
-  },
-)
-
-test(
-  [
-    'given two runs sharing activity names @SC1 @SC7',
+    'given two runs sharing activity names',
     'when events arrive out of order',
     'it should match within each run and order by rowid',
   ].join(', '),

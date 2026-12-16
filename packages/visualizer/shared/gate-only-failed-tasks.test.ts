@@ -25,17 +25,17 @@ const event = (patch: Partial<Event> = {}): Event => ({
 
 for (const { label, events, expected } of [
   {
-    label: 'historical delivery failure @SC3 @SC6',
+    label: 'historical delivery failure',
     events: [event()],
     expected: [['task-verdict:g1:1', 'verify-all']],
   },
   ...['tasks', 'tasks:after', 'tasks:before'].map((name) => ({
-    label: `task gate ${name} @SC3`,
+    label: `task gate ${name}`,
     events: [event({ name })],
     expected: [['task-verdict:g1:1', 'verify-all']],
   })),
   {
-    label: 'repeated unordered verdicts @SC3 @SC6',
+    label: 'repeated unordered verdicts',
     events: [event({ rowid: 9, event_id: 'g2' }), event()],
     expected: [
       ['task-verdict:g1:1', 'verify-all'],
@@ -43,7 +43,7 @@ for (const { label, events, expected } of [
     ],
   },
   {
-    label: 'multiple failed checks @SC3',
+    label: 'multiple failed checks',
     events: [
       event({
         payload_json:
@@ -56,7 +56,7 @@ for (const { label, events, expected } of [
     ],
   },
   {
-    label: 'modern task verdict @SC3',
+    label: 'modern task verdict',
     events: [
       event({ rowid: 3, type: 'log', name: 'task_end' }),
       event({ rowid: 5 }),
@@ -64,7 +64,7 @@ for (const { label, events, expected } of [
     expected: [],
   },
   {
-    label: 'runtime upgrade mid-run @SC3',
+    label: 'runtime upgrade mid-run',
     events: [
       event({ rowid: 5 }),
       event({ rowid: 9, type: 'log', name: 'task_end' }),
@@ -73,19 +73,19 @@ for (const { label, events, expected } of [
     expected: [['task-verdict:g1:1', 'verify-all']],
   },
   {
-    label: 'non-task gate @SC7',
+    label: 'non-task gate',
     events: [event({ name: 'files_non_empty' }), event({ type: 'gate_pass' })],
     expected: [],
   },
   {
-    label: 'unprefixed task @SC3',
+    label: 'unprefixed task',
     events: [
       event({ payload_json: '{"checks":[{"ok":false,"item":"tasks"}]}' }),
     ],
     expected: [['task-verdict:g1:0', 'tasks']],
   },
   ...[null, '{not json', '{"checks":{}}', '5'].map((payload_json) => ({
-    label: `invalid payload ${payload_json} @SC6`,
+    label: `invalid payload ${payload_json}`,
     events: [event({ payload_json })],
     expected: [],
   })),
@@ -95,7 +95,7 @@ for (const { label, events, expected } of [
     { started_at: 'not a date' },
     { name: null },
   ].map((patch) => ({
-    label: `invalid event ${JSON.stringify(patch)} @SC6`,
+    label: `invalid event ${JSON.stringify(patch)}`,
     events: [event(patch)],
     expected: [],
   })),

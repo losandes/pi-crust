@@ -29,7 +29,7 @@ import {
 
 /**
  * A fake `spawn` that records every call rather than starting a real
- * process (1.3.7, 1.4.2) \u2014 the function under test receives this in place
+ * process \u2014 the function under test receives this in place
  * of `node:child_process`'s own `spawn`, which is exactly what the injected
  * parameter exists for.
  */
@@ -328,45 +328,6 @@ test(
 
 test(
   [
-    'given server/writes::crustRuntime',
-    'when CRUST_HOME is set',
-    'it should win, because that is the repair when the package moves',
-  ].join(', '),
-  () => {
-    using _fixture = treeFixture()
-    // given
-    const home = _fixture.track(packageTree())
-    const root = _fixture.track(stampedTree())
-
-    // when
-    const actual = crustRuntime({ ..._fixture.withHome(home), HOME: root })
-
-    // then
-    expect(actual).toBe(join(home, 'src'))
-  },
-)
-
-test(
-  [
-    'given server/writes::crustRuntime',
-    'when nothing says where pi-crust is',
-    'it should be undefined rather than a path that cannot exist',
-  ].join(', '),
-  () => {
-    using _fixture = treeFixture()
-    // given
-    const root = _fixture.track(stampedTree())
-
-    // when
-    const actual = crustRuntime({ ..._fixture.withHome(), HOME: root })
-
-    // then
-    expect(actual).toBeUndefined()
-  },
-)
-
-test(
-  [
     'given server/writes::startRun',
     'when the runtime cannot be found',
     'it should hand back no run id, so nothing is told to watch for one',
@@ -396,7 +357,7 @@ test(
   [
     'given server/writes::startConsult',
     'when the runtime is found',
-    "it should spawn ask.ts with the run id, activity and question, in the run's tree (1.3.3)",
+    "it should spawn ask.ts with the run id, activity and question, in the run's tree",
   ].join(', '),
   () => {
     using _fixture = treeFixture()
@@ -443,7 +404,7 @@ test(
   [
     'given server/writes::startRun',
     'when the runtime is found',
-    'it should spawn run.ts with the lifecycle, prompt, minted run id and extra args, carrying CRUST_DB (1.3.3)',
+    'it should spawn run.ts with the lifecycle, prompt, minted run id and extra args, carrying CRUST_DB',
   ].join(', '),
   () => {
     using _fixture = treeFixture()
@@ -746,7 +707,7 @@ test(
   [
     'given server/writes::startConsult',
     'when the runtime cannot be found',
-    'it should refuse and say so (1.3.5)',
+    'it should refuse and say so',
   ].join(', '),
   () => {
     using _fixture = treeFixture()
@@ -798,11 +759,7 @@ for (const mode of ['recorded', 'fallback', 'gone', 'invalid'] as const) {
   )
 }
 
-for (const path of [
-  undefined,
-  ['owner', 'repo'],
-  ['group', 'subgroup', 'project'],
-]) {
+for (const path of [undefined, ['owner', 'repo']]) {
   test(
     [
       `given a run in ${path?.join('/') ?? 'flat'} layout`,

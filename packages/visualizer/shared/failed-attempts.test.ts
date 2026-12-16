@@ -25,7 +25,7 @@ const event = (patch: Partial<Event> = {}) => ({
 
 for (const { label, runs, events, expected } of [
   {
-    label: 'task check failure @SC1 @SC5',
+    label: 'task check failure',
     runs: [run()],
     events: [event()],
     expected: [
@@ -33,7 +33,7 @@ for (const { label, runs, events, expected } of [
     ] satisfies [string, TFailedAttempt][],
   },
   {
-    label: 'after task @SC1',
+    label: 'after task',
     runs: [run()],
     events: [event({ name: 'tasks:after', payload_json: '{}' })],
     expected: [
@@ -41,7 +41,7 @@ for (const { label, runs, events, expected } of [
     ] satisfies [string, TFailedAttempt][],
   },
   ...[null, '{not json', '5', '{"checks":{}}'].map((payload_json) => ({
-    label: `missing checks ${payload_json} @SC1 @SC6`,
+    label: `missing checks ${payload_json}`,
     runs: [run()],
     events: [event({ name: 'diff_matches_claims', payload_json })],
     expected: [
@@ -49,7 +49,7 @@ for (const { label, runs, events, expected } of [
     ] satisfies [string, TFailedAttempt][],
   })),
   {
-    label: 'ordered gates @SC5',
+    label: 'ordered gates',
     runs: [run()],
     events: [event(), event({ name: 'files_non_empty' })],
     expected: [
@@ -65,55 +65,55 @@ for (const { label, runs, events, expected } of [
     ] satisfies [string, TFailedAttempt][],
   },
   {
-    label: 'failed output @SC2',
+    label: 'failed output',
     runs: [run({ error: 'plan never produced valid PlanOutput JSON' })],
     events: [],
     expected: [['a', { checks: [] }]] satisfies [string, TFailedAttempt][],
   },
   ...['', null].map((error) => ({
-    label: `no error ${error} @SC7`,
+    label: `no error ${error}`,
     runs: [run({ error })],
     events: [],
     expected: [],
   })),
   ...['tasks:deliver', 'tasks:before', '', null].map((name) => ({
-    label: `non-replacing gate ${name} @SC7 @SC6`,
+    label: `non-replacing gate ${name}`,
     runs: [run()],
     events: [event({ name })],
     expected: [],
   })),
   ...['', null, 'other'].map((activity_run_id) => ({
-    label: `unrelated id ${activity_run_id} @SC6 @SC7`,
+    label: `unrelated id ${activity_run_id}`,
     runs: [run()],
     events: [event({ activity_run_id })],
     expected: [],
   })),
   {
-    label: 'passing gate @SC7',
+    label: 'passing gate',
     runs: [run()],
     events: [event({ type: 'gate_pass' })],
     expected: [],
   },
   ...['success', 'fail'].map((status) => ({
-    label: `standing ${status} @SC7`,
+    label: `standing ${status}`,
     runs: [run({ status: status as ActivityRun['status'], error: 'error' })],
     events: [event()],
     expected: [],
   })),
   ...['{"was":"fail"}', '{"was":"fail","checks":3}'].map((payload_json) => ({
-    label: `errorless failed supersession ${payload_json} @SC2`,
+    label: `errorless failed supersession ${payload_json}`,
     runs: [run({ error: null })],
     events: [event({ type: 'log', name: 'attempt_superseded', payload_json })],
     expected: [['a', { checks: [] }]] satisfies [string, TFailedAttempt][],
   })),
   ...['{"was":"running"}', null, '{not json'].map((payload_json) => ({
-    label: `nonfailed supersession ${payload_json} @SC7`,
+    label: `nonfailed supersession ${payload_json}`,
     runs: [run()],
     events: [event({ type: 'log', name: 'attempt_superseded', payload_json })],
     expected: [],
   })),
   {
-    label: 'unrelated supersession @SC7',
+    label: 'unrelated supersession',
     runs: [run()],
     events: [
       event({

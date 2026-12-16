@@ -14,7 +14,7 @@ for (const [value, expected] of [
 ] as const) {
   test(
     [
-      `given @SC19 CRUST_POLL_MS as ${String(value)}`,
+      `given CRUST_POLL_MS as ${String(value)}`,
       'when the server reads its launch environment',
       `it should use ${expected} milliseconds`,
     ].join(', '),
