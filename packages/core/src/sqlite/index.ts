@@ -1,3 +1,5 @@
+// Re-exports and type declarations only, so bunfig.toml lists this file in
+// coveragePathIgnorePatterns. Logic belongs in ./src, beside its own tests.
 import type { SQLInputValue } from 'node:sqlite'
 
 export type TSqlParam = SQLInputValue | boolean | undefined

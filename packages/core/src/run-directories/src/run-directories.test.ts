@@ -46,7 +46,7 @@ const sql = (store: TRunStore, statements: string) => {
 for (const state of ['missing', 'no-sessions', 'unreadable'] as const) {
   test(
     [
-      `given SC3 a ${state} database`,
+      `given a ${state} database`,
       'when listing recorded run directories',
       'it should return no directories without initialising the database',
     ].join(', '),
@@ -75,7 +75,7 @@ for (const state of ['missing', 'no-sessions', 'unreadable'] as const) {
 for (const registry of ['absent', 'mixed', 'invalid'] as const) {
   test(
     [
-      `given SC1 recorded runs with an ${registry} registry`,
+      `given recorded runs with an ${registry} registry`,
       'when listing their directories',
       'it should order by run id and agree with individual resolution',
     ].join(', '),
