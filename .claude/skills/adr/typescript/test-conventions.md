@@ -26,6 +26,16 @@ To confirm a removal, search for the removed name while making the change, and d
 
 Behavior that replaces the removed thing is tested as usual. If removing an option makes the loader reject it with an error, test the rejection.
 
+## State each behavior once, named for the behavior
+
+The suite states what the system does, and a test's name reads as a requirement to someone who is not a developer. Each behavior is stated by one test, at the cheapest level that detects its regression.
+
+When a change alters a behavior a test already states, change that test: add a case, change its expectation, or replace it. Add a test only for behavior no test states. When a change leaves a test redundant, because another test or a cheaper one now states its behavior, delete it.
+
+A test's name and comments describe the behavior. They do not carry identifiers that belong to the work that wrote the test, such as an acceptance criterion's number, a scenario tag, a plan's requirement number, a ticket number or a run identifier. Those identifiers mean something only while that work is in progress, and the test outlives it.
+
+Assert on the facts the subject is responsible for, not on wording chosen for a person to read. Assert exact text only when the text is itself a requirement: output another program parses, a command a user types, or wording the request specifies.
+
 ## File name conventions
 
 Test files should be named using the following convention: `*.test.ts` or `*.test.tsx`.
