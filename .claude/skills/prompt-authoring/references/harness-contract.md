@@ -46,17 +46,26 @@ Three absences are deliberate and worth knowing before inventing a placeholder:
 - A field removed from the schema must be removed from the example too, or the agent emits something nothing reads
 - Field names, not just their presence: `regress_to`, `objective_met`, `notes_for_next_agent`, `artifacts`, `commit_message`, `status`, `summary`, and the five context lists are read by name
 
-## Sections tests assert
+## Instructions nothing checks
 
-Five suites read prompt files and assert on their contents, so a heading or sentence they name is part of the contract:
+No test asserts the wording of a prompt, and `check-prompt.sh` tracks only variables, Report fields, interface-shaped literals and sections. These instructions are depended on all the same, so a rewrite keeps what each one tells the agent:
 
-- `packages/crust/src/prompts/gh-issue-labels.test.ts` — the superseding handoff variable, heading attribution, Activity label creation and deduplication, label read-back and reporting rules, and import treatment of file-name headings
-- `packages/crust/src/prompts/request-capture.test.ts` — the `## Carry the request forward` section in `identify/user.md` and `diagnose/user.md`, required to be byte-identical in both, and the equivalent instruction in `gh-issue/user.md`
-- `packages/crust/src/prompts/gh-pull-request/prompt-content.test.ts` — the prohibition on arguing the change should be merged, the statement that the harness owns the issue link and the `## Activities` and `## Checks` sections, and the no-attribution, no-envelope-JSON, no-git-or-`gh`, read-only instructions
-- `packages/crust/src/prompts/handoff-authorization.test.ts` — the paragraph opening `## Intake` in every prompt that names `{{context_handoff_dir}}`, which authorizes reading and writing the run's handoff directory although it is gitignored and may sit outside the worktree. An agent whose own instructions forbid either stops and asks for permission without it
-- `packages/crust/src/prompts/revise-round.test.ts` — the findings-only task, preservation and scope sentences in all three revise prompts, the tester-only restrictions and escalation sentences, the Report span copied from each Activity's `user.md`, and an Intake section holding only the handoff authorization paragraph that opens `user.md`'s Intake
+- `gh-issue/user.md` and `gh-issue/system.md` — the superseding handoff variable, heading attribution, Activity label creation and deduplication, label read-back and reporting rules, and import treatment of file-name headings
+- `identify/user.md`, `diagnose/user.md` and `triage-feedback/user.md` — the `## Carry the request forward` section, kept byte-identical in all three, and the equivalent instruction in `gh-issue/user.md`
+- `gh-pull-request/system.md` and `gh-pull-request/user.md` — the prohibition on arguing the change should be merged, the statement that the harness owns the issue link and the `## Activities` and `## Checks` sections, and the no-attribution, no-envelope-JSON, no-git-or-`gh`, read-only instructions
+- Every prompt that names `{{context_handoff_dir}}` — the paragraph opening `## Intake`, which authorizes reading and writing the run's handoff directory although it is gitignored and may sit outside the worktree. An agent whose own instructions forbid either stops and asks for permission without it
+- `build/revise.md`, `test/revise.md` and `plan/revise.md` — the findings-only task, preservation and scope sentences, the tester-only restrictions and escalation sentences, the Report span copied from each Activity's `user.md`, and an Intake section holding only the handoff authorization paragraph that opens `user.md`'s Intake
 
-Run `RUN_INTEGRATION_TESTS=false CLAUDECODE=1 bunx bunt packages/crust/src/prompts --parallel | bunx buntap --agent --no-color` after any edit. A new assertion belongs with any instruction a later rewrite must not quietly drop.
+## What the prompt tests cover
+
+The suites in `packages/crust/src/prompts/` test what the harness does with the shipped prompts, not what the prompts say:
+
+- `earlier-work.test.ts` — each earlier Activity's report reaches the composed instructions, with every variable rendered
+- `revise-round.test.ts` — a revise round renders `revise.md` with the review findings and steering and without the original request, and a gate failure renders `user.md` with the gate feedback
+- `report-examples.test.ts` — a Report example parses against the envelope schema its Activity's configuration names
+- `handoff-dividers.test.ts` and `triage-feedback/prompt-content.test.ts` — a prompt names the literals the harness parses: the importer's handoff markers, and every disposition and remedy the triage schema accepts
+
+Run `RUN_INTEGRATION_TESTS=false CLAUDECODE=1 bunx bunt packages/crust/src/prompts --parallel | bunx buntap --agent --no-color` after any edit.
 
 ## The house structure
 

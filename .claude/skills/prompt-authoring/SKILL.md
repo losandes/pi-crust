@@ -5,7 +5,7 @@ description: Writes and optimizes the Activity prompts an agent executes — pac
 
 # Authoring and Optimizing an Activity Prompt
 
-A prompt in `packages/crust/src/prompts/` is executed by a model, not read by a person. It is also an interface: `render` substitutes a fixed set of `{{variables}}` into it, the harness parses the JSON the agent returns against a zod schema, and tests assert that particular sentences are still in the file. Rewriting the prose is cheap; rewriting the interface by accident is the failure this skill exists to prevent.
+A prompt in `packages/crust/src/prompts/` is executed by a model, not read by a person. It is also an interface: `render` substitutes a fixed set of `{{variables}}` into it, the harness parses the JSON the agent returns against a zod schema, and other prompts and the harness's own code depend on particular instructions staying in the file. Rewriting the prose is cheap; rewriting the interface by accident is the failure this skill exists to prevent.
 
 Shipped prompts execute from the installed package. In a linked source clone, an edit affects the next Activity that reads that prompt; see [editing while runs are in flight](../../../AGENTS.md#editing-while-runs-are-in-flight).
 
@@ -38,7 +38,7 @@ Read, before editing anything:
 | Both files of the Activity — `system.md`, `user.md`                         | What is stated once and what is split across the pair                    |
 | [references/harness-contract.md](references/harness-contract.md)            | The variables, sections, envelope fields and literals that are interface |
 | The Activity's schema in `packages/crust/src/lib/contracts/src/envelope.ts` | The exact field names the Report example must show                       |
-| Any `*.test.ts` that reads this prompt                                      | Sentences another test asserts verbatim                                  |
+| Any `*.test.ts` that reads this prompt                                      | The harness behaviour a test states about it, not its wording            |
 
 Find the tests before you start, not after the rewrite fails them:
 
@@ -62,7 +62,7 @@ The brief's instruction to remove explanation that does not change behaviour is 
 - A `{{variable}}` the harness substitutes. Renaming or dropping one is silent: `render` leaves any brace sequence it was not given alone, so the agent is handed `{{output_document}}` as text
 - A field in the ```json Report example. The agent emits what it was shown; the schema parses what it emits
 - A path, a filename, or a command. `{handoff}/identify.md`, `specs/`, `bun test` — these are what the agent reads, writes and runs
-- A sentence a test asserts, including ones required to be byte-identical across two prompts
+- An instruction [references/harness-contract.md](references/harness-contract.md) lists under "Instructions nothing checks", including ones kept byte-identical across prompts
 
 Keep the prohibitions. "Never argue the change is safe", "change nothing", "do not re-run the checks" are each a narrowing of authority; losing one widens what the agent may do without anyone deciding to.
 
@@ -80,7 +80,7 @@ With no arguments it checks prompts changed against `HEAD`; pass `--base <ref>` 
 RUN_INTEGRATION_TESTS=false CLAUDECODE=1 bunx bunt packages/crust/src/prompts --parallel | bunx buntap --agent --no-color
 ```
 
-These suites read the prompt files and assert on their text. A test that now fails is a contract this rewrite changed: restore the sentence, or change the test deliberately and say which requirement made it stale.
+These suites test what the harness does with the shipped prompts: what it renders, which Report examples its schemas parse, and which literals it reads back. They assert no prompt wording. A test that now fails is an interface this rewrite changed: restore it, or change the test deliberately and say which requirement made it stale.
 
 Prompts are markdown, so `markdown-authoring`'s checker applies to them as it does to every `.md`:
 

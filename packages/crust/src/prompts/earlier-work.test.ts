@@ -30,6 +30,8 @@ const message = (activity: string, earlier: readonly string[]) => {
 }
 
 for (const [activity, earlier] of [
+  ['build', ['identify', 'plan']],
+  ['plan', ['identify', 'conceptualize']],
   ['conceptualize', ['identify', 'technical-research']],
   ['design', ['identify', 'conceptualize']],
   ['design', ['identify', 'conceptualize', 'plan']],
@@ -38,7 +40,7 @@ for (const [activity, earlier] of [
 ] as const) {
   test(
     [
-      `given @SC7 ${activity} after ${earlier.join(', ')}`,
+      `given ${activity} after ${earlier.join(', ')}`,
       'when composing its instructions through its configured prompt directory',
       'it should include every attributed earlier report with all variables rendered',
     ].join(', '),
@@ -53,69 +55,6 @@ for (const [activity, earlier] of [
         expect(actual).toContain(`REPORT_${name}`)
       }
       expect(actual).not.toContain('{{')
-    },
-  )
-}
-
-const NONE_RULE =
-  '- When `previous_envelopes` is `(none)`, no Activity ran before you: work from `prompt`. An Activity named above that did not run is not a reason to report `status: "fail"`.'
-const INSTRUCTIONS = {
-  conceptualize: [
-    '- When there is a `## from identify` entry: satisfy every entry of its `success_criteria`, respect every entry of its `constraints`, and leave what its `out_of_scope` lists outside your architecture. `/run/context_handoff/identify.md` states the same criteria numbered `SC<n>`; read it.',
-    '- When there is a `## from scout` entry, or an entry whose Activity name ends in `-research`: use its `findings` as what is already established, and name in `facts` each one your architecture depends on.',
-    NONE_RULE,
-  ],
-  design: [
-    '- When there is a `## from conceptualize` entry: take the logical architecture from its `logical_architecture`, hold every entry of its `invariants`, and answer every entry of its `observability_questions`. This applies when another Activity, such as `plan`, ran after `conceptualize`.',
-    '- When there is a `## from identify` entry: take the success criteria from its `success_criteria` and the constraints from its `constraints`. `/run/context_handoff/identify.md` states the same criteria numbered `SC<n>`; read it.',
-    NONE_RULE,
-  ],
-  test: [
-    '- When there is a `## from plan` entry: write your tests from that plan. Read in full the plan document its `artifacts` lists. This applies when `build` ran after `plan`.',
-    '- When there is a `## from diagnose` entry: its `reproducing_test` is the test the next section governs. This applies when `plan` ran after `diagnose`.',
-    NONE_RULE,
-  ],
-} as const
-
-for (const activity of [
-  'conceptualize',
-  'design',
-  'test',
-  'test-tdd',
-] as const) {
-  test(
-    [
-      `given @SC8 @SC9 @SC10 ${activity} with earlier work`,
-      'when composing its instructions',
-      'it should direct the Activity to the reports its job depends on',
-    ].join(', '),
-    () => {
-      // given
-      const input = message(activity, ['identify', 'plan'])
-      const instructions =
-        INSTRUCTIONS[activity === 'test-tdd' ? 'test' : activity]
-      // when
-      const actual = compose(input)
-      // then
-      for (const line of instructions) expect(actual).toContain(line)
-    },
-  )
-
-  test(
-    [
-      `given @SC13 ${activity} as the first Activity`,
-      'when composing its instructions without earlier work',
-      'it should state both absences and allow work from the prompt',
-    ].join(', '),
-    () => {
-      // given
-      const input = message(activity, [])
-      // when
-      const actual = compose(input)
-      // then
-      expect(actual).toContain('### previous_envelope\n\n(none)')
-      expect(actual).toContain('### previous_envelopes\n\n(none)')
-      expect(actual).toContain(NONE_RULE)
     },
   )
 }

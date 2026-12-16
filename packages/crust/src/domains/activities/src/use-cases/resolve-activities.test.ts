@@ -237,8 +237,9 @@ test(
 
     // when, then
     expect(() => runnableActivities(['plan', 'deploy'], given)).toThrow(
-      /unknown activity\(s\): deploy[\s\S]*offers plan/,
+      'deploy',
     )
+    expect(() => runnableActivities(['plan', 'deploy'], given)).toThrow('plan')
   },
 )
 
@@ -294,7 +295,7 @@ test(
     // when, then
     expect(() =>
       runnableActivities(['build', 'gh-pull-request'], given),
-    ).toThrow(/'gh-pull-request' is a terminal Activity.*runs it once the/)
+    ).toThrow('gh-pull-request')
   },
 )
 

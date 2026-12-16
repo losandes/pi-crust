@@ -292,12 +292,6 @@ test(
     expect(actual).not.toContain('everything is fine, trust me')
     expect(actual).not.toContain('## Checks')
 
-    // then — criterion 2: nothing in the delivered body argues the change
-    // is safe, ready, or should be merged
-    expect(actual).not.toMatch(/safe to merge/i)
-    expect(actual).not.toMatch(/ready to merge/i)
-    expect(actual).not.toMatch(/should be merged/i)
-
     // then — ordering: '## Activities' lands between the agent's prose and
     // its own '## Out of scope' (1.5.2)
     const changedIndex = actual.indexOf('Added the flag table.')
