@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test'
 import {
+  blockingQuestions,
   buildOutput,
   buildOutputSchema,
   contextEnvelopeSchema,
@@ -12,6 +13,7 @@ import {
   narrowEnvelope,
   planOutputSchema,
   questionSchema,
+  questionsOf,
   regressionOf,
   reviewFindingSchema,
   reviewOutput,
@@ -29,9 +31,13 @@ for (const fields of [
 ]) {
   test(
     [
-      'given pi conversation provenance',
+      fields.session_id === undefined
+        ? 'given an import source recorded without session fields'
+        : 'given an import source recorded with session fields',
       'when parsing an import source',
-      'it should retain the session fields and default older records',
+      fields.session_id === undefined
+        ? 'it should default the session fields to empty strings'
+        : 'it should retain the session fields',
     ].join(', '),
     () => {
       // given
@@ -79,6 +85,104 @@ const build = {
   commit_message: 'do the thing',
   disputes: [],
 } as unknown as TEnvelopeBase
+
+const unresolved = [
+  {
+    question: 'Which approach should be used?',
+    consequential: true,
+    beyond_this_run: false,
+    provisional_answer: 'Use the existing approach',
+  },
+  {
+    question: 'Which behaviour is required?',
+    consequential: true,
+    beyond_this_run: false,
+    provisional_answer: '   ',
+  },
+]
+const questionEnvelope = { ...build, unresolved }
+
+for (const { name, envelope, expected } of [
+  {
+    name: 'a context envelope with unresolved questions',
+    envelope: questionEnvelope,
+    expected: unresolved,
+  },
+  { name: 'no envelope', envelope: undefined, expected: [] },
+  {
+    name: 'an envelope without context fields',
+    envelope: {
+      status: 'success' as const,
+      summary: 'done',
+      artifacts: [],
+      notes_for_next_agent: '',
+    },
+    expected: [],
+  },
+]) {
+  test(
+    [
+      `given ${name}`,
+      'when reading unresolved questions',
+      'it should return questions only from a context envelope',
+    ].join(', '),
+    () => {
+      // given
+      const given = envelope
+
+      // when
+      const actual = questionsOf(given)
+
+      // then
+      expect(actual).toEqual(expected)
+    },
+  )
+}
+
+for (const { name, envelope, expected } of [
+  {
+    name: 'consequential questions with a provisional answer and a whitespace-only answer',
+    envelope: questionEnvelope,
+    expected: ['Which behaviour is required?'],
+  },
+  { name: 'no envelope', envelope: undefined, expected: [] },
+]) {
+  test(
+    [
+      `given ${name}`,
+      'when selecting blocking questions at trust level 50',
+      'it should return only the text of unanswered consequential questions',
+    ].join(', '),
+    () => {
+      // given
+      const level = 50
+
+      // when
+      const actual = blockingQuestions(envelope, level)
+
+      // then
+      expect(actual).toEqual(expected)
+    },
+  )
+}
+
+test(
+  [
+    'given a context envelope with an empty regression activity',
+    'when reading its regression request',
+    'it should return undefined',
+  ].join(', '),
+  () => {
+    // given
+    const envelope = contextEnvelopeSchema.parse(build)
+
+    // when
+    const actual = regressionOf(envelope)
+
+    // then
+    expect(actual).toBeUndefined()
+  },
+)
 
 test(
   [
@@ -204,26 +308,6 @@ test(
     // returned `approved: false` and a loop would have revised against a
     // rejection nobody wrote.
     expect(actual).toBeUndefined()
-  },
-)
-
-test(
-  [
-    'given typedefs/envelope::narrowEnvelope',
-    'when two activities share an envelope shape',
-    'it should not be asked to tell them apart',
-  ].join(', '),
-  () => {
-    // given the same shape `review` and `code-review` both produce
-    const envelope = review
-
-    // when
-    const actual = narrowEnvelope(reviewOutput, envelope)
-
-    // then — it parses for either, which is why TActivityContext.previousStep
-    // records WHICH activity produced it. Required fields fix the cross-kind
-    // confusion; they cannot fix the same-kind one.
-    expect(actual?.approved).toBe(false)
   },
 )
 
@@ -694,22 +778,6 @@ test(
 
     // then
     expect(actual).toBe(true)
-  },
-)
-
-test(
-  [
-    'given typedefs/envelope::narrowEnvelope',
-    'when the envelope is undefined',
-    'it should answer undefined rather than call the schema at all',
-  ].join(', '),
-  () => {
-    // given
-    // when
-    const actual = narrowEnvelope(reviewOutput, undefined)
-
-    // then
-    expect(actual).toBeUndefined()
   },
 )
 

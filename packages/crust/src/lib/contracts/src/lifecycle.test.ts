@@ -600,7 +600,13 @@ for (const [stages, message] of [
 ] as const) {
   test(
     [
-      `given a malformed written stage ${message}`,
+      `given a malformed written stage ${
+        stages?.[0] === undefined && Array.isArray(stages)
+          ? 'whose entry is not a table'
+          : stages?.[0]?.name === ''
+            ? 'whose entry has an empty name'
+            : message
+      }`,
       'when validated',
       'it should return a fault naming the lifecycle and stage',
     ].join(', '),

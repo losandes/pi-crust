@@ -82,7 +82,7 @@ for (const payload of [
 ]) {
   test(
     [
-      'given an invalid stop payload',
+      `given an invalid stop payload ${JSON.stringify(payload)}`,
       'when parsed',
       'it should return undefined',
     ].join(', '),
