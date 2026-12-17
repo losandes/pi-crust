@@ -22,7 +22,7 @@ for (const [cause, expected] of [
 ] as const) {
   test(
     [
-      'given @SC6 a diagnostic cause',
+      'given a diagnostic cause',
       `when formatting ${cause?.kind ?? 'unknown'}`,
       'it should use only the fixed template',
     ].join(', '),

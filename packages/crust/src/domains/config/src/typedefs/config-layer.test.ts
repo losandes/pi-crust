@@ -14,7 +14,7 @@ for (const cause of [
 ]) {
   test(
     [
-      'given @SC6 a fault cause',
+      'given a fault cause',
       `when parsing ${cause.kind}`,
       'it should recognize only supported kinds',
     ].join(', '),
@@ -35,7 +35,7 @@ for (const [file, accepted] of [
 ] as const) {
   test(
     [
-      `given #277 SC2 the accepted keys of ${file}`,
+      `given the accepted keys of ${file}`,
       'when checking lane placement',
       'it should accept lanes only in Activity and repository settings',
     ].join(', '),

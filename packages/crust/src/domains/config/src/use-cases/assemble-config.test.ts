@@ -87,15 +87,73 @@ test(
     const actual = assembleConfig([
       aLayer('repository', {
         lifecycles: { bad: { stages: [{}] } },
-
-        ports: { backend: 4700 },
       }),
     ])
     // then
     expect(actual.faults.length).toBeGreaterThan(0)
     expect(actual.document.lifecycles).toEqual([])
+  },
+)
+
+test(
+  [
+    'given entries declared in two layers, including names made of digits',
+    'when assembled',
+    'it should group them by first declaring layer and sort each group by code unit',
+  ].join(', '),
+  () => {
+    // given
+    const layers = [
+      aLayer('package', {
+        activities: { zeta: {}, '10': {}, alpha: {}, '2': {} },
+      }),
+      aLayer('machine', {
+        activities: {
+          'm-zeta': {},
+          'm-10': {},
+          'm-alpha': {},
+          'm-2': {},
+          alpha: { model: 'machine' },
+        },
+      }),
+    ]
+    // when
+    const actual = assembleConfig(layers)
+    // then
+    expect(actual.document.activities).toMatchObject([
+      { name: '10' },
+      { name: '2' },
+      { name: 'alpha' },
+      { name: 'zeta' },
+      { name: 'm-10' },
+      { name: 'm-2' },
+      { name: 'm-alpha' },
+      { name: 'm-zeta' },
+    ])
+  },
+)
+
+test(
+  [
+    'given top-level polling and port settings beside other settings',
+    'when assembled',
+    'it should gather only those two under observability',
+  ].join(', '),
+  () => {
+    // given
+    const layers = [
+      aLayer('machine', {
+        poll_ms: 250,
+        ports: { backend: 4700, frontend: 4701 },
+        defaults: { model: 'machine' },
+      }),
+    ]
+    // when
+    const actual = assembleConfig(layers)
+    // then
     expect(actual.document.observability).toEqual({
-      ports: { backend: 4700 },
+      poll_ms: 250,
+      ports: { backend: 4700, frontend: 4701 },
     })
   },
 )

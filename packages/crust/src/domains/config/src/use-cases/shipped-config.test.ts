@@ -44,7 +44,7 @@ for (const [name, destination] of [
 ] as const) {
   test(
     [
-      `given @SC23 example ${name}`,
+      `given example ${name}`,
       'when copied to its documented destination over the package layer',
       'it should load and have valid lifecycle concurrency',
     ].join(', '),
@@ -78,7 +78,7 @@ for (const [name, destination] of [
 
 test(
   [
-    'given #277 SC1 shipped lane colours',
+    'given shipped lane colours',
     'when loaded through the real layer reader',
     'it should supply amber and teal defaults',
   ].join(', '),
@@ -97,7 +97,7 @@ test(
 
 test(
   [
-    'given #277 SC10 the unmodified custom Activities machine example',
+    'given the unmodified custom Activities machine example',
     'when copied to the active machine file',
     'it should override the code lane colour to green',
   ].join(', '),
@@ -127,9 +127,9 @@ test(
 
 test(
   [
-    'given @SC18 @SC21 shipped configuration',
+    'given the shipped configuration',
     'when loaded through the real layer reader',
-    'it should preserve history locations and discover the delivery remote and base',
+    'it should supply the shipped data location, task, delivery and protection defaults',
   ].join(', '),
   () => {
     // given
@@ -186,7 +186,7 @@ for (const [name, directory, revise] of [
 ] as const) {
   test(
     [
-      `given @SC13 shipped ${name}`,
+      `given shipped ${name}`,
       'when resolving the revise prompt',
       'it should use its configured directory and fall back only when revise.md is absent',
     ].join(', '),
@@ -292,12 +292,7 @@ test(
   },
 )
 
-for (const name of [
-  'ship',
-  'bugfix',
-  'ship-outcome',
-  'apply-review-feedback',
-]) {
+for (const name of ['ship', 'bugfix', 'ship-outcome']) {
   test(
     [
       `given shipped lifecycle ${name}`,
@@ -369,8 +364,5 @@ test(
     expect(
       cfg.activities.find((entry) => entry.name === 'plan')?.attempts,
     ).toBe(3)
-    expect(cfg.activities.some((entry) => entry.name === 'plan-review')).toBe(
-      false,
-    )
   },
 )

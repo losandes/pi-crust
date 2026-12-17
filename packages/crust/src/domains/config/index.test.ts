@@ -10,7 +10,7 @@ import {
 
 test(
   [
-    'given @SC2 public config inspection exports',
+    'given public config inspection exports',
     'when called on disposable paths',
     'it should expose probes and safe diagnostics',
   ].join(', '),

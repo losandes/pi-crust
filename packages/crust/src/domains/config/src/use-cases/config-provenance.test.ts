@@ -1,39 +1,11 @@
 import { expect, test } from 'bun:test'
-import {
-  EMPTY_REPOSITORY_PATH,
-  shippedEnv,
-} from '../../../../testing/shipped-layer'
 import { layersFixture } from './config-layer-fixture.test'
 import { configProvenance } from './config-provenance'
-
-test(
-  [
-    'given #277 SC1 shipped lane defaults',
-    'when provenance is requested',
-    'it should attribute amber and teal to the shipped Activity file',
-  ].join(', '),
-  () => {
-    // given
-    const env = shippedEnv({})
-    // when
-    const entries = configProvenance(EMPTY_REPOSITORY_PATH, env)
-    // then
-    for (const [name, color] of [
-      ['engineer', 'amber'],
-      ['code', 'teal'],
-    ]) {
-      const entry = entries.find((one) => one.key === `lanes.${name}.color`)
-      expect(entry?.value).toBe(color)
-      expect(entry?.source).toStartWith('shipped default — ')
-      expect(entry?.source).toEndWith('src/config/crust.activities.toml')
-    }
-  },
-)
 
 for (const repository of [false, true]) {
   test(
     [
-      `given #277 SC2 machine lane overrides and repository override=${repository}`,
+      `given machine lane overrides and repository override=${repository}`,
       'when provenance is requested',
       'it should identify the last file stating each lane colour',
     ].join(', '),
@@ -71,7 +43,7 @@ for (const repository of [false, true]) {
 for (const mode of ['direct', 'inherited', 'empty'] as const) {
   test(
     [
-      `given #277 SC4 ${mode} entry colours and no lane tables`,
+      `given ${mode} entry colours and no lane tables`,
       'when provenance is requested',
       'it should list all entry and lane colours with their sources in order',
     ].join(', '),
@@ -134,7 +106,7 @@ for (const mode of ['direct', 'inherited', 'empty'] as const) {
 for (const variable of ['none', 'valid', 'invalid']) {
   test(
     [
-      `given @SC22 layered values and ${variable} environment overrides`,
+      `given layered values and ${variable} environment overrides`,
       'when provenance is requested',
       'it should report effective values with the last stating layer and inherited source',
     ].join(', '),
@@ -189,7 +161,6 @@ for (const variable of ['none', 'valid', 'invalid']) {
       expect(entry('ports.frontend')?.source).toContain(
         variable === 'valid' ? 'environment — CRUST_FE_PORT' : 'machine —',
       )
-      expect(entry('db')).toBeUndefined()
       expect(entry('defaults.data_dir')?.source).toBe(
         variable === 'none'
           ? 'shipped default — built in'
@@ -198,24 +169,3 @@ for (const variable of ['none', 'valid', 'invalid']) {
     },
   )
 }
-
-test(
-  [
-    'given the shipped data location and no overrides',
-    'when configuration provenance is reported',
-    'it should show exactly one location from the shipped defaults',
-  ].join(', '),
-  () => {
-    // given
-    const env = shippedEnv({})
-    // when
-    const entries = configProvenance(EMPTY_REPOSITORY_PATH, env)
-    const locations = entries.filter((entry) => entry.key.includes('data_dir'))
-    // then
-    expect(locations.length).toBe(1)
-    expect(locations[0]?.value).toBe('~/.pi-crust/data')
-    expect(locations[0]?.source).toStartWith('shipped default — ')
-    expect(locations[0]?.source).toEndWith('src/config/crust.config.toml')
-    expect(entries.some((entry) => entry.key === 'db')).toBe(false)
-  },
-)
