@@ -9,7 +9,10 @@ import {
 import type { ActivityRun } from '../typedefs/activity-run'
 import { type TPrompts, usePrompts } from './use-prompts'
 
-const activity = (runId: string, kind = 'agent'): ActivityRun => ({
+const activity = (
+  runId: string,
+  kind: ActivityRun['kind'] = 'agent',
+): ActivityRun => ({
   activity_run_id: `${runId}-build`,
   run_id: runId,
   seq: 1,
