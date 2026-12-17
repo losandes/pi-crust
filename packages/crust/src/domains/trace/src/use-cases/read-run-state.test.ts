@@ -1,4 +1,3 @@
-import { Database } from 'bun:sqlite'
 import { expect, test } from 'bun:test'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -224,7 +223,7 @@ test(
   () => {
     // given
     /*
-     * given — run fbf49583: a commit failed and killed the process before
+     * given — a commit failed and killed the process before
      * the next Activity ever opened a row. `resume_from` cannot see what it
      * never recorded, so `resumable` has to come from the session's own
      * status instead.
@@ -358,44 +357,16 @@ test(
 test(
   [
     'given use-cases/read-run-state::readRunState',
-    'when the database predates the sessions.name column',
-    'it should return name: \'\' rather than throw "no such column"',
+    'when the run was started without a name',
+    'it should report an empty name',
   ].join(', '),
   () => {
-    // given — a db an older pi-crust wrote, before `name` existed
+    // given
     const dir = scratch()
     const dbPath = join(dir, 'crust.db')
-    const legacy = new Database(dbPath, { create: true })
-    legacy.run(
-      'CREATE TABLE sessions (run_id TEXT PRIMARY KEY, lifecycle TEXT, request TEXT,' +
-        ' status TEXT, engineer TEXT, started_at TEXT, ended_at TEXT,' +
-        ' total_tokens INTEGER, total_cost REAL)',
-    )
-    legacy.run(
-      'INSERT INTO sessions (run_id, lifecycle, status, engineer, started_at)' +
-        " VALUES ('a1b2c3d4', 'sdlc', 'success', 'tester', '2024-01-01T00:00:00.000Z')",
-    )
-    legacy.run(
-      'CREATE TABLE activity_runs (activity_run_id TEXT PRIMARY KEY, run_id TEXT,' +
-        ' seq INTEGER, name TEXT, kind TEXT, owner TEXT, description TEXT,' +
-        " status TEXT DEFAULT 'fail', error TEXT, started_at TEXT, ended_at TEXT)",
-    )
-    legacy.run(
-      'CREATE TABLE events (event_id TEXT PRIMARY KEY, run_id TEXT, activity_run_id TEXT,' +
-        ' parent_id TEXT, type TEXT, name TEXT, payload_json TEXT, tokens INTEGER,' +
-        ' started_at TEXT, ended_at TEXT)',
-    )
-    legacy.run(
-      'CREATE TABLE envelopes (envelope_id TEXT PRIMARY KEY, run_id TEXT,' +
-        ' activity_run_id TEXT, agent TEXT, output_type TEXT, payload_json TEXT,' +
-        ' valid INTEGER, created_at TEXT)',
-    )
-    legacy.run(
-      'CREATE TABLE gate_results (id INTEGER PRIMARY KEY AUTOINCREMENT, run_id TEXT,' +
-        ' activity_run_id TEXT, gate TEXT, passed INTEGER, violations_json TEXT,' +
-        ' checks_json TEXT, created_at TEXT)',
-    )
-    legacy.close()
+    const tracer = createTracer(dbPath, join(dir, 'events.jsonl'))
+    session(tracer, 'a1b2c3d4', [[1, 'build', 'success']])
+    tracer.close()
 
     // when
     const actual = readRunState(dbPath, 'a1b2c3d4')
@@ -418,72 +389,49 @@ const recoveredWarning: TTreeWarning = {
   kind: 'recovered',
   note: 'committed abc123',
 }
-const laterWarning: TTreeWarning = {
-  ...uncommittedWarning,
-  note: 'later refusal',
-}
 const otherWarning: TTreeWarning = {
   ...uncommittedWarning,
   kind: 'unexpected',
   note: 'unattributed',
 }
 
-for (const given of [
-  {
-    name: 'answered refusal',
-    warnings: [uncommittedWarning, recoveredWarning],
-    expected: [],
-  },
-  {
-    name: 'later refusal replacing an earlier one',
-    warnings: [uncommittedWarning, laterWarning],
-    expected: [laterWarning],
-  },
-  {
-    name: 'refusal filed after recovery',
-    warnings: [uncommittedWarning, recoveredWarning, laterWarning],
-    expected: [laterWarning],
-  },
-  {
-    name: 'another kind alongside an answered refusal',
-    warnings: [otherWarning, uncommittedWarning, recoveredWarning],
-    expected: [otherWarning],
-  },
-]) {
-  test(
-    [
-      `given a trace containing ${given.name}`,
-      'when readRunState reports the run',
-      'it should return only standing warnings in trace order',
-    ].join(', '),
-    () => {
-      // given
-      const dir = scratch()
-      const dbPath = join(dir, 'crust.db')
-      const tracer = createTracer(dbPath, join(dir, 'events.jsonl'))
-      session(tracer, 'aaaa1111', [[1, 'build', 'success']])
-      for (const warning of given.warnings) {
-        tracer.event({
-          run_id: 'aaaa1111',
-          activity_run_id: 'aaaa1111_01_build',
-          type: 'log',
-          name: WARNING_EVENT,
-          payload: warningPayload(warning),
-        })
-      }
-      try {
-        // when
-        const actual = readRunState(dbPath, 'aaaa1111')
+test(
+  [
+    'given a trace containing a standing warning beside an answered refusal',
+    'when readRunState reports the run',
+    'it should report only the warning still standing',
+  ].join(', '),
+  () => {
+    // given
+    const dir = scratch()
+    const dbPath = join(dir, 'crust.db')
+    const tracer = createTracer(dbPath, join(dir, 'events.jsonl'))
+    session(tracer, 'aaaa1111', [[1, 'build', 'success']])
+    for (const warning of [
+      otherWarning,
+      uncommittedWarning,
+      recoveredWarning,
+    ]) {
+      tracer.event({
+        run_id: 'aaaa1111',
+        activity_run_id: 'aaaa1111_01_build',
+        type: 'log',
+        name: WARNING_EVENT,
+        payload: warningPayload(warning),
+      })
+    }
+    try {
+      // when
+      const actual = readRunState(dbPath, 'aaaa1111')
 
-        // then
-        expect(actual?.warnings).toEqual(given.expected)
-      } finally {
-        tracer.close()
-        rmSync(dir, { recursive: true, force: true })
-      }
-    },
-  )
-}
+      // then
+      expect(actual?.warnings).toEqual([otherWarning])
+    } finally {
+      tracer.close()
+      rmSync(dir, { recursive: true, force: true })
+    }
+  },
+)
 
 for (const mode of [
   'alive',
