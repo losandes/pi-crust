@@ -365,7 +365,7 @@ for (const argv of MODES) {
     [
       `given repository configuration ${argv.length === 0 ? 'without a refresh flag' : `with ${argv.join(' ')}`}`,
       'when setup runs',
-      'it should leave the configuration in place without changing any file',
+      'it should leave every file unchanged and report --force as deprecated only when passed',
     ].join(', '),
     async () => {
       // given
