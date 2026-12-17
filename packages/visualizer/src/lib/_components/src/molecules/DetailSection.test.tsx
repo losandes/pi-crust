@@ -1,42 +1,8 @@
-import { afterAll, beforeAll, expect, test } from 'bun:test'
-import { GlobalRegistrator } from '@happy-dom/global-registrator'
+import { expect, test } from 'bun:test'
 import { Activity } from 'lucide-react'
 import { act, createElement } from 'react'
-import { createRoot } from 'react-dom/client'
+import { mount } from '@/lib/testing/component-fixture.test'
 import { DetailSection } from './DetailSection'
-
-beforeAll(() => {
-  GlobalRegistrator.register()
-})
-
-afterAll(async () => {
-  await GlobalRegistrator.unregister()
-})
-
-const mount = async (
-  props: Readonly<{
-    title: string
-    icon?: typeof Activity
-    count?: number
-    open: boolean
-    onToggle: () => void
-  }>,
-): Promise<HTMLDivElement> => {
-  const container = document.createElement('div')
-  document.body.appendChild(container)
-  const root = createRoot(container)
-  // biome-ignore lint/suspicious/useAwait: act's own scheduling, not an await in this body, is what flushes the render this mount triggers
-  await act(async () => {
-    root.render(
-      createElement(
-        DetailSection,
-        props,
-        createElement('p', null, 'body content'),
-      ),
-    )
-  })
-  return container
-}
 
 test(
   [
@@ -45,12 +11,21 @@ test(
     'it should show the collapsed chevron, the title, no icon, no count, and no body',
   ].join(', '),
   async () => {
-    // given, when
-    const container = await mount({
+    // given
+    const props = {
       title: 'Context',
       open: false,
       onToggle: () => {},
-    })
+    }
+    // when
+    await using fixture = await mount(
+      createElement(
+        DetailSection,
+        props,
+        createElement('p', undefined, 'body content'),
+      ),
+    )
+    const { container } = fixture
 
     // then
     expect(container.textContent).toContain('\u25b8')
@@ -69,7 +44,7 @@ test(
   async () => {
     // given
     let toggled = 0
-    const container = await mount({
+    const props = {
       title: 'Warnings',
       icon: Activity,
       count: 3,
@@ -77,7 +52,16 @@ test(
       onToggle: () => {
         toggled += 1
       },
-    })
+    }
+    // when
+    await using fixture = await mount(
+      createElement(
+        DetailSection,
+        props,
+        createElement('p', undefined, 'body content'),
+      ),
+    )
+    const { container } = fixture
 
     // then — rendered state
     expect(container.textContent).toContain('\u25be')

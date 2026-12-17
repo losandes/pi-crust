@@ -3,7 +3,7 @@ import { everyInterval, startPolling, type TEvery } from './start-polling'
 
 test(
   [
-    'given @SC19 an injected recording schedule',
+    'given an injected recording schedule',
     'when polling starts',
     'it should tick once, schedule that same tick at the chosen delay and return the scheduler cancellation',
   ].join(', '),

@@ -20,7 +20,7 @@ for (const [value, expected] of [
 ] as const) {
   test(
     [
-      `given @SC19 a successful health response with poll_ms ${String(value)}`,
+      `given a successful health response with poll_ms ${String(value)}`,
       'when choosing the browser polling interval',
       `it should use ${expected} milliseconds`,
     ].join(', '),
@@ -59,7 +59,7 @@ const Interval = () =>
 for (const provided of [false, true]) {
   test(
     [
-      `given @SC19 a polling context ${provided ? 'with' : 'without'} a provider`,
+      `given a polling context ${provided ? 'with' : 'without'} a provider`,
       'when read through server rendering without a DOM',
       'it should return the configured interval or the default',
     ].join(', '),

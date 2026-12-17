@@ -1,37 +1,7 @@
-import { afterAll, beforeAll, expect, test } from 'bun:test'
-import { GlobalRegistrator } from '@happy-dom/global-registrator'
+import { expect, test } from 'bun:test'
 import { act, createElement } from 'react'
-import { createRoot } from 'react-dom/client'
+import { mount } from '@/lib/testing/component-fixture.test'
 import { ConfirmDialog } from './ConfirmDialog'
-
-beforeAll(() => {
-  GlobalRegistrator.register()
-})
-
-afterAll(async () => {
-  await GlobalRegistrator.unregister()
-})
-
-const mount = async (
-  props: Readonly<{
-    open: boolean
-    title: string
-    body: string
-    confirmLabel: string
-    cancelLabel?: string
-    onConfirm: () => void
-    onCancel: () => void
-  }>,
-): Promise<HTMLDivElement> => {
-  const container = document.createElement('div')
-  document.body.appendChild(container)
-  const root = createRoot(container)
-  // biome-ignore lint/suspicious/useAwait: act's own scheduling, not an await in this body, is what flushes the render this mount triggers
-  await act(async () => {
-    root.render(createElement(ConfirmDialog, props))
-  })
-  return container
-}
 
 test(
   [
@@ -40,15 +10,18 @@ test(
     'it should open the native dialog and show the given title, body and confirm label',
   ].join(', '),
   async () => {
-    // given, when
-    const container = await mount({
+    // given
+    const props = {
       open: true,
       title: 'abort this run?',
       body: 'whatever the current activity has done goes with it',
       confirmLabel: 'abort the run',
       onConfirm: () => {},
       onCancel: () => {},
-    })
+    }
+    // when
+    await using fixture = await mount(createElement(ConfirmDialog, props))
+    const { container } = fixture
 
     // then
     const dialog = container.querySelector('dialog')
@@ -71,16 +44,19 @@ test(
   async () => {
     // given
     let confirmed = 0
-    const container = await mount({
-      open: true,
-      title: 'abort this run?',
-      body: 'body',
-      confirmLabel: 'abort the run',
-      onConfirm: () => {
-        confirmed += 1
-      },
-      onCancel: () => {},
-    })
+    await using fixture = await mount(
+      createElement(ConfirmDialog, {
+        open: true,
+        title: 'abort this run?',
+        body: 'body',
+        confirmLabel: 'abort the run',
+        onConfirm: () => {
+          confirmed += 1
+        },
+        onCancel: () => {},
+      }),
+    )
+    const { container } = fixture
     const confirmButton = Array.from(container.querySelectorAll('button')).find(
       (button) => button.textContent === 'abort the run',
     )
@@ -106,19 +82,22 @@ test(
     // given
     let cancelled = 0
     let confirmed = 0
-    const container = await mount({
-      open: true,
-      title: 'discard this draft?',
-      body: 'body',
-      confirmLabel: 'discard',
-      cancelLabel: 'keep editing',
-      onConfirm: () => {
-        confirmed += 1
-      },
-      onCancel: () => {
-        cancelled += 1
-      },
-    })
+    await using fixture = await mount(
+      createElement(ConfirmDialog, {
+        open: true,
+        title: 'discard this draft?',
+        body: 'body',
+        confirmLabel: 'discard',
+        cancelLabel: 'keep editing',
+        onConfirm: () => {
+          confirmed += 1
+        },
+        onCancel: () => {
+          cancelled += 1
+        },
+      }),
+    )
+    const { container } = fixture
     const cancelButton = Array.from(container.querySelectorAll('button')).find(
       (button) => button.textContent === 'keep editing',
     )
@@ -153,28 +132,20 @@ test(
   ].join(', '),
   async () => {
     // given
-    const container = document.createElement('div')
-    document.body.appendChild(container)
-    const root = createRoot(container)
-    const render = (open: boolean) =>
-      // biome-ignore lint/suspicious/useAwait: act's own scheduling, not an await in this body, is what flushes the render this mount triggers
-      act(async () => {
-        root.render(
-          createElement(ConfirmDialog, {
-            open,
-            title: 't',
-            body: 'b',
-            confirmLabel: 'c',
-            onConfirm: () => {},
-            onCancel: () => {},
-          }),
-        )
-      })
-    await render(true)
+    const props = {
+      open: true,
+      title: 't',
+      body: 'b',
+      confirmLabel: 'c',
+      onConfirm: () => {},
+      onCancel: () => {},
+    }
+    await using fixture = await mount(createElement(ConfirmDialog, props))
+    const { container, render } = fixture
     expect(container.querySelector('dialog')?.open).toBe(true)
 
     // when
-    await render(false)
+    await render(createElement(ConfirmDialog, { ...props, open: false }))
 
     // then
     expect(container.querySelector('dialog')?.open).toBe(false)
