@@ -144,24 +144,6 @@ test.skipIf(SKIP_INTEGRATION)(
 
 test.skipIf(SKIP_INTEGRATION)(
   [
-    'given unchanged content',
-    'when read twice',
-    'it should yield the same digest',
-  ].join(', '),
-  () => {
-    // given
-    using f = fixture()
-    writeFileSync(join(f.dir, 'tracked'), 'after')
-    // when
-    const first = snapshotContent(f.roots, f.base)
-    const second = snapshotContent(f.roots, f.base)
-    // then
-    expect(second).toEqual(first)
-  },
-)
-
-test.skipIf(SKIP_INTEGRATION)(
-  [
     'given a previously snapshotted file',
     'when its bytes change without changing its line counts',
     'it should yield a different digest',

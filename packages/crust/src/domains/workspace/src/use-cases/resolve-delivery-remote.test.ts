@@ -18,7 +18,7 @@ for (const [configured, pushDefault, remotes, expected] of [
 ] as const) {
   test(
     [
-      `given @SC17 remote candidates ${configured}, ${pushDefault}, ${remotes.join(',')}`,
+      `given remote candidates ${configured}, ${pushDefault}, ${remotes.join(',')}`,
       'when delivery selects a remote',
       `it should choose ${expected}`,
     ].join(', '),

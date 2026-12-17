@@ -18,18 +18,27 @@ import {
   commitPaths,
   commitsAhead,
   createBranch,
+  diffCounts,
+  diffFiles,
   diffFilesBetween,
   filesUnder,
   headAt,
+  isDirty,
   matchesHead,
+  mergeBase,
   pushBranch,
   pushDefaultRemote,
+  refExists,
   remoteDefaultBranch,
   remoteExists,
   remoteNames,
   repoRoot,
+  rev,
+  shortSha,
   stageAll,
+  untrackedFiles,
   upstreamBase,
+  vcsRoot,
 } from './git'
 
 test.skipIf(SKIP_INTEGRATION)(
@@ -118,7 +127,7 @@ test.skipIf(SKIP_INTEGRATION)(
   [
     'given data/git::commitPaths with already committed modifications and deletions',
     'when the engine commits those paths',
-    'it should leave HEAD unchanged and return no commit (G1)',
+    'it should leave HEAD unchanged and return no commit',
   ].join(', '),
   () => {
     // given
@@ -325,30 +334,37 @@ test.skipIf(SKIP_INTEGRATION)(
   },
 )
 
-test.skipIf(SKIP_INTEGRATION)(
-  [
-    'given data/git::commitPaths',
-    'when every supplied path is unknown to git',
-    'it should make no commit and return an empty sha and no paths',
-  ].join(', '),
-  () => {
-    // given — a repository at a known HEAD, and paths that match nothing:
-    // no working-tree file, no index entry, no staged change anywhere.
-    const dir = aRepo()
-    const before = git(dir, 'rev-parse', 'HEAD')
-
-    // when
-    const actual = commitPaths(
-      'fix: nothing to commit',
-      ['nope.txt', 'also-nope.txt'],
-      dir,
-    )
-
-    // then — no commit was made, and HEAD did not move
-    expect(actual).toEqual({ sha: '', paths: [] })
-    expect(git(dir, 'rev-parse', 'HEAD')).toEqual(before)
+for (const { when, paths } of [
+  {
+    when: 'every supplied path is unknown to git',
+    paths: ['nope.txt', 'also-nope.txt'],
   },
-)
+  { when: 'the list of paths is empty', paths: [] },
+]) {
+  test.skipIf(SKIP_INTEGRATION)(
+    [
+      'given data/git::commitPaths',
+      `when ${when}`,
+      'it should make no commit and return an empty sha and no paths',
+    ].join(', '),
+    () => {
+      // given
+      const dir = aRepo()
+      try {
+        const before = git(dir, 'rev-parse', 'HEAD')
+
+        // when
+        const actual = commitPaths('fix: nothing to commit', paths, dir)
+
+        // then
+        expect(actual).toEqual({ sha: '', paths: [] })
+        expect(git(dir, 'rev-parse', 'HEAD')).toEqual(before)
+      } finally {
+        rmSync(dir, { recursive: true, force: true })
+      }
+    },
+  )
+}
 
 test.skipIf(SKIP_INTEGRATION)(
   [
@@ -358,14 +374,8 @@ test.skipIf(SKIP_INTEGRATION)(
   ].join(', '),
   () => {
     // given
-    /*
-     * given — the nested-workspace shape this fix exists for: a file that
-     * lives above the directory commitPaths is addressed from. `cwd` here
-     * stands in for a WORKSPACE nested inside a larger VCS root; the touched
-     * path is spelled absolute, the way deliver.ts resolves a touched path
-     * before handing it to commitPaths. See
-     * specs/todos/FIX-WORKSPACE-AND-VCS-ROOTS.md — 1.4.1.
-     */
+    // The touched path is spelled absolute, the way delivery resolves a
+    // touched path before handing it to commitPaths.
     const dir = aRepo()
     writeFileSync(
       join(dir, 'above-workspace.txt'),
@@ -382,6 +392,243 @@ test.skipIf(SKIP_INTEGRATION)(
     // then
     expect(actual.sha).not.toEqual('')
     expect(actual.paths).toEqual(['above-workspace.txt'])
+  },
+)
+
+for (const insideRepository of [true, false]) {
+  test.skipIf(SKIP_INTEGRATION)(
+    [
+      `given a workspace ${insideRepository ? 'nested inside' : 'outside'} a Git repository`,
+      'when resolving the VCS root',
+      `it should return ${insideRepository ? 'the repository top level' : 'the workspace itself'}`,
+    ].join(', '),
+    () => {
+      // given
+      const dir = realpathSync(
+        insideRepository
+          ? aRepo()
+          : mkdtempSync(join(tmpdir(), 'crust-vcs-root-')),
+      )
+      try {
+        const workspace = join(dir, 'workspace')
+        mkdirSync(workspace)
+
+        // when
+        const actual = vcsRoot(workspace)
+
+        // then
+        expect(actual).toBe(insideRepository ? dir : workspace)
+      } finally {
+        rmSync(dir, { recursive: true, force: true })
+      }
+    },
+  )
+}
+
+test.skipIf(SKIP_INTEGRATION)(
+  [
+    'given a workspace with untracked and ignored files inside and above a subdirectory',
+    'when listing untracked files from that subdirectory',
+    'it should spell all untracked paths from the workspace root and omit ignored files',
+  ].join(', '),
+  () => {
+    // given
+    const dir = aRepo()
+    try {
+      mkdirSync(join(dir, 'sub'))
+      writeFileSync(join(dir, 'pi-crust.toml'), '# workspace\n')
+      writeFileSync(join(dir, '.gitignore'), '*.ignored\n')
+      git(dir, 'add', '-A')
+      git(dir, 'commit', '-qm', 'configure workspace')
+      writeFileSync(join(dir, 'above.txt'), 'above\n')
+      writeFileSync(join(dir, 'sub/inside.txt'), 'inside\n')
+      writeFileSync(join(dir, 'above.ignored'), 'ignored\n')
+      writeFileSync(join(dir, 'sub/inside.ignored'), 'ignored\n')
+
+      // when
+      const actual = inDir(join(dir, 'sub'), untrackedFiles)
+
+      // then
+      expect(actual.toSorted()).toEqual(['above.txt', 'sub/inside.txt'])
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  },
+)
+
+test.skipIf(SKIP_INTEGRATION)(
+  [
+    'given modified tracked files and an untracked file',
+    'when listing files different from a base commit',
+    'it should list only the changed tracked files',
+  ].join(', '),
+  () => {
+    // given
+    const dir = aRepo()
+    try {
+      writeFileSync(join(dir, 'second.txt'), 'before\n')
+      git(dir, 'add', '-A')
+      git(dir, 'commit', '-qm', 'track second file')
+      const base = git(dir, 'rev-parse', 'HEAD')
+      writeFileSync(join(dir, 'extra.test.ts'), 'changed\n')
+      writeFileSync(join(dir, 'second.txt'), 'after\n')
+      writeFileSync(join(dir, 'untracked.txt'), 'new\n')
+
+      // when
+      const actual = inDir(dir, () => diffFiles(base))
+
+      // then
+      expect(actual.toSorted()).toEqual(['extra.test.ts', 'second.txt'])
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  },
+)
+
+test.skipIf(SKIP_INTEGRATION)(
+  [
+    'given changed text files and a changed binary file',
+    'when counting differences from a base commit',
+    'it should sum text insertions and deletions without counting binary changes',
+  ].join(', '),
+  () => {
+    // given
+    const dir = aRepo()
+    try {
+      writeFileSync(join(dir, 'second.txt'), 'remove\nkeep\n')
+      writeFileSync(join(dir, 'binary.bin'), Buffer.from([0, 1]))
+      git(dir, 'add', '-A')
+      git(dir, 'commit', '-qm', 'track text and binary')
+      const base = git(dir, 'rev-parse', 'HEAD')
+      writeFileSync(join(dir, 'extra.test.ts'), 'replacement\nadded\n')
+      writeFileSync(join(dir, 'second.txt'), 'keep\n')
+      writeFileSync(join(dir, 'binary.bin'), Buffer.from([0, 2, 3]))
+
+      // when
+      const actual = inDir(dir, () => diffCounts(base))
+
+      // then
+      expect(actual).toEqual({ insertions: 2, deletions: 2 })
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  },
+)
+
+for (const dirty of [false, true]) {
+  test.skipIf(SKIP_INTEGRATION)(
+    [
+      `given a ${dirty ? 'changed' : 'clean'} working tree`,
+      'when checking for uncommitted changes',
+      `it should report ${dirty}`,
+    ].join(', '),
+    () => {
+      // given
+      const dir = aRepo()
+      try {
+        if (dirty) writeFileSync(join(dir, 'extra.test.ts'), 'changed\n')
+
+        // when
+        const actual = inDir(dir, isDirty)
+
+        // then
+        expect(actual).toBe(dirty)
+      } finally {
+        rmSync(dir, { recursive: true, force: true })
+      }
+    },
+  )
+}
+
+for (const { ref, expected } of [
+  { ref: 'main', expected: true },
+  { ref: 'missing-ref', expected: false },
+]) {
+  test.skipIf(SKIP_INTEGRATION)(
+    [
+      `given a repository ${expected ? 'with' : 'without'} the ref ${ref}`,
+      'when checking whether the ref resolves to a commit',
+      `it should return ${expected} without throwing`,
+    ].join(', '),
+    () => {
+      // given
+      const dir = aRepo()
+      try {
+        // when
+        const actual = inDir(dir, () => refExists(ref))
+
+        // then
+        expect(actual).toBe(expected)
+      } finally {
+        rmSync(dir, { recursive: true, force: true })
+      }
+    },
+  )
+}
+
+test.skipIf(SKIP_INTEGRATION)(
+  [
+    'given a branch with commits that main lacks',
+    'when finding its merge base with main',
+    'it should return the commit where the branch left main',
+  ].join(', '),
+  () => {
+    // given
+    const dir = aRepo()
+    try {
+      const base = git(dir, 'rev-parse', 'HEAD')
+      git(dir, 'checkout', '-qb', 'feature')
+      writeFileSync(join(dir, 'feature.txt'), 'feature\n')
+      git(dir, 'add', '-A')
+      git(dir, 'commit', '-qm', 'advance feature')
+
+      // when
+      const actual = inDir(dir, () => mergeBase('main'))
+
+      // then
+      expect(actual).toBe(base)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  },
+)
+
+test.skipIf(SKIP_INTEGRATION)(
+  [
+    'given a named ref behind HEAD',
+    'when resolving full and abbreviated object names',
+    'it should resolve the named ref and default to HEAD when no ref is supplied',
+  ].join(', '),
+  () => {
+    // given
+    const dir = aRepo()
+    try {
+      const base = git(dir, 'rev-parse', 'HEAD')
+      git(dir, 'tag', 'start')
+      writeFileSync(join(dir, 'extra.test.ts'), 'changed\n')
+      git(dir, 'commit', '-qam', 'advance HEAD')
+      const head = git(dir, 'rev-parse', 'HEAD')
+
+      // when
+      const actual = inDir(dir, () => ({
+        named: rev('start'),
+        head: rev(),
+        shortNamed: shortSha('start'),
+        shortHead: shortSha(),
+      }))
+
+      // then
+      expect(actual.named).toBe(base)
+      expect(actual.head).toBe(head)
+      expect(actual.shortNamed.length).toBeGreaterThan(0)
+      expect(actual.shortNamed.length).toBeLessThan(base.length)
+      expect(base.startsWith(actual.shortNamed)).toBe(true)
+      expect(actual.shortHead.length).toBeGreaterThan(0)
+      expect(actual.shortHead.length).toBeLessThan(head.length)
+      expect(head.startsWith(actual.shortHead)).toBe(true)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
   },
 )
 
@@ -428,6 +675,27 @@ test.skipIf(SKIP_INTEGRATION)(
 
     // then
     expect(actual).toEqual('refs/remotes/origin/main')
+  },
+)
+
+test.skipIf(SKIP_INTEGRATION)(
+  [
+    'given a local branch without a remote-tracking ref',
+    'when resolving the upstream base',
+    'it should return the local branch name',
+  ].join(', '),
+  () => {
+    // given
+    const dir = aRepo()
+    try {
+      // when
+      const actual = upstreamBase('origin', 'main', dir)
+
+      // then
+      expect(actual).toBe('main')
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
   },
 )
 
@@ -647,14 +915,22 @@ test.skipIf(SKIP_INTEGRATION)(
   () => {
     // given
     const dir = aRepo()
-    git(dir, 'rm', '-q', 'extra.test.ts')
-    git(dir, 'commit', '-qm', 'drop extra.test.ts')
+    try {
+      mkdirSync(join(dir, 'src'))
+      writeFileSync(join(dir, 'src/one.ts'), 'one\n')
+      writeFileSync(join(dir, 'src/two.ts'), 'two\n')
+      git(dir, 'add', 'src')
+      git(dir, 'commit', '-qm', 'track source files')
+      writeFileSync(join(dir, 'src/untracked.ts'), 'untracked\n')
 
-    // when
-    const actual = inDir(dir, () => filesUnder('.'))
+      // when
+      const actual = inDir(dir, () => filesUnder('src'))
 
-    // then
-    expect(actual.length).toBeGreaterThanOrEqual(0)
+      // then
+      expect(actual.toSorted()).toEqual(['src/one.ts', 'src/two.ts'])
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
   },
 )
 
