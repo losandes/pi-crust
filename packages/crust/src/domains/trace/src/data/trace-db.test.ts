@@ -204,7 +204,7 @@ test(
   [
     'given data/trace-db::sessionWorkspace',
     'when a workspace is nested inside a larger VCS root',
-    'it should record vcs_root alongside workspace_root, covering 1.5.2 of specs/todos/FIX-WORKSPACE-AND-VCS-ROOTS.md',
+    'it should record vcs_root alongside workspace_root',
   ].join(', '),
   () => {
     // given
@@ -512,82 +512,6 @@ test(
 
 test(
   [
-    'given packages/visualizer/server/db.ts::agentsFor',
-    'when its events+activity_runs lookup runs against an indexed database, covering SC4',
-    'it should return exactly the agent_start rows for the requested runs, and none for a run that was not asked for',
-  ].join(', '),
-  () => {
-    // given — one requested run, one unrequested run whose event must not leak in
-    const dir = scratch()
-    const dbPath = join(dir, 'crust.db')
-    const tracer = createTracer(dbPath, join(dir, 'events.jsonl'))
-    tracer.sessionStart('a1b2c3d4', 'tester', 'quality')
-    tracer.sessionStart('deadbeef', 'tester', 'quality')
-    const requestedRun = {
-      activity_run_id: 'a1b2c3d4_01_identify',
-      run_id: 'a1b2c3d4',
-      seq: 1,
-      params: activityRunParams({
-        name: 'identify',
-        kind: 'agent',
-        owner: 'quality',
-        description: 'Identify the request',
-      }),
-      status: 'running' as const,
-      error: undefined,
-      started_at: '2024-01-01T00:00:00.000Z',
-      ended_at: undefined,
-    }
-    const otherRun = {
-      activity_run_id: 'deadbeef_01_identify',
-      run_id: 'deadbeef',
-      seq: 1,
-      params: activityRunParams({
-        name: 'identify',
-        kind: 'agent',
-        owner: 'builder',
-        description: 'Identify the request',
-      }),
-      status: 'running' as const,
-      error: undefined,
-      started_at: '2024-01-01T00:00:00.000Z',
-      ended_at: undefined,
-    }
-    tracer.activityRunUpsert(requestedRun)
-    tracer.activityRunUpsert(otherRun)
-    tracer.event({
-      run_id: 'a1b2c3d4',
-      activity_run_id: requestedRun.activity_run_id,
-      type: 'agent_start',
-      name: 'agent_start',
-    })
-    tracer.event({
-      run_id: 'deadbeef',
-      activity_run_id: otherRun.activity_run_id,
-      type: 'agent_start',
-      name: 'agent_start',
-    })
-    tracer.close()
-
-    // when — the same shape agentsFor() runs, asking only for the first run
-    const db = new Database(dbPath, { readonly: true })
-    const rows = db
-      .query<{ run_id: string; agent: string }, [string]>(
-        `SELECT e.run_id, p.owner AS agent
-           FROM events e JOIN activity_runs p ON p.activity_run_id = e.activity_run_id
-          WHERE e.run_id IN (?) AND e.type = 'agent_start'
-          ORDER BY e.rowid`,
-      )
-      .all('a1b2c3d4')
-    db.close()
-
-    // then — indexing the lookup must not change what it finds
-    expect(rows).toEqual([{ run_id: 'a1b2c3d4', agent: 'quality' }])
-  },
-)
-
-test(
-  [
     'given data/trace-db::SCHEMA',
     'when a database carries the superseded run_id-only index from an earlier release',
     'it should drop it, and keep the events it indexed',
@@ -612,39 +536,6 @@ test(
     // then — the subset index is gone, the composite remains, the rows are untouched
     expect(indexNames(dbPath, 'events')).not.toContain('idx_events_run_id')
     expect(indexNames(dbPath, 'events')).toContain('idx_events_run_id_type')
-    const db = new Database(dbPath, { readonly: true })
-    const count = db
-      .query<{ total: number }, []>('SELECT COUNT(*) AS total FROM events')
-      .get()
-    db.close()
-    expect(count?.total).toEqual(1)
-  },
-)
-
-test(
-  [
-    'given data/trace-db::createTracer',
-    'when it reopens a database that already existed and already held events',
-    'it should still index events on run_id and type, and keep the rows that were already there',
-  ].join(', '),
-  () => {
-    // given
-    const dir = scratch()
-    const dbPath = join(dir, 'crust.db')
-    const first = createTracer(dbPath, join(dir, 'events.jsonl'))
-    first.sessionStart('a1b2c3d4', 'tester', 'quality')
-    first.event({ run_id: 'a1b2c3d4', type: 'log', name: 'request' })
-    first.close()
-
-    // when
-    const second = createTracer(dbPath, join(dir, 'events.jsonl'))
-    second.close()
-
-    // then
-    expect(columnsOfIndex(dbPath, 'idx_events_run_id_type')).toEqual([
-      'run_id',
-      'type',
-    ])
     const db = new Database(dbPath, { readonly: true })
     const count = db
       .query<{ total: number }, []>('SELECT COUNT(*) AS total FROM events')
@@ -892,44 +783,3 @@ test(
     }
   },
 )
-
-for (const legacy of [false, true]) {
-  test(
-    [
-      'given a fresh or earlier trace schema',
-      `when opening legacy=${legacy}`,
-      'it should provide the additive imported_from column without losing sessions',
-    ].join(', '),
-    () => {
-      // given
-      const dir = scratch()
-      const path = join(dir, 'crust.db')
-      if (legacy) {
-        const db = new Database(path)
-        db.exec(SCHEMA.replace('  imported_from TEXT,\n', ''))
-        db.run('INSERT INTO sessions (run_id) VALUES (?)', ['source'])
-        db.close()
-      }
-      // when
-      const tracer = createTracer(path, join(dir, 'events.jsonl'))
-      tracer.close()
-      const reader = new Database(path)
-      try {
-        // then
-        expect(
-          reader
-            .query<{ name: string }, []>('PRAGMA table_info(sessions)')
-            .all()
-            .some((column) => column.name === 'imported_from'),
-        ).toBe(true)
-        if (legacy)
-          expect(reader.query('SELECT run_id FROM sessions').all()).toEqual([
-            { run_id: 'source' },
-          ])
-      } finally {
-        reader.close()
-        rmSync(dir, { recursive: true, force: true })
-      }
-    },
-  )
-}

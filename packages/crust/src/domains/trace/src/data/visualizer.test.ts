@@ -14,7 +14,7 @@ import {
 for (const configured of [false, true]) {
   test(
     [
-      `given @SC19 ${configured ? 'configured' : 'default'} observability settings`,
+      `given ${configured ? 'configured' : 'default'} observability settings`,
       'when building the trace UI environment',
       'it should forward polling settings, ignore an exported polling value and preserve valid port overrides',
     ].join(', '),
