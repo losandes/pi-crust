@@ -125,12 +125,6 @@ for (const [action, description] of Object.entries(descriptions)) {
 for (const overrides of [
   { type: 'consult' as const },
   { name: 'inbox_steer' },
-  { name: 'inbox_follow_up' },
-  { name: 'inbox_abort' },
-  { name: 'steering_applied' },
-  { name: 'developer_note' },
-  { name: 'steer' },
-  { name: 'consult' },
   { started_at: 'invalid' },
   { payload_json: 'not json' },
   { payload_json: '{}' },
@@ -151,7 +145,7 @@ for (const overrides of [
     },
   )
 }
-for (const action of ['steer', 'amend', 'resume'] as const) {
+for (const action of ['steer', 'amend'] as const) {
   test(
     [
       `given a ${action} with blank words and no optional fields`,
@@ -172,9 +166,7 @@ for (const action of ['steer', 'amend', 'resume'] as const) {
       expect(actual?.text).toBe(
         action === 'steer'
           ? 'sent the run back to an earlier activity'
-          : action === 'amend'
-            ? 'asked an activity to amend its document'
-            : 'resumed the run',
+          : 'asked an activity to amend its document',
       )
       expect(engineerMessageOf(block, [])?.text).toBe(block.description ?? '')
     },

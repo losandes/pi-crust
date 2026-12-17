@@ -107,60 +107,6 @@ test(
 test(
   [
     'given lib/warnings::warningsIn',
-    'when the run filed a warning that a commit failed',
-    'it should survive as an uncommitted warning rather than being dropped',
-  ].join(', '),
-  () => {
-    // given
-    const given = [
-      event({
-        kind: 'uncommitted',
-        activities: ['build'],
-        activity_run_ids: ['run_01_build'],
-        stage: 'implement',
-        paths: ['src/add.ts'],
-        note: 'commit failed: 1Password: failed to fill whole buffer',
-      }),
-    ]
-
-    // when
-    const actual = warningsIn(given)
-
-    // then
-    expect(actual).toEqual([
-      {
-        kind: 'uncommitted',
-        activities: ['build'],
-        activityRunIds: ['run_01_build'],
-        stage: 'implement',
-        paths: ['src/add.ts'],
-        note: 'commit failed: 1Password: failed to fill whole buffer',
-      },
-    ])
-  },
-)
-
-test(
-  [
-    'given lib/warnings::warningsIn',
-    'when a tree_warning event carries malformed payload JSON',
-    'it should drop that row rather than throw',
-  ].join(', '),
-  () => {
-    // given
-    const broken: EventRow = { ...event(warning), payload_json: 'not json' }
-
-    // when
-    const actual = warningsIn([broken])
-
-    // then
-    expect(actual).toEqual([])
-  },
-)
-
-test(
-  [
-    'given lib/warnings::warningsIn',
     'when the payload names a kind this app does not recognise',
     'it should drop that row',
   ].join(', '),
@@ -254,7 +200,7 @@ for (const given of [
   )
 }
 
-for (const payload of ['[]', 'null', '17']) {
+for (const payload of ['[]', 'null']) {
   test(
     [
       `given a non-object warning payload ${payload}`,

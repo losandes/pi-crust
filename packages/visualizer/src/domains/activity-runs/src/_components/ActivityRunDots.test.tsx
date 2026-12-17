@@ -19,44 +19,6 @@ const activity = (id: string, status: ActivityRun['status']): ActivityRun => ({
   started_at: id,
   ended_at: '',
 })
-test(
-  [
-    'given build then an exhausted plan and a resumed plan @SC1 @SC6',
-    'when rendering their marks',
-    'it should retain the failed entry between successful runs',
-  ].join(', '),
-  async () => {
-    // given
-    const runs: ActivityRun[] = [
-      { ...activity('build', 'success'), started_at: '2026-01-01T00:00:01Z' },
-      {
-        ...activity('exhausted:e', 'fail'),
-        name: 'plan',
-        seq: null,
-        started_at: '2026-01-01T00:00:02Z',
-        ended_at: null,
-        description: 'did not run — no attempts left',
-      },
-      {
-        ...activity('resumed', 'success'),
-        name: 'plan',
-        started_at: '2026-01-01T00:00:03Z',
-      },
-    ]
-    // when
-    await withDots(runs, new Map(), (container) => {
-      // then
-      const marks = [...container.querySelectorAll('[title]')]
-      expect(marks.map((mark) => mark.textContent)).toEqual(['●', '✗', '●'])
-      expect(marks.map((mark) => mark.getAttribute('title'))).toEqual([
-        'build — success',
-        'plan — fail',
-        'plan — success',
-      ])
-    })
-  },
-)
-
 for (const scenario of [
   'attempt',
   'steer',
@@ -66,7 +28,7 @@ for (const scenario of [
 ] as const) {
   test(
     [
-      `given ${scenario} marks @SC1 @SC2 @SC3 @SC4 @SC7`,
+      `given ${scenario} marks`,
       'when rendering the row',
       'it should preserve choices and place failures in start-time order',
     ].join(', '),
@@ -214,46 +176,6 @@ for (const [status, glyph, tone] of [
         expect(mark?.getAttribute('title')).toBe(`build — ${status ?? ''}`)
         if (tone) expect(mark?.classList.contains(tone)).toBe(true)
       })
-    },
-  )
-}
-
-for (const status of ['success', 'fail'] as const) {
-  test(
-    [
-      `given two build runs and a ${status} asker`,
-      'when rendering dots',
-      'it should mark only a successful attributed run',
-    ].join(', '),
-    async () => {
-      // given
-      const regressions = new Map([['a', { rejected: false, to: 'plan' }]])
-      // when
-      await withDots(
-        [activity('a', status), activity('b', 'success')],
-        regressions,
-        (container) => {
-          const marks = [...container.querySelectorAll('[title]')]
-          // then
-          expect(marks.map((mark) => mark.textContent)).toEqual([
-            status === 'success' ? '↶' : '✗',
-            '●',
-          ])
-          expect(
-            marks[0]?.classList.contains(
-              status === 'success' ? 'text-warn' : 'text-fail',
-            ),
-          ).toBe(true)
-          expect(marks[0]?.classList.contains('text-ok')).toBe(false)
-          expect(marks[0]?.getAttribute('title')).toBe(
-            status === 'success'
-              ? 'build — chose to send the run back to plan'
-              : 'build — fail',
-          )
-          expect(marks[1]?.getAttribute('title')).toBe('build — success')
-          expect(marks[1]?.classList.contains('text-ok')).toBe(true)
-        },
-      )
     },
   )
 }

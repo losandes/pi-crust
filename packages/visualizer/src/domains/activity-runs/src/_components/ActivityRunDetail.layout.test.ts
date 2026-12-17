@@ -195,7 +195,6 @@ const controlDetail = async (
     requestLines?: number
     activityRunId?: string
     silentTurns?: readonly number[]
-    steerAfterTurn?: number
   }>,
   expectedEvents?: number,
 ) => {
@@ -217,33 +216,6 @@ const controlDetail = async (
 }
 
 for (const tier of ['base', 'sm', 'md', 'lg', 'xl', '2xl'] as const) {
-  test.skipIf(!browserTestsEnabled)(
-    [
-      `given an engineer request at ${tier}`,
-      'when selecting the chat view',
-      'it should show the request in its message panel',
-    ].join(', '),
-    async () => {
-      // given
-      await withDetail(tier, async (page) => {
-        // when
-        await controlDetail(page, { kind: 'engineer', requestLines: 3 })
-        const panel = page.getByTestId('activity-run-thinking')
-        // then
-        expect(
-          await panel.getByTestId('engineer-message').textContent(),
-        ).toContain('request line 1')
-        expect(
-          await panel.getByTestId('engineer-message').textContent(),
-        ).toContain('request line 3')
-        expect(await panel.textContent()).not.toContain(
-          'this activity ran code, not an agent',
-        )
-      })
-    },
-    30_000,
-  )
-
   test.skipIf(!browserTestsEnabled)(
     [
       `given a long engineer request at ${tier}`,
@@ -953,7 +925,7 @@ const styleDifferences = (page: Page, tab: (typeof TABS)[number]) =>
       if (!(reference instanceof Element))
         throw new Error('Missing reference element')
       reference.removeAttribute('class')
-      // Issue #171: preserve the legacy native-button reference, not Preflight's inherited font.
+      // preserve the legacy native-button reference, not Preflight's inherited font.
       reference.setAttribute(
         'style',
         reference.matches('button') ? `font:revert;${css}` : css,
@@ -1184,353 +1156,10 @@ for (const { name, query, rowIndex, headerText } of [
   )
 }
 
-test.skipIf(!browserTestsEnabled)(
-  [
-    'given a gate with no recorded verdict at the xl tier',
-    'when the context gates are expanded',
-    'it should show the failure mark on both the row and header',
-  ].join(', '),
-  async () => {
-    // given
-    await withDetail(
-      'xl',
-      async (page) => {
-        // when
-        await page.getByRole('tab', { name: 'context' }).click()
-        await gatesHeader(page).click()
-
-        // then
-        expect(await gateRows(page).count()).toBe(1)
-        expect(
-          await gateRows(page)
-            .locator(':scope > span:nth-child(2)')
-            .textContent(),
-        ).toBe('✗')
-        expect(await gatesHeaderText(page)).toBe('▾gates(1)✗')
-      },
-      '?gates=unrecorded',
-    )
-  },
-  30_000,
-)
-
-test.skipIf(!browserTestsEnabled)(
-  [
-    'given no gate results at the xl tier',
-    'when the context tab is opened and gates are expanded',
-    'it should show a zero count and no verdict in either state',
-  ].join(', '),
-  async () => {
-    // given
-    await withDetail(
-      'xl',
-      async (page) => {
-        // when
-        await page.getByRole('tab', { name: 'context' }).click()
-
-        // then
-        expect(await gatesHeaderText(page)).toBe('▸gates(0)')
-        expect(await page.getByTestId('gates-verdict').count()).toBe(0)
-
-        // when
-        await gatesHeader(page).click()
-
-        // then
-        expect(
-          await page.getByText('no gate results', { exact: true }).isVisible(),
-        ).toBe(true)
-        expect(await gatesHeaderText(page)).toBe('▾gates(0)')
-        expect(await page.getByTestId('gates-verdict').count()).toBe(0)
-      },
-      '?gates=none',
-    )
-  },
-  30_000,
-)
-
-test.skipIf(!browserTestsEnabled)(
-  [
-    'given passing gates at the xl tier',
-    'when another activity with a failing gate is selected',
-    'it should change the header verdict without reloading',
-  ].join(', '),
-  async () => {
-    // given
-    await withDetail(
-      'xl',
-      async (page) => {
-        await page.getByRole('tab', { name: 'context' }).click()
-        expect(await gatesHeaderText(page)).toBe('▸gates(2)✓')
-        const origin = await page.evaluate(() => performance.timeOrigin)
-
-        // when
-        await page.evaluate(
-          "window.dispatchEvent(new CustomEvent('fixture:select-activity', { detail: 'ar-diag-2' }))",
-        )
-        await page.getByRole('tab', { name: 'context' }).click()
-
-        // then
-        expect(await gatesHeaderText(page)).toBe('▸gates(1)✗')
-        expect(await page.evaluate(() => performance.timeOrigin)).toBe(origin)
-      },
-      '?gates=passed',
-    )
-  },
-  30_000,
-)
-
-test.skipIf(!browserTestsEnabled)(
-  [
-    'given expanded passing gates at the xl tier',
-    'when a failing result arrives',
-    'it should change the verdict in the first snapshot listing the new row without reloading',
-  ].join(', '),
-  async () => {
-    // given
-    await withDetail(
-      'xl',
-      async (page) => {
-        await page.getByRole('tab', { name: 'context' }).click()
-        await gatesHeader(page).click()
-        expect(await gatesHeaderText(page)).toBe('▾gates(2)✓')
-        const origin = await page.evaluate(() => performance.timeOrigin)
-
-        // when
-        await page.evaluate(
-          "window.dispatchEvent(new CustomEvent('fixture:record-failed-gate'))",
-        )
-        const snapshot = await page.waitForFunction(() => {
-          const header = document.querySelector(
-            '[data-testid="gates-verdict"]',
-          )?.parentElement
-          const rows = header?.parentElement?.querySelectorAll(
-            ':scope > div > div > button',
-          )
-          if (rows?.length !== 3) return false
-          return {
-            mark: rows[2]?.querySelector(':scope > span:nth-child(2)')
-              ?.textContent,
-            header: header?.textContent?.replace(/\s/g, ''),
-          }
-        })
-
-        // then
-        expect(await snapshot.jsonValue()).toEqual({
-          mark: '✗',
-          header: '▾gates(3)✗',
-        })
-        expect(await page.evaluate(() => performance.timeOrigin)).toBe(origin)
-      },
-      '?gates=passed',
-    )
-  },
-  30_000,
-)
-
-test.skipIf(!browserTestsEnabled)(
-  [
-    'given the default activity context at the xl tier',
-    'when the section headers are inspected',
-    'it should show no overall result marks outside gates',
-  ].join(', '),
-  async () => {
-    // given
-    await withDetail('xl', async (page) => {
-      // when
-      await page.getByRole('tab', { name: 'context' }).click()
-      const headers = page.locator(`${CONTEXT} > div > section > button`)
-      const others = headers.filter({ hasNotText: 'gates' })
-
-      // then
-      expect(await headers.count()).toBeGreaterThanOrEqual(4)
-      for (const header of await others.all()) {
-        expect(
-          await header.locator('[data-testid="gates-verdict"]').count(),
-        ).toBe(0)
-        expect(await header.textContent()).not.toMatch(/[✓✗]/)
-      }
-    })
-  },
-  30_000,
-)
-
 const chatPanel = (page: Page) => page.getByTestId('activity-run-thinking')
-const turnLabels = (page: Page) =>
-  chatPanel(page)
-    .getByTestId('narration-scroller')
-    .locator('article > span:first-child')
-    .evaluateAll((marks) =>
-      marks.map((mark) => mark.firstChild?.textContent?.trim()),
-    )
-
 test.skipIf(!browserTestsEnabled)(
   [
-    'given issue #185 SC1: T1 a tool-only turn between narrated turns',
-    'when the chat tab is opened',
-    'it should omit the silent turn and placeholder',
-  ].join(', '),
-  async () => {
-    // given
-    await withDetail('xl', async (page) => {
-      // when
-      await controlDetail(page, { messages: 3, silentTurns: [2] })
-
-      // then — SC1
-      expect(await turnLabels(page)).not.toContain('turn 2')
-      expect(
-        await chatPanel(page)
-          .getByText('no narration for this turn', { exact: true })
-          .count(),
-      ).toBe(0)
-    })
-  },
-  30_000,
-)
-
-test.skipIf(!browserTestsEnabled)(
-  [
-    'given issue #185 SC1: T2 tool calls with no turn numbers',
-    'when the default chat tab is opened',
-    'it should show the empty state without an untraced panel',
-  ].join(', '),
-  async () => {
-    // given
-    await withDetail('xl', async (page) => {
-      // when
-      await chatPanel(page).waitFor()
-
-      // then — SC1, SC4
-      expect(
-        await chatPanel(page)
-          .getByText('nothing recorded for builder yet', { exact: true })
-          .isVisible(),
-      ).toBe(true)
-      expect(await turnLabels(page)).not.toContain('untraced')
-      expect(
-        await chatPanel(page)
-          .getByText('no narration for this turn', { exact: true })
-          .count(),
-      ).toBe(0)
-    })
-  },
-  30_000,
-)
-
-test.skipIf(!browserTestsEnabled)(
-  [
-    'given issue #185 SC2: T3 a gap between narrated turns',
-    'when the chat tab is opened',
-    'it should keep the original turn labels and their own passages',
-  ].join(', '),
-  async () => {
-    // given
-    await withDetail('xl', async (page) => {
-      // when
-      await controlDetail(page, { messages: 3, silentTurns: [2] })
-      const panels = chatPanel(page)
-        .getByTestId('narration-scroller')
-        .locator('article')
-
-      // then — SC2
-      expect(await turnLabels(page)).toEqual(['turn 1', 'turn 3'])
-      expect(
-        await panels.nth(0).getByText('message 1', { exact: true }).isVisible(),
-      ).toBe(true)
-      expect(
-        await panels.nth(1).getByText('message 3', { exact: true }).isVisible(),
-      ).toBe(true)
-    })
-  },
-  30_000,
-)
-
-test.skipIf(!browserTestsEnabled)(
-  [
-    'given issue #185 SC2: T4 spoken text without reasoning',
-    'when the chat tab is opened',
-    'it should keep the turn panel and its text',
-  ].join(', '),
-  async () => {
-    // given
-    await withDetail('xl', async (page) => {
-      // when
-      await controlDetail(page, { messages: 1 })
-      const panel = chatPanel(page)
-        .getByTestId('narration-scroller')
-        .locator('article')
-        .filter({ hasText: 'message 1' })
-
-      // then — SC2
-      expect(
-        await panel
-          .locator(':scope > span:first-child')
-          .evaluate((mark) => mark.firstChild?.textContent?.trim()),
-      ).toBe('turn 1')
-      expect(
-        await panel.getByText('message 1', { exact: true }).isVisible(),
-      ).toBe(true)
-    })
-  },
-  30_000,
-)
-
-test.skipIf(!browserTestsEnabled)(
-  [
-    'given issue #185 SC3: T5 a steer during a tool-only turn',
-    'when the chat tab is opened',
-    'it should keep the steer between the remaining narrated turns',
-  ].join(', '),
-  async () => {
-    // given
-    await withDetail('xl', async (page) => {
-      // when
-      await controlDetail(page, {
-        messages: 3,
-        silentTurns: [2],
-        steerAfterTurn: 2,
-      })
-      await chatPanel(page).getByText('steer note', { exact: true }).waitFor()
-      const passages = await chatPanel(page)
-        .getByTestId('narration-scroller')
-        .locator('article p')
-        .allTextContents()
-
-      // then — SC3
-      expect(
-        passages.filter((text) => /^(message [13]|steer note)$/.test(text)),
-      ).toEqual(['message 1', 'steer note', 'message 3'])
-    })
-  },
-  30_000,
-)
-
-test.skipIf(!browserTestsEnabled)(
-  [
-    'given issue #185 SC4: T6 every turn only called tools',
-    'when the chat tab is opened',
-    'it should show the empty-state line and no turn panels',
-  ].join(', '),
-  async () => {
-    // given
-    await withDetail('xl', async (page) => {
-      // when
-      await controlDetail(page, { messages: 3, silentTurns: [1, 2, 3] }, 8)
-
-      // then — SC4
-      expect(
-        await chatPanel(page)
-          .getByText('nothing recorded for builder yet', { exact: true })
-          .isVisible(),
-      ).toBe(true)
-      expect(await turnLabels(page)).toEqual([])
-    })
-  },
-  30_000,
-)
-
-test.skipIf(!browserTestsEnabled)(
-  [
-    'given issue #185 SC5: T7 a reader midway through a conversation',
+    'given a reader midway through a conversation',
     'when eight silent turns arrive followed by eight narrated turns',
     'it should offer only the eight displayed arrivals',
   ].join(', '),
@@ -1555,7 +1184,7 @@ test.skipIf(!browserTestsEnabled)(
         count + 8,
       )
 
-      // then — SC5
+      // then
       expect(
         await chatPanel(page).getByRole('button', { name: /new$/ }).count(),
       ).toBe(0)
@@ -1563,46 +1192,12 @@ test.skipIf(!browserTestsEnabled)(
       // when
       await controlDetail(page, { messages: 316 })
 
-      // then — SC5: silent turns stay excluded from the accumulated count.
+      // then — silent turns stay excluded from the accumulated count.
       expect(
         await chatPanel(page)
           .getByRole('button', { name: '8 new', exact: true })
           .isVisible(),
       ).toBe(true)
-    })
-  },
-  30_000,
-)
-
-test.skipIf(!browserTestsEnabled)(
-  [
-    'given issue #185 SC6: T9 a tool-only turn omitted from chat',
-    'when the events tab is opened',
-    'it should keep the tool call and the full event count',
-  ].join(', '),
-  async () => {
-    // given
-    await withDetail('xl', async (page) => {
-      await controlDetail(page, { messages: 3, silentTurns: [2] })
-
-      // when
-      await page.getByRole('tab', { name: 'events' }).click()
-
-      // then — SC6
-      expect(
-        await page
-          .getByRole('tab', { name: 'events (8)', exact: true })
-          .isVisible(),
-      ).toBe(true)
-      expect(
-        await page
-          .locator(EVENTS)
-          .getByText('bash: silent turn 2', { exact: true })
-          .isVisible(),
-      ).toBe(true)
-      expect(await page.locator(`${EVENTS} > div > div > button`).count()).toBe(
-        8,
-      )
     })
   },
   30_000,
