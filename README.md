@@ -20,7 +20,11 @@ crust ship-outcome --import https://github.com/<owner>/<repo>/issues/<number>
 
 ## Getting Started
 
-Install with Node 22.19.0 or later (bun is not required):
+Install with:
+
+- [Node](https://nodejs.org/en) (22.19.0 or later; bun is not required unless you install via the CONTRIBUTING.md route)
+- [Pi](https://pi.dev): put `pi` on your `PATH` or set `PI_PATH`
+- If you use GitHub, install the [GitHub CLI](https://cli.github.com) and run `gh auth login`
 
 ```sh
 npm install -g @polyn/pi-crust
