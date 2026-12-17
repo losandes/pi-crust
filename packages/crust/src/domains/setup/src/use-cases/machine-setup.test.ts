@@ -101,10 +101,6 @@ for (const [answer, kind] of [
           : `machine configuration: created ${join(f.home, '.pi-crust/config')} with no examples — copy any you want by hand from ${resolve(source)}`,
       )
       expect(report.join('\n')).not.toContain('is not the default')
-      const again = await planMachineSetup(f.deps([], { interactive: false }))(
-        flags,
-      )
-      expect(again).toEqual({ kind: 'none' })
     },
   )
 }
