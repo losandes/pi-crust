@@ -1,30 +1,8 @@
-import { afterAll, beforeAll, expect, test } from 'bun:test'
-import { GlobalRegistrator } from '@happy-dom/global-registrator'
+import { expect, test } from 'bun:test'
 import { act, createElement } from 'react'
-import { createRoot } from 'react-dom/client'
 import { TOKEN_KEY } from '@/lib/api-client'
+import { mount } from '@/lib/testing/component-fixture.test'
 import { TokenNotice } from './TokenNotice'
-
-beforeAll(() => {
-  GlobalRegistrator.register()
-})
-
-afterAll(async () => {
-  await GlobalRegistrator.unregister()
-})
-
-const mount = async (
-  props: Readonly<{ problem: string; onSaved: () => void }>,
-): Promise<HTMLDivElement> => {
-  const container = document.createElement('div')
-  document.body.appendChild(container)
-  const root = createRoot(container)
-  // biome-ignore lint/suspicious/useAwait: act's own scheduling, not an await in this body, is what flushes the render this mount triggers
-  await act(async () => {
-    root.render(createElement(TokenNotice, props))
-  })
-  return container
-}
 
 /**
  * Calls the `onChange` React registered on this input directly, the same
@@ -52,8 +30,11 @@ test(
     'it should render nothing',
   ].join(', '),
   async () => {
-    // given, when
-    const container = await mount({ problem: '', onSaved: () => {} })
+    // given
+    const props = { problem: '', onSaved: () => {} }
+    // when
+    await using fixture = await mount(createElement(TokenNotice, props))
+    const { container } = fixture
 
     // then
     expect(container.innerHTML).toBe('')
@@ -68,14 +49,16 @@ test(
   ].join(', '),
   async () => {
     // given
-    window.localStorage.removeItem(TOKEN_KEY)
     let saved = 0
-    const container = await mount({
+    const props = {
       problem: 'That token was not accepted.',
       onSaved: () => {
         saved += 1
       },
-    })
+    }
+    // when
+    await using fixture = await mount(createElement(TokenNotice, props))
+    const { container } = fixture
     expect(container.textContent).toContain('That token was not accepted.')
     expect(container.textContent).toContain('CRUST_TOKEN=… crust observe')
 

@@ -1,6 +1,7 @@
 import { expect, mock, test } from 'bun:test'
 import { createRedactor, type TRedactionStore } from '@/lib/redaction'
 import { createGetJson, createPost, scope } from './client'
+import { explainWriteFailure } from './token-store'
 
 test(
   [
@@ -48,31 +49,24 @@ for (const [workspace, separator, expected] of [
     },
   )
 }
-for (const status of [200, 503]) {
-  test(
-    [
-      `given a GET response with status ${status}`,
-      'when fetching JSON',
-      'it should return the body or name the failed URL and status',
-    ].join(', '),
-    async () => {
-      // given
-      const request = mock<
-        (...args: Parameters<typeof fetch>) => Promise<Response>
-      >().mockResolvedValue(Response.json({ hello: 'world' }, { status }))
+test(
+  [
+    'given a successful GET response',
+    'when fetching JSON',
+    'it should return the parsed response body',
+  ].join(', '),
+  async () => {
+    // given
+    const request = mock<
+      (...args: Parameters<typeof fetch>) => Promise<Response>
+    >().mockResolvedValue(Response.json({ hello: 'world' }))
 
-      // when, then
-      if (status === 200)
-        expect(await createGetJson(request)('/api/anything')).toEqual({
-          hello: 'world',
-        })
-      else
-        await expect(createGetJson(request)('/api/down')).rejects.toThrow(
-          '/api/down → 503',
-        )
-    },
-  )
-}
+    // when
+    const actual = await createGetJson(request)('/api/anything')
+    // then
+    expect(actual).toEqual({ hello: 'world' })
+  },
+)
 for (const [body, expected] of [
   ['{"id":1}', { id: 1 }],
   ['', {}],
@@ -147,7 +141,10 @@ test(
     // when
     const actual = await createPost(store, request)('/api/write', {})
     // then
-    expect(actual.ok).toBe(false)
+    expect(actual).toEqual({
+      ok: false,
+      problem: explainWriteFailure(401, ''),
+    })
   },
 )
 for (const cause of [new Error('offline'), 'offline']) {

@@ -1,25 +1,49 @@
 import { expect, test } from 'bun:test'
 import { listboxKey } from './listbox'
 
-test(
-  [
-    'given listbox::listboxKey',
-    'when ArrowDown is pressed with an empty list',
-    'it should do nothing',
-  ].join(', '),
-  () => {
-    // given
-    const key = 'ArrowDown'
-    const active = 0
-    const count = 0
+for (const key of ['ArrowDown', 'ArrowUp', 'Home', 'End', 'Enter', ' ']) {
+  test(
+    [
+      'given listbox::listboxKey',
+      `when ${key === ' ' ? 'Space' : key} is pressed with an empty list`,
+      'it should do nothing',
+    ].join(', '),
+    () => {
+      // given
+      const active = 0
+      const count = 0
 
-    // when
-    const actual = listboxKey(key, active, count)
+      // when
+      const actual = listboxKey(key, active, count)
 
-    // then
-    expect(actual).toEqual({ kind: 'none' })
-  },
-)
+      // then
+      expect(actual).toEqual({ kind: 'none' })
+    },
+  )
+}
+
+for (const { name, active, count } of [
+  { name: 'an empty list', active: 0, count: 0 },
+  { name: 'rows present', active: 1, count: 3 },
+]) {
+  test(
+    [
+      'given listbox::listboxKey',
+      `when Escape is pressed with ${name}`,
+      'it should close the list',
+    ].join(', '),
+    () => {
+      // given
+      const key = 'Escape'
+
+      // when
+      const actual = listboxKey(key, active, count)
+
+      // then
+      expect(actual).toEqual({ kind: 'close' })
+    },
+  )
+}
 
 test(
   [
@@ -58,26 +82,6 @@ test(
 
     // then
     expect(actual).toEqual({ kind: 'move', index: 0 })
-  },
-)
-
-test(
-  [
-    'given listbox::listboxKey',
-    'when ArrowUp is pressed with an empty list',
-    'it should do nothing',
-  ].join(', '),
-  () => {
-    // given
-    const key = 'ArrowUp'
-    const active = 0
-    const count = 0
-
-    // when
-    const actual = listboxKey(key, active, count)
-
-    // then
-    expect(actual).toEqual({ kind: 'none' })
   },
 )
 
@@ -124,26 +128,6 @@ test(
 test(
   [
     'given listbox::listboxKey',
-    'when Home is pressed with an empty list',
-    'it should do nothing',
-  ].join(', '),
-  () => {
-    // given
-    const key = 'Home'
-    const active = 2
-    const count = 0
-
-    // when
-    const actual = listboxKey(key, active, count)
-
-    // then
-    expect(actual).toEqual({ kind: 'none' })
-  },
-)
-
-test(
-  [
-    'given listbox::listboxKey',
     'when Home is pressed',
     'it should move to the first index',
   ].join(', '),
@@ -158,26 +142,6 @@ test(
 
     // then
     expect(actual).toEqual({ kind: 'move', index: 0 })
-  },
-)
-
-test(
-  [
-    'given listbox::listboxKey',
-    'when End is pressed with an empty list',
-    'it should do nothing',
-  ].join(', '),
-  () => {
-    // given
-    const key = 'End'
-    const active = 0
-    const count = 0
-
-    // when
-    const actual = listboxKey(key, active, count)
-
-    // then
-    expect(actual).toEqual({ kind: 'none' })
   },
 )
 
@@ -204,26 +168,6 @@ test(
 test(
   [
     'given listbox::listboxKey',
-    'when Enter is pressed with an empty list',
-    'it should do nothing',
-  ].join(', '),
-  () => {
-    // given
-    const key = 'Enter'
-    const active = 0
-    const count = 0
-
-    // when
-    const actual = listboxKey(key, active, count)
-
-    // then
-    expect(actual).toEqual({ kind: 'none' })
-  },
-)
-
-test(
-  [
-    'given listbox::listboxKey',
     'when Enter is pressed on an active row',
     'it should select that index',
   ].join(', '),
@@ -244,26 +188,6 @@ test(
 test(
   [
     'given listbox::listboxKey',
-    'when Space is pressed with an empty list',
-    'it should do nothing',
-  ].join(', '),
-  () => {
-    // given
-    const key = ' '
-    const active = 0
-    const count = 0
-
-    // when
-    const actual = listboxKey(key, active, count)
-
-    // then
-    expect(actual).toEqual({ kind: 'none' })
-  },
-)
-
-test(
-  [
-    'given listbox::listboxKey',
     'when Space is pressed on an active row',
     'it should select that index',
   ].join(', '),
@@ -278,66 +202,6 @@ test(
 
     // then
     expect(actual).toEqual({ kind: 'select', index: 2 })
-  },
-)
-
-test(
-  [
-    'given listbox::listboxKey',
-    'when Escape is pressed with an empty list',
-    'it should close the list',
-  ].join(', '),
-  () => {
-    // given
-    const key = 'Escape'
-    const active = 0
-    const count = 0
-
-    // when
-    const actual = listboxKey(key, active, count)
-
-    // then
-    expect(actual).toEqual({ kind: 'close' })
-  },
-)
-
-test(
-  [
-    'given listbox::listboxKey',
-    'when Escape is pressed with rows present',
-    'it should close the list',
-  ].join(', '),
-  () => {
-    // given
-    const key = 'Escape'
-    const active = 1
-    const count = 3
-
-    // when
-    const actual = listboxKey(key, active, count)
-
-    // then
-    expect(actual).toEqual({ kind: 'close' })
-  },
-)
-
-test(
-  [
-    'given listbox::listboxKey',
-    'when an unrelated key is pressed with an empty list',
-    'it should do nothing',
-  ].join(', '),
-  () => {
-    // given
-    const key = 'Tab'
-    const active = 0
-    const count = 0
-
-    // when
-    const actual = listboxKey(key, active, count)
-
-    // then
-    expect(actual).toEqual({ kind: 'none' })
   },
 )
 

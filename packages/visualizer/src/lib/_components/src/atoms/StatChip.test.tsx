@@ -1,33 +1,7 @@
-import { afterAll, beforeAll, expect, test } from 'bun:test'
-import { GlobalRegistrator } from '@happy-dom/global-registrator'
-import { act, createElement } from 'react'
-import { createRoot } from 'react-dom/client'
+import { expect, test } from 'bun:test'
+import { createElement } from 'react'
+import { mount } from '@/lib/testing/component-fixture.test'
 import { StatChip } from './StatChip'
-
-beforeAll(() => {
-  GlobalRegistrator.register()
-})
-
-afterAll(async () => {
-  await GlobalRegistrator.unregister()
-})
-
-const mount = async (
-  props: Readonly<{
-    kind: 'cost' | 'tokens' | 'runtime' | 'read' | 'written'
-    value: number | undefined
-    compact?: boolean
-  }>,
-): Promise<HTMLDivElement> => {
-  const container = document.createElement('div')
-  document.body.appendChild(container)
-  const root = createRoot(container)
-  // biome-ignore lint/suspicious/useAwait: act's own scheduling, not an await in this body, is what flushes the render this mount triggers
-  await act(async () => {
-    root.render(createElement(StatChip, props))
-  })
-  return container
-}
 
 test(
   [
@@ -36,8 +10,11 @@ test(
     'it should format the value as money and carry the cost explanation as its title',
   ].join(', '),
   async () => {
-    // given, when
-    const container = await mount({ kind: 'cost', value: 1.5 })
+    // given
+    const props = { kind: 'cost', value: 1.5 } as const
+    // when
+    await using fixture = await mount(createElement(StatChip, props))
+    const { container } = fixture
 
     // then
     const span = container.querySelector('span')
@@ -53,8 +30,11 @@ test(
     'it should still render, formatting NaN rather than throwing',
   ].join(', '),
   async () => {
-    // given, when
-    const container = await mount({ kind: 'runtime', value: undefined })
+    // given
+    const props = { kind: 'runtime', value: undefined } as const
+    // when
+    await using fixture = await mount(createElement(StatChip, props))
+    const { container } = fixture
 
     // then
     expect(container.querySelector('span')).not.toBeNull()
@@ -69,8 +49,11 @@ test(
   ].join(', '),
   async () => {
     for (const kind of ['tokens', 'read', 'written'] as const) {
-      // given, when
-      const container = await mount({ kind, value: 42, compact: true })
+      // given
+      const props = { kind, value: 42, compact: true }
+      // when
+      await using fixture = await mount(createElement(StatChip, props))
+      const { container } = fixture
 
       // then
       const span = container.querySelector('span')

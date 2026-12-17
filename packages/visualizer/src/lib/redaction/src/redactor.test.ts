@@ -20,24 +20,25 @@ for (const [home, input, expected] of [
   ['/', 'workspace', 'workspace'],
   ['relative', 'relative', 'relative'],
 ] as const) {
-  for (const enabled of [true, false]) {
-    test(
-      [
-        `given home ${JSON.stringify(home)} and redaction ${enabled}`,
-        `when labelling ${JSON.stringify(input)}`,
-        'it should hide only the home slug and numeric collisions in base and run redactors',
-      ].join(', '),
-      () => {
-        // given
-        const redactor = createRedactor({ enabled, home })
-        // when, then
-        expect(redactor.label(input)).toBe(enabled ? expected : input)
-        expect(
-          redactor.forRun({ repository_root: '/srv/app' }).label(input),
-        ).toBe(enabled ? expected : input)
-      },
-    )
-  }
+  test(
+    [
+      `given home ${JSON.stringify(home)}`,
+      `when labelling ${JSON.stringify(input)}`,
+      'it should hide only the home slug and numeric collisions in base and run redactors',
+    ].join(', '),
+    () => {
+      // given
+      const redactor = createRedactor({ enabled: true, home })
+      // when
+      const actual = redactor.label(input)
+      const runLabel = redactor
+        .forRun({ repository_root: '/srv/app' })
+        .label(input)
+      // then
+      expect(actual).toBe(expected)
+      expect(runLabel).toBe(expected)
+    },
+  )
 }
 
 const base = createRedactor({ enabled: true, home: '/Users/ada' })
@@ -146,6 +147,10 @@ test(
     expect(disabled.text(input)).toBe(input)
     expect(disabled.json(input)).toBe(input)
     expect(disabled.location(input)).toBe(input)
+    expect(disabled.label('ada')).toBe('ada')
+    expect(
+      disabled.forRun({ repository_root: '/Users/ada/src/app' }).label('ada'),
+    ).toBe('ada')
     expect(
       disabled.forRun({ repository_root: '/Users/ada/src/app' }).text(input),
     ).toBe(input)

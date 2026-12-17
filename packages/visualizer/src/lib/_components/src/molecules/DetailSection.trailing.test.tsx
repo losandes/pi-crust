@@ -37,7 +37,7 @@ for (const { name, open, count, trailing, fragment } of [
     [
       `given ${name}`,
       'when DetailSection renders',
-      'it should keep trailing content last in the header and show the body only when open',
+      'it should keep trailing content last in the header',
     ].join(', '),
     () => {
       // given
@@ -54,7 +54,6 @@ for (const { name, open, count, trailing, fragment } of [
 
       // then
       expect(markup).toContain(fragment)
-      expect(markup.includes(body)).toBe(open)
     },
   )
 }

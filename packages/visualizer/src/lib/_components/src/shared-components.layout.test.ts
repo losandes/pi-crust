@@ -62,7 +62,7 @@ document.documentElement.setAttribute('data-ready', 'true')
 </body></html>`
 
 // Build once without writing output. Development CSS must not hide a utility
-// omitted by the production scanner (issue #86, requirements 1.2.2–1.2.3).
+// omitted by the production scanner.
 const productionCss = browserTestsEnabled ? await buildProductionCss() : ''
 
 const suite = browserTestsEnabled ? await openBrowserSuite() : undefined
@@ -107,7 +107,7 @@ const withComponents = (check: (page: Page) => Promise<void>) => {
 
 test.skipIf(!browserTestsEnabled)(
   [
-    'given issue #86 §1.4.1 an open DetailSection with caller-provided body content',
+    'given an open DetailSection with caller-provided body content',
     'when its header is activated with Enter and then Space',
     'it should collapse and reopen the body through keyboard interaction',
   ].join(', '),
@@ -134,7 +134,7 @@ test.skipIf(!browserTestsEnabled)(
 
 test.skipIf(!browserTestsEnabled)(
   [
-    'given issue #86 §1.4.1 a refused write and a second independent token notice',
+    'given a refused write and a second independent token notice',
     'when the first label is clicked, a token is entered and Enter submits it',
     'it should focus the associated password field and persist the token across reloads',
   ].join(', '),
@@ -172,7 +172,7 @@ test.skipIf(!browserTestsEnabled)(
 
 test.skipIf(!browserTestsEnabled)(
   [
-    'given issue #86 §1.4.1 a native destructive confirmation',
+    'given a native destructive confirmation',
     'when it opens and Enter is pressed',
     'it should initially focus cancellation and close without confirming',
   ].join(', '),
@@ -200,7 +200,7 @@ test.skipIf(!browserTestsEnabled)(
 
 test.skipIf(!browserTestsEnabled)(
   [
-    'given issue #86 §1.4.1 an open native destructive confirmation',
+    'given an open native destructive confirmation',
     'when Tab and Shift+Tab move focus before Tab and Enter choose confirmation',
     'it should return focus to cancellation and permit explicit keyboard confirmation',
   ].join(', '),
@@ -236,7 +236,7 @@ test.skipIf(!browserTestsEnabled)(
 
 test.skipIf(!browserTestsEnabled)(
   [
-    'given issue #86 §1.4.1 an open native destructive confirmation',
+    'given an open native destructive confirmation',
     'when the backdrop is clicked and Escape is pressed',
     'it should ignore the backdrop and cancel only on Escape',
   ].join(', '),
@@ -268,7 +268,7 @@ for (const tier of ['base', 'xl'] as const) {
   const width = viewportWidths[tier]
   test.skipIf(!browserTestsEnabled)(
     [
-      `given issue #86 §1.2.6 shared components at the ${tier} tier`,
+      `given shared components at the ${tier} tier`,
       'when a parent narrows the token notice and a long detail title and the dialog opens',
       'it should keep caller content and controls inside their panels without document overflow',
     ].join(', '),
@@ -330,7 +330,7 @@ for (const tier of ['base', 'xl'] as const) {
 
 test.skipIf(!browserTestsEnabled)(
   [
-    'given issue #86 §1.2.6 a TokenNotice inside a narrow parent at the xl tier',
+    'given a TokenNotice inside a narrow parent at the xl tier',
     'when only the parent expands while the viewport stays unchanged',
     'it should change from stacked controls to an aligned row using the available parent width',
   ].join(', '),

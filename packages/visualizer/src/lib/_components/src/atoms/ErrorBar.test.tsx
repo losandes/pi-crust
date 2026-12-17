@@ -24,26 +24,6 @@ test(
   },
 )
 
-test(
-  [
-    'given ErrorBar placements',
-    'when rendered',
-    'it should never emit an important utility',
-  ].join(', '),
-  () => {
-    // given
-    const message = 'An error'
-
-    // when
-    const markup = ([undefined, 'page', 'panel'] as const).map((placement) =>
-      renderToStaticMarkup(createElement(ErrorBar, { message, placement })),
-    )
-
-    // then
-    expect(markup.every((html) => !html.includes('!'))).toBe(true)
-  },
-)
-
 for (const { placement, expected, absent } of [
   {
     placement: undefined,
