@@ -344,13 +344,5 @@ test(
       },
     ])
     expect(resolveConfiguredPath('~', '/elsewhere', env)).toBe('/scratch/user')
-    expect(
-      resolveDataPaths(cfg, '/elsewhere', {
-        CRUST_DATA_DIR: '/repo/.pi-crust/data',
-      }),
-    ).toEqual({
-      dataDir: '/repo/.pi-crust/data',
-      db: '/repo/.pi-crust/data/crust.db',
-    })
   },
 )

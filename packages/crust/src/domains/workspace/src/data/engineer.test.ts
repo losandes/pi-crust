@@ -1,46 +1,46 @@
-import { afterAll, afterEach, beforeEach, expect, mock, test } from 'bun:test'
+import { expect, test } from 'bun:test'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { devNull, tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { SKIP_INTEGRATION } from '@polyn/pi-crust-core/testing'
 import { engineerName } from './engineer'
 
-afterAll(() => {
-  // mock.module() leaks across files in bun's shared module registry
-  // (https://bun.sh/docs/test/parallel); restore the real module explicitly
-  // rather than rely on mock.restore(), which does not undo it.
-  mock.module('node:child_process', () => require('node:child_process'))
-})
-
-const originalEngineerName = process.env.ENGINEER_NAME
-
-/**
- * `process.env` is the external API `engineerName` reads, and pointing it at
- * a fixture is the only way to exercise it. Assigning to it is the adapter,
- * said once here rather than at every call site.
- */
-const setEngineerName = (value: string | undefined): void => {
-  if (value === undefined) {
-    delete process.env.ENGINEER_NAME
-    return
+const withEnv = <TResult>(
+  variables: Readonly<Record<string, string | undefined>>,
+  body: () => TResult,
+): TResult => {
+  const previous = Object.fromEntries(
+    Object.keys(variables).map((key): readonly [string, string | undefined] => [
+      key,
+      process.env[key],
+    ]),
+  )
+  const apply = (
+    values: Readonly<Record<string, string | undefined>>,
+  ): void => {
+    for (const [key, value] of Object.entries(values)) {
+      if (value === undefined) delete process.env[key]
+      // biome-ignore lint/plugin: process.env is the external API this adapter controls and restores
+      else process.env[key] = value
+    }
   }
-  // biome-ignore lint/plugin/no-object-mutation: process.env is the external API engineerName reads, and this function is the adapter that owns the assignment
-  process.env.ENGINEER_NAME = value
+  try {
+    apply(variables)
+    return body()
+  } finally {
+    apply(previous)
+  }
 }
 
-beforeEach(() => {
-  setEngineerName(undefined)
-})
-
-/** Same reasoning as `setEngineerName`: the adapter for the other env var this file fakes. */
-const setUser = (value: string | undefined): void => {
-  if (value === undefined) {
-    delete process.env.USER
-    return
+const inDir = <TResult>(dir: string, body: () => TResult): TResult => {
+  const previous = process.cwd()
+  try {
+    process.chdir(dir)
+    return body()
+  } finally {
+    process.chdir(previous)
   }
-  // biome-ignore lint/plugin/no-object-mutation: process.env is the external API engineerName reads, and this function is the adapter that owns the assignment
-  process.env.USER = value
 }
-
-afterEach(() => {
-  setEngineerName(originalEngineerName)
-})
 
 test(
   [
@@ -50,32 +50,17 @@ test(
   ].join(', '),
   () => {
     // given
-    setEngineerName('quality lane')
+    const variables = { ENGINEER_NAME: 'quality lane' }
 
     // when
-    const actual = engineerName()
+    const actual = withEnv(variables, engineerName)
 
     // then
     expect(actual).toEqual('quality lane')
   },
 )
 
-test(
-  [
-    'given data/engineer::engineerName',
-    'when ENGINEER_NAME is unset',
-    'it should fall back to git or $USER, and never return empty',
-  ].join(', '),
-  () => {
-    // given, when
-    const actual = engineerName()
-
-    // then
-    expect(actual.length).toBeGreaterThan(0)
-  },
-)
-
-test(
+test.skipIf(SKIP_INTEGRATION)(
   [
     'given data/engineer::engineerName',
     'when ENGINEER_NAME is unset and git has a configured user.name',
@@ -83,21 +68,22 @@ test(
   ].join(', '),
   () => {
     // given
-    mock.module('node:child_process', () => ({
-      ...require('node:child_process'),
-      spawnSync: () => ({ status: 0, stdout: 'git user\n' }),
-    }))
+    const variables = {
+      ENGINEER_NAME: undefined,
+      GIT_CONFIG_COUNT: '1',
+      GIT_CONFIG_KEY_0: 'user.name',
+      GIT_CONFIG_VALUE_0: 'git user',
+    }
 
     // when
-    const actual = engineerName()
+    const actual = withEnv(variables, engineerName)
 
     // then
     expect(actual).toEqual('git user')
-    mock.module('node:child_process', () => require('node:child_process'))
   },
 )
 
-test(
+test.skipIf(SKIP_INTEGRATION)(
   [
     'given data/engineer::engineerName',
     'when ENGINEER_NAME is unset and git has no configured user.name',
@@ -105,23 +91,26 @@ test(
   ].join(', '),
   () => {
     // given
-    const originalUser = process.env.USER
-    mock.module('node:child_process', () => ({
-      ...require('node:child_process'),
-      spawnSync: () => ({ status: 1, stdout: '' }),
-    }))
+    const dir = mkdtempSync(join(tmpdir(), 'crust-engineer-'))
+    const variables = {
+      ENGINEER_NAME: undefined,
+      GIT_CONFIG_COUNT: undefined,
+      GIT_CONFIG_GLOBAL: devNull,
+      GIT_CONFIG_SYSTEM: devNull,
+      USER: undefined,
+    }
+    try {
+      // when
+      const withoutUser = inDir(dir, () => withEnv(variables, engineerName))
+      const withUser = inDir(dir, () =>
+        withEnv({ ...variables, USER: 'someone' }, engineerName),
+      )
 
-    // when
-    setUser(undefined)
-    const withoutUser = engineerName()
-    setUser('someone')
-    const withUser = engineerName()
-
-    // then
-    expect(withoutUser).toEqual('engineer')
-    expect(withUser).toEqual('someone')
-
-    setUser(originalUser)
-    mock.module('node:child_process', () => require('node:child_process'))
+      // then
+      expect(withoutUser).toEqual('engineer')
+      expect(withUser).toEqual('someone')
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
   },
 )

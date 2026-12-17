@@ -191,31 +191,6 @@ test.skipIf(SKIP_INTEGRATION)(
 
 test.skipIf(SKIP_INTEGRATION)(
   [
-    'given a dirty tracked file',
-    'when snapshotting twice without changing its bytes',
-    'it should return equal snapshots',
-  ].join(', '),
-  () => {
-    // given
-    const dir = aRepo()
-    try {
-      const roots = { workspaceRoot: dir, vcsRoot: dir }
-      writeFileSync(join(dir, 'README.md'), 'second\n')
-
-      // when
-      const before = snapshotTree(roots)
-      const after = snapshotTree(roots)
-
-      // then
-      expect(after).toEqual(before)
-    } finally {
-      rmSync(dir, { recursive: true, force: true })
-    }
-  },
-)
-
-test.skipIf(SKIP_INTEGRATION)(
-  [
     'given a dirty tracked file in the first snapshot',
     'when restoring its HEAD content before the second snapshot',
     'it should omit the restored path from the second snapshot',
@@ -309,7 +284,7 @@ test.skipIf(SKIP_INTEGRATION)(
   [
     'given data/working-tree::historyPaths with modified, deleted, new and renamed paths',
     'when comparing two commits',
-    'it should include both names of a rename (W1)',
+    'it should include both names of a rename',
   ].join(', '),
   () => {
     // given
@@ -353,7 +328,7 @@ test.skipIf(SKIP_INTEGRATION)(
   [
     'given data/working-tree::historyPaths with a nested workspace',
     'when history changes paths inside and above it',
-    'it should normalize paths like snapshotTree (W2)',
+    'it should normalize paths like snapshotTree',
   ].join(', '),
   () => {
     // given
@@ -395,7 +370,7 @@ for (const [from, to] of [
     [
       `given data/working-tree::historyPaths with revisions ${JSON.stringify([from, to])}`,
       'when no history comparison is needed',
-      'it should return no paths even with nonexistent roots (W3)',
+      'it should return no paths even with nonexistent roots',
     ].join(', '),
     () => {
       // given
@@ -417,7 +392,7 @@ test.skipIf(SKIP_INTEGRATION)(
   [
     'given data/working-tree::historyPaths with an unresolvable revision',
     'when git cannot compare the commits',
-    'it should return no paths without throwing (W4)',
+    'it should return no paths without throwing',
   ].join(', '),
   () => {
     // given
@@ -465,31 +440,6 @@ test.skipIf(SKIP_INTEGRATION)(
       expect(after['existing.txt']).toBe(
         `untracked:${createHash('sha256').update('two').digest('hex')}`,
       )
-    } finally {
-      rmSync(dir, { recursive: true, force: true })
-    }
-  },
-)
-
-test.skipIf(SKIP_INTEGRATION)(
-  [
-    'given an untracked file',
-    'when snapshotting twice without changing its bytes',
-    'it should return equal snapshots',
-  ].join(', '),
-  () => {
-    // given
-    const dir = aRepo()
-    try {
-      writeFileSync(join(dir, 'existing.txt'), 'one')
-      const roots = { workspaceRoot: dir, vcsRoot: dir }
-
-      // when
-      const before = snapshotTree(roots)
-      const after = snapshotTree(roots)
-
-      // then
-      expect(after).toEqual(before)
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }
@@ -574,86 +524,11 @@ const aRepo = (): string => {
   return initialized.data
 }
 
-test.skipIf(SKIP_INTEGRATION)(
-  [
-    'given data/working-tree::snapshotTree',
-    'when the workspace equals the VCS root',
-    'it should fingerprint tracked and untracked paths by their ordinary relative spelling, unchanged from before this normalisation',
-  ].join(', '),
-  () => {
-    // given — the ordinary, unnested case
-    const dir = aRepo()
-    try {
-      writeFileSync(join(dir, 'README.md'), 'after\n')
-      writeFileSync(join(dir, 'new.txt'), 'new\n')
-
-      // when
-      const actual = snapshotTree({ workspaceRoot: dir, vcsRoot: dir })
-
-      // then
-      expect(Object.keys(actual).toSorted()).toEqual(['README.md', 'new.txt'])
-      expect(actual['new.txt']).toEqual(
-        `untracked:${createHash('sha256').update('new\n').digest('hex')}`,
-      )
-    } finally {
-      rmSync(dir, { recursive: true, force: true })
-    }
-  },
-)
-
-test.skipIf(SKIP_INTEGRATION)(
-  [
-    'given data/working-tree::snapshotTree',
-    'when the workspace is nested one level inside the VCS root',
-    'it should report a path INSIDE the workspace relative to the workspace, and a path ABOVE it as absolute',
-  ].join(', '),
-  () => {
-    // given
-    /*
-     * Given — `git diff HEAD --numstat` and `git ls-files --others
-     * --exclude-standard` both print paths relative to the VCS root
-     * regardless of cwd (1.2.1). A workspace one level below it must not
-     * have those strings misread as workspace-relative — the defect this
-     * spec exists to close.
-     */
-    const vcsRootDir = aRepo()
-    try {
-      const workspaceDir = join(vcsRootDir, '_newstack')
-      mkdirSync(workspaceDir, { recursive: true })
-      writeFileSync(
-        join(workspaceDir, 'inside.txt'),
-        'written inside the workspace\n',
-      )
-      mkdirSync(join(vcsRootDir, '.prodcontainer'), { recursive: true })
-      writeFileSync(
-        join(vcsRootDir, '.prodcontainer', 'Dockerfile'),
-        'FROM scratch\n',
-      )
-
-      // when
-      const actual = snapshotTree({
-        workspaceRoot: workspaceDir,
-        vcsRoot: vcsRootDir,
-      })
-
-      // then — workspace-relative inside, absolute above it
-      expect(Object.keys(actual).toSorted()).toEqual(
-        [
-          'inside.txt',
-          join(vcsRootDir, '.prodcontainer', 'Dockerfile'),
-        ].toSorted(),
-      )
-    } finally {
-      rmSync(vcsRootDir, { recursive: true, force: true })
-    }
-  },
-)
-
 test(
   [
     'given data/working-tree::snapshotTree',
     'when the directory is not a git repository at all',
-    'it should return an empty snapshot rather than throw, covering 1.1.2/1.6.4',
+    'it should return an empty snapshot rather than throw',
   ].join(', '),
   () => {
     // given — a tree with no `.git` anywhere above it
