@@ -31,7 +31,7 @@ for (const { label, because, budget } of [
 ]) {
   test(
     [
-      `given ${label} @SC2 @SC3`,
+      `given ${label}`,
       'when rendering the exhausted return notice',
       'it should explain what did not happen without hover or truncation',
     ].join(', '),

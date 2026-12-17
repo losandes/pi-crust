@@ -206,7 +206,7 @@ test(
 
 test(
   [
-    'given an unmounted view under StrictMode @SC5',
+    'given an unmounted view under StrictMode',
     'when a new view mounts after configuration changes',
     'it should request and show the new answer',
   ].join(', '),
