@@ -137,12 +137,12 @@ for (const severity of ['blocker', 'major', 'nit']) {
   ]) {
     test(
       [
-        `given issue #105 finding severity ${severity}`,
+        `given a review finding graded ${severity}`,
         `when the review ${name}`,
         'it should judge consistency from approved, blocking, and met alone',
       ].join(', '),
       () => {
-        // given — 1.9.2 forbids using severity to change a gate's verdict.
+        // given — a finding's severity never changes the gate's verdict
         const envelope = review({
           approved,
           blocking,

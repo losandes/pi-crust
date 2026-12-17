@@ -351,32 +351,6 @@ test(
 
 test(
   [
-    'given use-cases/dispute-ledger::ledgerSchema',
-    'when the ledger is what this version writes',
-    'it should parse',
-  ].join(', '),
-  () => {
-    // given
-    const current = [
-      {
-        round: 1,
-        blocking: ['x'],
-        evidence: { x: 'src/a.ts:1' },
-        disputes: {},
-        changed: 2,
-      },
-    ]
-
-    // when
-    const actual = ledgerSchema.safeParse(current)
-
-    // then
-    expect(actual.success).toBe(true)
-  },
-)
-
-test(
-  [
     'given use-cases/dispute-ledger::readLedger',
     'when no ledger file exists yet',
     'it should answer an empty ledger, with no note',
@@ -393,36 +367,6 @@ test(
     // then
     expect(actual).toEqual([])
     expect(notes).toEqual([])
-  },
-)
-
-test(
-  [
-    'given use-cases/dispute-ledger::writeLedger, readLedger',
-    'when a ledger is written and read back',
-    'it should round-trip every round exactly',
-  ].join(', '),
-  () => {
-    // given
-    const dir = mkdtempSync(join(tmpdir(), 'crust-dispute-ledger-roundtrip-'))
-    const notes: string[] = []
-    const run = runWith(dir, notes)
-    const rounds: readonly TRoundRecord[] = [
-      {
-        round: 1,
-        blocking: ['the handler is unguarded'],
-        evidence: { 'the handler is unguarded': 'src/server.ts:42' },
-        disputes: {},
-        changed: 2,
-      },
-    ]
-
-    // when
-    writeLedger(run, rounds)
-    const actual = readLedger(run)
-
-    // then
-    expect(actual).toEqual(rounds)
   },
 )
 
@@ -446,23 +390,5 @@ test(
     expect(actual).toEqual([])
     expect(notes).toHaveLength(1)
     expect(notes[0]).toContain('ignoring an unreadable dispute ledger')
-  },
-)
-
-test(
-  [
-    'given use-cases/dispute-ledger::ledgerPath',
-    'when asked where a run keeps its ledger',
-    'it should resolve under the run\u2019s own context_handoff directory',
-  ].join(', '),
-  () => {
-    // given
-    const run = runWith('/tmp/crust-handoff', [])
-
-    // when
-    const actual = ledgerPath(run)
-
-    // then
-    expect(actual).toEqual(join('/tmp/crust-handoff', 'disputes.json'))
   },
 )

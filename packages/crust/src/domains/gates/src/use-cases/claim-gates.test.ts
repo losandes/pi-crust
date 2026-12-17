@@ -132,62 +132,67 @@ const runWithoutRepoRoot = (): TRun => {
   return run
 }
 
-test(
-  [
-    'given use-cases/gates::diffMatchesClaims',
-    'when the orchestrator process cwd sits BELOW run.repoRoot (workspace), not the other way round',
-    'it should resolve a claimed path against run.repoRoot rather than process.cwd() -- the defect commit 49b2ab0 fixed',
-  ].join(', '),
-  () => {
-    // given
-    /*
-     * The INVERSE of the nesting that motivated this spec
-     * (specs/todos/FIX-WORKSPACE-AND-VCS-ROOTS.md): here the WORKSPACE is the
-     * repo root and the ORCHESTRATOR's own cwd is one level below it in
-     * `_newstack`. That is the layout commit 49b2ab0 fixed -- resolving
-     * against `run.repoRoot` rather than `process.cwd()` -- and it is a
-     * different case from a workspace nested INSIDE a larger VCS root, which
-     * the tests below cover.
-     *
-     * original given — a repo root containing the claimed file, and an orchestrator
-     * process whose cwd is a SUBDIRECTORY of that root (the monorepo case in
-     * specs/todos/FIX-RELATIVE-DIFF-CHECKS.md: the run was kicked off from
-     * `_newstack`, one level below the root that actually contains the
-     * changed file).
-     */
-    const repoRoot = mkdtempSync(join(tmpdir(), 'crust-diff-claims-'))
-    mkdirSync(join(repoRoot, '.prodcontainer', 'spotify-gateway'), {
-      recursive: true,
-    })
-    writeFileSync(
-      join(repoRoot, '.prodcontainer', 'spotify-gateway', 'Dockerfile'),
-      'FROM scratch\n',
-    )
-
-    const subdir = join(repoRoot, '_newstack')
-    mkdirSync(subdir, { recursive: true })
-    const was = process.cwd()
-    process.chdir(subdir)
-
-    try {
-      const run = runWithRepoRoot(repoRoot)
-      const envelope = envelopeClaiming([
-        '.prodcontainer/spotify-gateway/Dockerfile',
-      ])
-
-      // when
-      const report = diffMatchesClaims.check(envelope, run, [
-        '.prodcontainer/spotify-gateway/Dockerfile',
-      ])
-
-      // then — the file exists at repoRoot, so the gate must pass
-      const violations = violationsOf(report)
-      expect(violations).toHaveLength(0)
-    } finally {
-      process.chdir(was)
-    }
+for (const { gate, path, content, claimedAs } of [
+  {
+    gate: artifactsExist,
+    path: 'out/result.txt',
+    content: 'done\n',
+    claimedAs: 'artifact',
   },
-)
+  {
+    gate: filesNonEmpty,
+    path: 'out/result.txt',
+    content: 'done\n',
+    claimedAs: 'artifact',
+  },
+  {
+    gate: jsonParses,
+    path: 'out/result.json',
+    content: '{"ok":true}',
+    claimedAs: 'artifact',
+  },
+  {
+    gate: diffMatchesClaims,
+    path: 'out/result.txt',
+    content: 'done\n',
+    claimedAs: 'changed file',
+  },
+]) {
+  test(
+    [
+      `given ${gate.name} and a ${claimedAs} claimed relative to the run's repository`,
+      "when the process's working directory is a subdirectory of that repository",
+      'it should check the claim against the repository, not the working directory',
+    ].join(', '),
+    () => {
+      // given
+      const repoRoot = mkdtempSync(join(tmpdir(), 'crust-claims-workdir-'))
+      mkdirSync(join(repoRoot, 'out'), { recursive: true })
+      writeFileSync(join(repoRoot, path), content)
+      const subdir = join(repoRoot, 'workdir')
+      mkdirSync(subdir)
+      const run = runWithRepoRoot(repoRoot)
+      const envelope =
+        claimedAs === 'artifact'
+          ? envelopeWithArtifacts([path])
+          : envelopeClaiming([path])
+      const was = process.cwd()
+
+      try {
+        process.chdir(subdir)
+        // when
+        const report = gate.check(envelope, run, [])
+
+        // then
+        expect(report.checks).toHaveLength(1)
+        expect(violationsOf(report)).toHaveLength(0)
+      } finally {
+        process.chdir(was)
+        rmSync(repoRoot, { recursive: true, force: true })
+      }
+    },
+  )
+}
 
 test(
   [
@@ -217,9 +222,9 @@ test(
 
 test(
   [
-    'given use-cases/gates::diffMatchesClaims',
-    'when an envelope claims both the source and destination of a move',
-    'it should settle the destination by existence and the source by observation',
+    'given a build report claiming both halves of a move and a file the run never touched',
+    'when judging its changed-file claims',
+    'it should judge each claim on its own evidence, accepting the destination because it exists and the source because the run observed it, and rejecting only the untouched file',
   ].join(', '),
   () => {
     // given — a repo root containing only the destination of a move; the
@@ -230,9 +235,10 @@ test(
 
     const sourcePath = 'old/moved.txt'
     const destPath = 'new/moved.txt'
+    const untouchedPath = 'never/touched.txt'
 
     const run = runWithRepoRoot(repoRoot)
-    const envelope = envelopeClaiming([sourcePath, destPath])
+    const envelope = envelopeClaiming([sourcePath, destPath, untouchedPath])
 
     // when — the run observed both halves of the move
     const report = diffMatchesClaims.check(envelope, run, [
@@ -240,9 +246,12 @@ test(
       destPath,
     ])
 
-    // then — both claims satisfied, for different reasons
-    expect(violationsOf(report)).toHaveLength(0)
-    expect(report.checks).toHaveLength(2)
+    // then — only the untouched file lacks evidence
+    expect(violationsOf(report)).toHaveLength(1)
+    expect(report.checks).toHaveLength(3)
+    expect(report.checks.filter((check) => !check.ok)).toMatchObject([
+      { item: untouchedPath, ok: false },
+    ])
     const sourceCheck = report.checks.find((check) => check.item === sourcePath)
     const destCheck = report.checks.find((check) => check.item === destPath)
     expect(sourceCheck?.ok).toBe(true)
@@ -288,7 +297,7 @@ test(
      * A deleted file the agent claimed by its workspace-relative
      * spelling, and an observed path for the same file given as the
      * resolved absolute path (the spelling `changedPaths` may carry). Both
-     * must resolve through the same root resolution (1.1.4) to be
+     * must resolve through the same root resolution to be
      * recognised as one path rather than two unrelated strings.
      */
     const repoRoot = mkdtempSync(join(tmpdir(), 'crust-claims-roots-'))
@@ -306,111 +315,6 @@ test(
     expect(violationsOf(report)).toHaveLength(0)
     expect(report.checks[0]?.ok).toBe(true)
     expect(report.checks[0]?.note).toContain('gone from the tree')
-  },
-)
-
-test(
-  [
-    'given use-cases/gates::artifactsExist',
-    'when the claimed artifact is relative to run.repoRoot but absent under process.cwd()',
-    'it should resolve the claim against run.repoRoot',
-  ].join(', '),
-  () => {
-    // given
-    const repoRoot = mkdtempSync(join(tmpdir(), 'crust-artifacts-exist-'))
-    mkdirSync(join(repoRoot, 'out'), { recursive: true })
-    writeFileSync(join(repoRoot, 'out', 'result.txt'), 'done\n')
-
-    const subdir = join(repoRoot, '_newstack')
-    mkdirSync(subdir, { recursive: true })
-    const was = process.cwd()
-    process.chdir(subdir)
-
-    try {
-      const run = runWithRepoRoot(repoRoot)
-      const envelope = envelopeWithArtifacts(['out/result.txt'])
-
-      // when
-      const report = artifactsExist.check(envelope, run, [])
-
-      // then — the claim was actually checked, not silently skipped
-      expect(report.checks).toHaveLength(1)
-      expect(violationsOf(report)).toHaveLength(0)
-    } finally {
-      process.chdir(was)
-    }
-  },
-)
-
-test(
-  [
-    'given use-cases/gates::filesNonEmpty',
-    'when the claimed artifact is relative to run.repoRoot but absent under process.cwd()',
-    'it should resolve the claim against run.repoRoot',
-  ].join(', '),
-  () => {
-    // given
-    const repoRoot = mkdtempSync(join(tmpdir(), 'crust-files-non-empty-'))
-    mkdirSync(join(repoRoot, 'out'), { recursive: true })
-    writeFileSync(join(repoRoot, 'out', 'result.txt'), 'done\n')
-
-    const subdir = join(repoRoot, '_newstack')
-    mkdirSync(subdir, { recursive: true })
-    const was = process.cwd()
-    process.chdir(subdir)
-
-    try {
-      const run = runWithRepoRoot(repoRoot)
-      const envelope = envelopeWithArtifacts(['out/result.txt'])
-
-      // when
-      const report = filesNonEmpty.check(envelope, run, [])
-
-      // then — the claim was actually checked, not silently skipped
-      // (filesNonEmpty skips any path that isn't `isFile`, so a report with
-      // zero checks would mean the resolution against repoRoot never happened
-      // rather than that it passed)
-      expect(report.checks).toHaveLength(1)
-      expect(violationsOf(report)).toHaveLength(0)
-    } finally {
-      process.chdir(was)
-    }
-  },
-)
-
-test(
-  [
-    'given use-cases/gates::jsonParses',
-    'when the claimed artifact is relative to run.repoRoot but absent under process.cwd()',
-    'it should resolve the claim against run.repoRoot',
-  ].join(', '),
-  () => {
-    // given
-    const repoRoot = mkdtempSync(join(tmpdir(), 'crust-json-parses-'))
-    mkdirSync(join(repoRoot, 'out'), { recursive: true })
-    writeFileSync(join(repoRoot, 'out', 'result.json'), '{"ok":true}')
-
-    const subdir = join(repoRoot, '_newstack')
-    mkdirSync(subdir, { recursive: true })
-    const was = process.cwd()
-    process.chdir(subdir)
-
-    try {
-      const run = runWithRepoRoot(repoRoot)
-      const envelope = envelopeWithArtifacts(['out/result.json'])
-
-      // when
-      const report = jsonParses.check(envelope, run, [])
-
-      // then — the claim was actually checked, not silently skipped
-      // (jsonParses skips any path for which `fileExists` is false, so a
-      // report with zero checks would mean the resolution against repoRoot
-      // never happened rather than that it passed)
-      expect(report.checks).toHaveLength(1)
-      expect(violationsOf(report)).toHaveLength(0)
-    } finally {
-      process.chdir(was)
-    }
   },
 )
 
@@ -503,9 +407,7 @@ test(
   () => {
     // given
     /*
-     * The real shape of the run that motivated this spec: a VCS root
-     * containing the claimed file, and a workspace ONE LEVEL BELOW the VCS root (the
-     * `_newstack` layout), the inverse of the pre-existing fixture above.
+     * A VCS root containing the claimed file, and a workspace one level below the VCS root.
      */
     const vcsRootDir = mkdtempSync(join(tmpdir(), 'crust-claims-nested-vcs-'))
     mkdirSync(join(vcsRootDir, '.prodcontainer', 'spotify-gateway'), {
