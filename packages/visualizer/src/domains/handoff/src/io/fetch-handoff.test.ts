@@ -106,46 +106,26 @@ test(
   },
 )
 
-test(
-  [
-    'given HTTP 404',
-    'when fetching fetch-handoff',
-    'it should preserve the existing error or absence behavior',
-  ].join(', '),
-  async () => {
-    // given
-    const refused = {
-      ...store,
-      forRun: () => {
-        return Promise.reject(new Error('must not read roots'))
-      },
-    }
-    await withResponse({}, 404, async (request) => {
-      // when, then
-      const actual = await createFetchHandoff(refused, request)('run', 'one')
-      expect(actual).toBeUndefined()
-    })
-  },
-)
-
-test(
-  [
-    'given HTTP 500',
-    'when fetching fetch-handoff',
-    'it should preserve the existing error or absence behavior',
-  ].join(', '),
-  async () => {
-    // given
-    const refused = {
-      ...store,
-      forRun: () => {
-        return Promise.reject(new Error('must not read roots'))
-      },
-    }
-    await withResponse({}, 500, async (request) => {
-      // when, then
-      const actual = await createFetchHandoff(refused, request)('run', 'one')
-      expect(actual).toBeUndefined()
-    })
-  },
-)
+for (const status of [404, 500]) {
+  test(
+    [
+      `given an API answering HTTP ${status}`,
+      'when fetching the handoff listing',
+      'it should leave the listing unknown rather than empty',
+    ].join(', '),
+    async () => {
+      // given
+      const refused = {
+        ...store,
+        forRun: () => {
+          return Promise.reject(new Error('must not read roots'))
+        },
+      }
+      await withResponse({}, status, async (request) => {
+        // when, then
+        const actual = await createFetchHandoff(refused, request)('run', 'one')
+        expect(actual).toBeUndefined()
+      })
+    },
+  )
+}

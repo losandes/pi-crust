@@ -34,8 +34,8 @@ const withResponse = async (
 test(
   [
     'given a successful fetch-handoff-file response',
-    'when fetching with workspace identity',
-    'it should redact only display fields',
+    'when fetching the document with workspace identity',
+    'it should return its text with home and repository paths redacted',
   ].join(', '),
   async () => {
     // given
@@ -48,10 +48,23 @@ test(
       )
       // then
       expect(actual).toBe('~/x <repo>/x')
-      expect(handoffHref('run', 'context_handoff/a b/plan.md', 'one')).toBe(
-        '/api/sessions/run/handoff/a%20b/plan.md?workspace=one',
-      )
     })
+  },
+)
+
+test(
+  [
+    'given a document path with a context_handoff/ prefix and spaces',
+    'when building its raw link with handoffHref',
+    'it should drop the prefix, percent-encode each path segment and carry the workspace',
+  ].join(', '),
+  () => {
+    // given
+    // when
+    // then
+    expect(handoffHref('run', 'context_handoff/a b/plan.md', 'one')).toBe(
+      '/api/sessions/run/handoff/a%20b/plan.md?workspace=one',
+    )
   },
 )
 
@@ -110,56 +123,31 @@ test(
   },
 )
 
-test(
-  [
-    'given HTTP 404',
-    'when fetching fetch-handoff-file',
-    'it should preserve the existing error or absence behavior',
-  ].join(', '),
-  async () => {
-    // given
-    const refused = {
-      ...store,
-      forRun: () => {
-        return Promise.reject(new Error('must not read roots'))
-      },
-    }
-    await withResponse({}, 404, async (request) => {
-      // when, then
-      await expect(
-        createFetchHandoffFile(refused, request)(
-          'run',
-          'context_handoff/a b/plan.md',
-          'one',
-        ),
-      ).rejects.toThrow('404')
-    })
-  },
-)
-
-test(
-  [
-    'given HTTP 500',
-    'when fetching fetch-handoff-file',
-    'it should preserve the existing error or absence behavior',
-  ].join(', '),
-  async () => {
-    // given
-    const refused = {
-      ...store,
-      forRun: () => {
-        return Promise.reject(new Error('must not read roots'))
-      },
-    }
-    await withResponse({}, 500, async (request) => {
-      // when, then
-      await expect(
-        createFetchHandoffFile(refused, request)(
-          'run',
-          'context_handoff/a b/plan.md',
-          'one',
-        ),
-      ).rejects.toThrow('500')
-    })
-  },
-)
+for (const status of [404, 500]) {
+  test(
+    [
+      `given an API answering HTTP ${status}`,
+      'when fetching a handoff document',
+      `it should fail with an error naming HTTP ${status}`,
+    ].join(', '),
+    async () => {
+      // given
+      const refused = {
+        ...store,
+        forRun: () => {
+          return Promise.reject(new Error('must not read roots'))
+        },
+      }
+      await withResponse({}, status, async (request) => {
+        // when, then
+        await expect(
+          createFetchHandoffFile(refused, request)(
+            'run',
+            'context_handoff/a b/plan.md',
+            'one',
+          ),
+        ).rejects.toThrow(String(status))
+      })
+    },
+  )
+}

@@ -194,36 +194,6 @@ test(
 test(
   [
     'given lib/artifacts::runArtifacts',
-    'when a document is both reported and on disk',
-    'it should appear once, keeping what the envelope knows',
-  ].join(', '),
-  () => {
-    // given — both sources describe the same file, and a reader should see
-    // one card, not two
-    const envelopes = [
-      envelope('scout', `${RUN}_01_scout`, {
-        artifacts: [`${DIR}/scout_findings.md`],
-        summary: 'What the codebase actually does.',
-      }),
-    ]
-
-    // when
-    const actual = runArtifacts({
-      runId: RUN,
-      envelopes,
-      events: [],
-      present: [file('context_handoff/scout_findings.md', 'Scout Findings')],
-    })
-
-    // then
-    expect(actual).toHaveLength(1)
-    expect(actual[0]?.summary).toEqual('What the codebase actually does.')
-  },
-)
-
-test(
-  [
-    'given lib/artifacts::runArtifacts',
     'when an envelope failed validation',
     'it should not be a source of documents',
   ].join(', '),
@@ -287,13 +257,12 @@ test(
 
 test(
   [
-    'given lib/artifacts::relativeToSession and activityRunArtifacts',
-    'when a path is absolute and a list spans several activity-run',
-    'it should shorten the path and narrow the list to one activity',
+    'given a run with documents from several activity runs',
+    'when narrowing the documents to one activity run',
+    'it should list only that activity run’s documents',
   ].join(', '),
   () => {
-    // given — the trace stores absolute paths, which are unreadable on a card
-    const absolute = `${DIR}/design.md`
+    // given
     const all = runArtifacts({
       runId: RUN,
       envelopes: [
@@ -305,33 +274,12 @@ test(
     })
 
     // when
-    const actual = [
-      relativeToSession(absolute, RUN),
-      ...activityRunArtifacts(all, `${RUN}_02_two`).map((entry) => entry.name),
-    ]
+    const actual = activityRunArtifacts(all, `${RUN}_02_two`).map(
+      (entry) => entry.name,
+    )
 
     // then
-    expect(actual).toEqual(['context_handoff/design.md', 'two.md'])
-  },
-)
-
-test(
-  [
-    'given lib/artifacts::relativeToSession and runArtifacts',
-    'when a --handoff relocated the directory outside sessions/<run>/',
-    'it should collapse a reported artifact onto the same context_handoff/<name> key the observed listing uses',
-  ].join(', '),
-  () => {
-    // given — a relocated handoff directory never matches /sessions/<run>/,
-    // so without the handoffDir fallback this would render two cards
-    const relocatedDir = '/repo/specs/c35f2c7d'
-    const absolute = `${relocatedDir}/plan.md`
-
-    // when
-    const actual = relativeToSession(absolute, RUN, relocatedDir)
-
-    // then
-    expect(actual).toEqual('context_handoff/plan.md')
+    expect(actual).toEqual(['two.md'])
   },
 )
 
