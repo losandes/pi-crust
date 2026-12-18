@@ -36,28 +36,26 @@ jobs:
       PI_VERSION: 1.4.0
 
     steps:
+      # Full history, so the check confirmation can read a release commit's
+      # parents.
       - uses: actions/checkout@v7
         with:
           ref: ${{ github.event.release.target_commitish }}
-
-      # The release does not re-run the repository check: it runs on every push
-      # to the branch in check.yml. Publish only a commit whose push to the branch
-      # passed that check; a pull request run does not count.
-      - name: Confirm the check passed on this commit
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          SHA="$(git rev-parse HEAD)"
-          PASSED="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow check.yml --commit "$SHA" --event push --status success --json databaseId --jq length)"
-          if [ "$PASSED" = 0 ]; then
-            echo "::error::check.yml has not passed on $SHA; wait for it, or fix it, then publish the release again"; exit 1
-          fi
+          fetch-depth: 0
 
       - uses: jdx/mise-action@v5
 
       - name: Install dependencies
         run: mise deps install --monorepo
+
+      # The release does not re-run the repository check: it runs on every push
+      # to the branch in check.yml. Publish only a commit whose push to the
+      # branch passed that check, or a release commit standing on one; a pull
+      # request run does not count. tools/confirm-release-check.ts says why.
+      - name: Confirm the check passed on this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bun tools/confirm-release-check.ts "$(git rev-parse HEAD)"
 
       # Validates the tag and the target branch, and derives the values later
       # steps read as steps.release.outputs.<name>.

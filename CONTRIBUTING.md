@@ -166,6 +166,6 @@ Choose a tag without SemVer build metadata (`+...`):
 - **CLI:** `v<version>` or `<version>` for `@polyn/pi-crust`.
 - **Skills:** `skills-v<version>` for `@polyn/pi-crust-skills`. Publish a compatible CLI version before the first skills release.
 
-Target a remote branch whose tip passed `check.yml` on a **push**, not just on a PR. The branch name becomes the npm dist-tag: use `latest` for default installs and another branch for prereleases that should not become the default. npm refuses version-like branch names such as `v2`. If the workflow refuses because the check hasn't passed, rerun it after the target tip passes.
+Target a remote branch whose tip passed `check.yml` on a **push**, not just on a PR. A tip that is an earlier release's `chore(release):` commit counts when the commit before it passed; `tools/confirm-release-check.ts` decides. The branch name becomes the npm dist-tag: use `latest` for default installs and another branch for prereleases that should not become the default. npm refuses version-like branch names such as `v2`. If the workflow refuses because the check hasn't passed, rerun it after the target tip passes.
 
 Verify the dist-tag with `npm view <package> dist-tags` and try the [registry install](packages/skills/README.md) in a clean profile. See the [release decision record](adr/runtime-layout/publish-the-built-package-on-release.md) for the workflow contract.
