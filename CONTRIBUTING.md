@@ -159,7 +159,7 @@ Export a provider key or use `/login` in the scratch session. Run the [first-tim
 
 ## Releasing
 
-Publish via GitHub Releases, not `npm publish`. Configure `NPM_TOKEN` to publish both packages publicly. Each workflow publishes only the archive it checked, then pushes the release commit.
+Publish via GitHub Releases, not `npm publish`. Each package publishes through an npm [trusted publisher](https://docs.npmjs.com/trusted-publishers) configured on npmjs.com with owner `losandes`, repository `pi-crust`, its workflow filename (`publish-crust.yml` or `publish-skills.yml`) and `npm publish` allowed. Neither workflow uses an npm token. Each workflow publishes only the archive it checked, then pushes the release commit.
 
 Choose a tag without SemVer build metadata (`+...`):
 

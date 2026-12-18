@@ -7,10 +7,8 @@ on:
   release:
     types: [published]
 
-permissions:
-  # actions: read lets the release confirm check.yml passed on its commit.
-  actions: read
-  contents: write
+# Each job names the permissions it needs; the workflow grants none.
+permissions: {}
 
 # Both publish workflows push to the release's target branch; one at a time.
 concurrency:
@@ -18,9 +16,21 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  publish:
+  # Builds and checks the archive and makes the release commit. It runs every
+  # third-party action and package script, so it can neither publish to npm
+  # nor push to the repository.
+  build:
     if: ${{ startsWith(github.event.release.tag_name, 'skills-') }}
     runs-on: ubuntu-latest
+    permissions:
+      # actions: read lets the release confirm check.yml passed on its commit.
+      actions: read
+      contents: read
+    outputs:
+      sha: ${{ steps.release.outputs.sha }}
+      branch: ${{ steps.release.outputs.branch }}
+      archive: ${{ steps.release.outputs.archive }}
+      dist_tag: ${{ steps.release.outputs.dist_tag }}
     env:
       # The Pi the skills archive is loaded into before it is published.
       PI_VERSION: 1.4.0
@@ -67,6 +77,7 @@ jobs:
           fi
           {
             echo "version=$VERSION"
+            echo "sha=$(git rev-parse HEAD)"
             echo "branch=$BRANCH"
             echo "archive=polyn-pi-crust-skills-$VERSION.tgz"
             echo "dist_tag=$BRANCH"
@@ -92,15 +103,61 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -- packages/skills/package.json
           git commit -m "chore(release): skills ${{ steps.release.outputs.version }}"
-          git push --dry-run origin "HEAD:refs/heads/${{ steps.release.outputs.branch }}"
+          git bundle create "$RUNNER_TEMP/release.bundle" "${{ steps.release.outputs.sha }}..HEAD"
 
-      - name: Publish to npm
-        env:
-          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
-          NPM_CONFIG_USERCONFIG: ${{ runner.temp }}/npmrc
+      - name: Upload the archive and the release commit
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          path: |
+            ${{ runner.temp }}/${{ steps.release.outputs.archive }}
+            ${{ runner.temp }}/release.bundle
+          if-no-files-found: error
+          retention-days: 7
+
+  # Publishes the archive the build job checked and pushes its release commit.
+  # It alone can mint the OIDC token npm accepts, so it runs no third-party
+  # code: only GitHub's own actions, pinned to commits, and git and npm.
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      # id-token: write lets npm publish through the trusted publisher
+      # configured for publish-skills.yml on npmjs.com, with no long-lived token.
+      id-token: write
+    env:
+      BRANCH: ${{ needs.build.outputs.branch }}
+      ARCHIVE: ${{ needs.build.outputs.archive }}
+      DIST_TAG: ${{ needs.build.outputs.dist_tag }}
+
+    steps:
+      # The commit the build job started from, not the branch tip, which may
+      # have moved since.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.build.outputs.sha }}
+
+      # The Node mise.toml pins, whose npm supports trusted publishing.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: mise.toml
+          package-manager-cache: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: ${{ runner.temp }}/release
+
+      - name: Fetch the release commit
         run: |
-          printf '//registry.npmjs.org/:_authToken=${NPM_TOKEN}\n' > "$NPM_CONFIG_USERCONFIG"
-          npm publish "$RUNNER_TEMP/${{ steps.release.outputs.archive }}" --tag "${{ steps.release.outputs.dist_tag }}"
+          git fetch "$RUNNER_TEMP/release/release.bundle" HEAD:refs/heads/release-commit
+          git push --dry-run origin "refs/heads/release-commit:refs/heads/$BRANCH"
+
+      # npm authenticates through the workflow's OIDC identity and attaches
+      # provenance.
+      - name: Publish to npm
+        run: npm publish "$RUNNER_TEMP/release/$ARCHIVE" --tag "$DIST_TAG"
 
       - name: Push the release commit
-        run: git push origin "HEAD:refs/heads/${{ steps.release.outputs.branch }}"
+        run: git push origin "refs/heads/release-commit:refs/heads/$BRANCH"
