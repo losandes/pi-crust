@@ -3,7 +3,7 @@ import { unknownActivityNames } from './index'
 
 test(
   [
-    'given @SC10 public Activity name validation',
+    'given public Activity name validation',
     'when an unknown and import are named',
     'it should keep only the unknown name',
   ].join(', '),

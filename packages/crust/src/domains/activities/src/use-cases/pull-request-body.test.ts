@@ -141,6 +141,30 @@ test(
 
 test(
   [
+    'given pull-request-body::issueRefs',
+    'when different issues are named across the prompt, the request and an envelope',
+    'it should return all of them, ascending and deduplicated',
+  ].join(', '),
+  () => {
+    // given
+    const state = aState({
+      request: 'also touches #7',
+      envelopes: [
+        envelope({ activityRun: 'gh-issue', payload: { issue_number: 61 } }),
+      ],
+    })
+    const facts = aFacts({ prompt: 'closes #54, see #7', state })
+
+    // when
+    const actual = issueRefs(facts)
+
+    // then
+    expect(actual).toEqual([7, 54, 61])
+  },
+)
+
+test(
+  [
     'given pull-request-body::issueLine',
     'when 1 to 3 issues are referenced',
     'it should repeat the closing keyword per issue',
@@ -466,6 +490,41 @@ test(
     expect(actual).not.toMatch(/closes #54/)
     expect(actual).not.toContain('## Checks')
     expect(actual).not.toContain('made something up')
+    expect(actual).toContain('## Out of scope')
+    expect(actual).toContain('Did the thing.')
+  },
+)
+
+test(
+  [
+    'given pull-request-body::agentProse',
+    "when the agent's own '## Checks' section carries a nested '###' subheading",
+    'it should remove the subheading along with the section that owns it',
+  ].join(', '),
+  () => {
+    // given
+    const body = [
+      '## What changed',
+      '',
+      'Did the thing.',
+      '',
+      '## Checks',
+      '',
+      '### Lint',
+      '',
+      '- [x] made this up',
+      '',
+      '## Out of scope',
+      '',
+      'Nothing.',
+    ].join('\n')
+
+    // when
+    const actual = agentProse(body)
+
+    // then
+    expect(actual).not.toContain('### Lint')
+    expect(actual).not.toContain('made this up')
     expect(actual).toContain('## Out of scope')
     expect(actual).toContain('Did the thing.')
   },

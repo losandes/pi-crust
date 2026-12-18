@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test'
 import { activityConfigSchema } from '../../../../lib/contracts'
 import { shippedConfig } from '../../../../testing/shipped-layer'
 import {
+  canonicalActivityNames,
   registryFaults,
   resolveActivities,
   resolvedNamed,
@@ -14,6 +15,67 @@ const activity = (over: Readonly<Record<string, unknown>>) =>
     prompts: '.',
     ...over,
   })
+
+test(
+  [
+    'given a registry entry named import',
+    'when validating the registry',
+    'it should name the refused entry and direct the developer to --import',
+  ].join(', '),
+  () => {
+    // given
+    const given = [activity({ name: 'import', output: 'buildOutput' })]
+
+    // when
+    const actual = registryFaults(given)
+
+    // then
+    expect(actual).toHaveLength(1)
+    expect(actual[0]).toContain("'import'")
+    expect(actual[0]).toContain('--import')
+  },
+)
+
+test(
+  [
+    'given a registry entry declaring import as an alias',
+    'when validating the registry',
+    'it should name the refused entry and direct the developer to --import',
+  ].join(', '),
+  () => {
+    // given
+    const given = [
+      activity({ name: 'build', output: 'buildOutput', aliases: ['import'] }),
+    ]
+
+    // when
+    const actual = registryFaults(given)
+
+    // then
+    expect(actual).toHaveLength(1)
+    expect(actual[0]).toContain("'build'")
+    expect(actual[0]).toContain("'import'")
+    expect(actual[0]).toContain('--import')
+  },
+)
+
+test(
+  [
+    'given a registry with an Activity alias',
+    'when canonicalizing aliases, canonical names and unknown names',
+    'it should replace aliases and preserve other names and input order',
+  ].join(', '),
+  () => {
+    // given
+    const given = [activity({ name: 'build', aliases: ['make'] })]
+
+    // when
+    const actual = canonicalActivityNames(given, ['make', 'missing', 'build'])
+
+    // then
+    expect(actual).toEqual(['build', 'missing', 'build'])
+  },
+)
 
 test(
   [

@@ -2,9 +2,9 @@
  * Covers the one branch `gh-pull-request.test.ts` cannot reach without
  * injecting the agent call itself: the LIVE (non-`--resume`) path through
  * `deliver()`, where `callAgent` is actually invoked rather than an
- * already-stored envelope being read back with `readEnvelope` (1.6.7).
+ * already-stored envelope being read back with `readEnvelope`.
  *
- * `ghPullRequestActivity` takes a `TAgentPorts` (COVERAGE-AGENT-PORTS.md),
+ * `ghPullRequestActivity` takes a `TAgentPorts`,
  * so the agent half is faked the same way `TDeliveryPorts` fakes the git and
  * `gh` half below — no module-registry override, and nothing here spawns a
  * coding agent, a git subprocess, or any other child process.
@@ -243,7 +243,7 @@ test(
   ].join(', '),
   async () => {
     // given — no `run.resume` entry, so deliver() takes the live callAgent
-    // branch (gh-pull-request.ts) instead of readEnvelope (1.6.7)
+    // branch (gh-pull-request.ts) instead of readEnvelope
     const agentPorts = fakeAgentPorts(async () =>
       aPiResult(
         JSON.stringify({
@@ -290,7 +290,7 @@ test(
     // when
     const actual = await activity.deliver(aCtx(run), aHandle())
 
-    // then — the activity run itself never throws, 1.6.5
+    // then — the activity run itself never throws
     expect(actual.action).toEqual('created')
     expect(actual.fallback).toBe(true)
     expect(calls.map((one) => one.op)).toEqual(['push', 'find', 'create'])
@@ -301,7 +301,7 @@ test(
   [
     'given use-cases/activities/gh-pull-request::liveDelivery',
     'when every git and gh operation it can perform runs',
-    'it should never construct --force, -f or --force-with-lease (1.5.4)',
+    'it should never construct --force, -f or --force-with-lease',
   ].join(', '),
   () => {
     // given — spy the one function both git.ts and this module's own `gh`

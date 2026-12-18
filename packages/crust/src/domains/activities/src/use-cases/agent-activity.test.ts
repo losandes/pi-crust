@@ -1,7 +1,7 @@
 /**
- * `agentActivity` with its agent call routed through an injected `TAgentPorts`
- * (COVERAGE-AGENT-PORTS.md). The intake and replay paths need no port at
- * all; the `execute` path is exercised through a fake `run` that returns a
+ * `agentActivity` with its agent call routed through an injected `TAgentPorts`.
+ * The intake and replay paths need no port at all; the `execute` path is
+ * exercised through a fake `run` that returns a
  * prepared envelope, never a real agent.
  */
 

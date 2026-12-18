@@ -42,7 +42,7 @@ const plant = (path: string, content: string): void => {
 
 test(
   [
-    'given issue #108 requirement 1.3.3 and a writer and reviser sharing one agent',
+    'given a writer and reviser sharing one agent',
     'when the writer has its own persisted history envelope',
     'it should replay that work rather than the agents newer revision',
   ].join(', '),
@@ -79,7 +79,7 @@ for (const broken of [
 ]) {
   test(
     [
-      'given issue #108 requirement 1.3.3 and an intact legacy agent envelope',
+      'given an intact legacy agent envelope',
       `when the participants history envelope contains ${broken.name}`,
       'it should report the corrupt participant instead of silently substituting a different output from the same agent',
     ].join(', '),
@@ -109,7 +109,7 @@ for (const broken of [
 
 test(
   [
-    'given issue #108 requirement 1.3.3 and a session written before participant snapshots existed',
+    'given a session written before participant snapshots existed',
     'when only the per-agent envelope is persisted',
     'it should preserve the legacy replay path and return its complete envelope',
   ].join(', '),
