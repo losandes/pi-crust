@@ -1,5 +1,12 @@
-import { afterAll, expect, mock, test } from 'bun:test'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { expect, test } from 'bun:test'
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
@@ -9,13 +16,6 @@ import {
   restoreAll,
   snapshotHandoff,
 } from './handoff-snapshot'
-
-afterAll(() => {
-  // mock.module() leaks across files in bun's shared module registry
-  // (https://bun.sh/docs/test/parallel); restore the real module explicitly
-  // rather than rely on mock.restore(), which does not undo it.
-  mock.module('node:fs', () => require('node:fs'))
-})
 
 const scratch = (): string => mkdtempSync(join(tmpdir(), 'crust-handoff-'))
 
@@ -138,52 +138,46 @@ test(
   [
     'given data/handoff-snapshot::snapshotHandoff',
     'when a file in the directory cannot be read',
-    'it should skip it rather than fail the activity run it watches',
+    'it should skip that file and still record the readable ones',
   ].join(', '),
   () => {
-    // given — mocked, because provoking a real unreadable entry mid-listing
-    // needs a race this test cannot depend on
+    // given
     const dir = scratch()
-    writeFileSync(join(dir, 'design.md'), 'content')
-    const real = require('node:fs')
-    mock.module('node:fs', () => ({
-      ...real,
-      readFileSync: () => {
-        throw new Error('vanished mid-listing')
-      },
-    }))
+    using _scratch = {
+      [Symbol.dispose]: () => rmSync(dir, { recursive: true, force: true }),
+    }
+    writeFileSync(join(dir, 'design.md'), 'design')
+    writeFileSync(join(dir, 'plan.md'), 'plan')
+    chmodSync(join(dir, 'design.md'), 0o000)
 
     // when
     const actual = snapshotHandoff(dir)
 
     // then
-    expect(actual.size).toBe(0)
-    mock.module('node:fs', () => require('node:fs'))
+    expect([...actual.keys()]).toEqual(['plan.md'])
   },
 )
 
 test(
   [
     'given data/handoff-snapshot::snapshotHandoff',
-    'when the directory itself disappears between the check and the walk',
+    'when the handoff path exists but cannot be listed as a directory',
     'it should yield an empty snapshot rather than throw',
   ].join(', '),
   () => {
     // given
-    const real = require('node:fs')
-    mock.module('node:fs', () => ({
-      ...real,
-      readdirSync: () => {
-        throw new Error('ENOENT: no such directory')
-      },
-    }))
+    const dir = scratch()
+    using _scratch = {
+      [Symbol.dispose]: () => rmSync(dir, { recursive: true, force: true }),
+    }
+    const path = join(dir, 'handoff')
+    writeFileSync(path, 'not a directory')
 
     // when
-    const actual = snapshotHandoff('/some/dir')
+    const actual = snapshotHandoff(path)
 
     // then
     expect(actual.size).toBe(0)
-    mock.module('node:fs', () => require('node:fs'))
   },
 )
 
@@ -195,20 +189,47 @@ test(
   ].join(', '),
   () => {
     // given
-    const real = require('node:fs')
-    mock.module('node:fs', () => ({
-      ...real,
-      chmodSync: () => {
-        throw new Error('EPERM')
-      },
-    }))
+    const dir = scratch()
+    using _scratch = {
+      [Symbol.dispose]: () => rmSync(dir, { recursive: true, force: true }),
+    }
+    const path = join(dir, 'handoff')
+    writeFileSync(path, 'not a directory')
     const originals = new Map([['design.md', Buffer.from('original')]])
 
     // when
-    const actual = restoreAll('/some/dir', originals, ['design.md'])
+    const actual = restoreAll(path, originals, ['design.md'])
 
     // then
     expect(actual).toEqual([])
-    mock.module('node:fs', () => require('node:fs'))
+  },
+)
+
+test(
+  [
+    'given data/handoff-snapshot::restoreAll',
+    'when another activity deleted a locked document together with its directory',
+    'it should recreate the document from its saved copy and report it as restored',
+  ].join(', '),
+  () => {
+    // given
+    const dir = scratch()
+    using _scratch = {
+      [Symbol.dispose]: () => rmSync(dir, { recursive: true, force: true }),
+    }
+    const document = 'reviews/plan_readiness.md'
+    const path = join(dir, document)
+    mkdirSync(join(dir, 'reviews'), { recursive: true })
+    writeFileSync(path, 'the original document')
+    chmodSync(path, 0o444)
+    const originals = readAll(dir, [document])
+    rmSync(join(dir, 'reviews'), { recursive: true })
+
+    // when
+    const restored = restoreAll(dir, originals, [document])
+
+    // then
+    expect(restored).toEqual([document])
+    expect(readFileSync(path, 'utf8')).toBe('the original document')
   },
 )
