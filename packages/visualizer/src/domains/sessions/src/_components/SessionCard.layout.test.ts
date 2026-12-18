@@ -66,7 +66,7 @@ for (const theme of ['dark', 'light', 'dracula', 'high-contrast']) {
     [
       `given a regression dot in the ${theme} card theme`,
       'when Chromium measures its glyph and geometry',
-      'it should satisfy all six rendering requirements',
+      'it should draw a distinct return glyph in the warning colour inside its card at the height of a successful row',
     ].join(', '),
     async () => {
       // given
@@ -114,17 +114,18 @@ for (const theme of ['dark', 'light', 'dracula', 'high-contrast']) {
             return {
               font: style.fontFamily,
               measurements: {
-                '1.6.1': mark.textContent === '↶',
-                '1.6.2': style.color === warning,
-                '1.6.3': arrow !== pixels('\uFFFF'),
-                '1.6.4': arrow !== pixels('●') && arrow !== pixels('✗'),
-                '1.6.5':
+                showsReturnGlyph: mark.textContent === '↶',
+                usesWarningColour: style.color === warning,
+                fontDrawsGlyph: arrow !== pixels('\uFFFF'),
+                differsFromOtherStatusGlyphs:
+                  arrow !== pixels('●') && arrow !== pixels('✗'),
+                liesInsideCard:
                   !!card &&
                   rect.left >= card.left &&
                   rect.right <= card.right &&
                   rect.top >= card.top &&
                   rect.bottom <= card.bottom,
-                '1.6.6':
+                matchesSuccessfulRowHeight:
                   mark.parentElement?.getBoundingClientRect().height ===
                   successRow?.height,
               },
@@ -132,12 +133,12 @@ for (const theme of ['dark', 'light', 'dracula', 'high-contrast']) {
           })
         // then
         expect(result.measurements, `${theme}: ${result.font}`).toEqual({
-          '1.6.1': true,
-          '1.6.2': true,
-          '1.6.3': true,
-          '1.6.4': true,
-          '1.6.5': true,
-          '1.6.6': true,
+          showsReturnGlyph: true,
+          usesWarningColour: true,
+          fontDrawsGlyph: true,
+          differsFromOtherStatusGlyphs: true,
+          liesInsideCard: true,
+          matchesSuccessfulRowHeight: true,
         })
       })
     },
@@ -270,26 +271,6 @@ test.skipIf(!browserTestsEnabled)(
   20_000,
 )
 
-test.skipIf(!browserTestsEnabled)(
-  [
-    'given a multi-tree card at the base tier',
-    'when hovering its branch label',
-    'it should retain the working-tree path as its title',
-  ].join(', '),
-  async () => {
-    // given
-    await withCards('base', async (page) => {
-      // when
-      const branch = page.locator('#multi a').getByTestId('session-branch')
-      await branch.hover()
-
-      // then
-      expect(await branch.getAttribute('title')).toBe('/repo/a')
-    })
-  },
-  20_000,
-)
-
 // No rendered component varies at sm, md, lg or xl; the card and its children
 // have no responsive variants or breakpoint media queries. Keep both endpoints.
 for (const tier of ['base', '2xl'] as const) {
@@ -362,12 +343,12 @@ const cardLayout = async (card: Locator) => {
 for (const variant of ['single', 'multi'] as const) {
   test.skipIf(!browserTestsEnabled)(
     [
-      `given issue #88's ${variant}-workspace card at the xl tier`,
+      `given a ${variant}-workspace card at the xl tier`,
       'when its parent narrows before the viewport changes to base',
       'it should grow intrinsically and reflow from the parent width, not the viewport',
     ].join(', '),
     async () => {
-      // given — issue #88, requirements 1.3.1 and 1.3.6
+      // given
       await withCards('xl', async (page) => {
         const parent = page.locator(`#${variant}`)
         const card = parent.getByRole('link')

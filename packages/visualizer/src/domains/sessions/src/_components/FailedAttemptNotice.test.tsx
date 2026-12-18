@@ -13,7 +13,7 @@ for (const checks of [
 ]) {
   test(
     [
-      `given ${checks.length} failed gate verdicts @SC2 @SC5`,
+      `given ${checks.length} failed gate verdicts`,
       'when rendering the notice',
       'it should explain the replacement and recorded checks without hovering',
     ].join(', '),

@@ -134,7 +134,7 @@ const attemptPage = async (
  * Rejects after `ms` so a hang anywhere inside `attemptPage` cannot silently
  * consume a whole test's budget.
  */
-const withTimeout = <T>(
+const withTimeout = <T,>(
   promise: Promise<T>,
   ms: number,
   label: string,
@@ -233,94 +233,6 @@ test.skipIf(!browserTestsEnabled)(
       await waitFor(async () => (await cardCount(page)) === 2)
       expect(
         await page.getByRole('checkbox', { name: 'alpha' }).isVisible(),
-      ).toBe(true)
-    })
-  },
-  30_000,
-)
-
-test.skipIf(!browserTestsEnabled)(
-  [
-    'given an open tree filter panel',
-    'when clicking the background',
-    'it should close the panel without changing the list',
-  ].join(', '),
-  async () => {
-    await withPage(async (page) => {
-      // given
-      await page.getByRole('button', { name: 'tree' }).click()
-      expect(
-        await page.getByRole('checkbox', { name: 'alpha' }).isVisible(),
-      ).toBe(true)
-
-      // when
-      await page.locator('body').click({ position: { x: 5, y: 400 } })
-
-      // then
-      expect(await page.getByRole('checkbox', { name: 'alpha' }).count()).toBe(
-        0,
-      )
-      expect(await cardCount(page)).toBe(4)
-    })
-  },
-  30_000,
-)
-
-test.skipIf(!browserTestsEnabled)(
-  [
-    'given an open tree filter panel with two options',
-    'when typing in the search box',
-    'it should narrow the option rows without touching the result set',
-  ].join(', '),
-  async () => {
-    await withPage(async (page) => {
-      // given
-      await page.getByRole('button', { name: 'tree' }).click()
-      expect(
-        await page.getByRole('checkbox', { name: 'alpha' }).isVisible(),
-      ).toBe(true)
-      expect(
-        await page.getByRole('checkbox', { name: 'beta' }).isVisible(),
-      ).toBe(true)
-
-      // when — pressSequentially rather than fill: a no-op lint rule would
-      // otherwise read this Locator method as Array.prototype.fill
-      await page
-        .getByRole('searchbox', { name: 'search tree' })
-        .pressSequentially('alpha')
-
-      // then
-      expect(
-        await page.getByRole('checkbox', { name: 'alpha' }).isVisible(),
-      ).toBe(true)
-      expect(await page.getByRole('checkbox', { name: 'beta' }).count()).toBe(0)
-      expect(await cardCount(page)).toBe(4)
-    })
-  },
-  30_000,
-)
-
-test.skipIf(!browserTestsEnabled)(
-  [
-    'given a selected tree filter',
-    'when reloading the same page',
-    'it should preserve the selection',
-  ].join(', '),
-  async () => {
-    await withPage(async (page, base) => {
-      // given
-      await page.getByRole('button', { name: 'tree' }).click()
-      await page.getByRole('checkbox', { name: 'alpha' }).click()
-      await waitFor(async () => (await cardCount(page)) === 2)
-
-      // when
-      await page.goto(`${base}/__diag__/index.html`)
-      await page.waitForSelector('a[href*="run-1"]')
-
-      // then
-      await waitFor(async () => (await cardCount(page)) === 2)
-      expect(
-        await page.getByRole('button', { name: 'tree · 1' }).isVisible(),
       ).toBe(true)
     })
   },

@@ -29,7 +29,7 @@ for (const { name, currentColors, owner, expected } of [
 ] as const) {
   test(
     [
-      `given a finished card with ${name} @SC3`,
+      `given a finished card with ${name}`,
       'when rendering its Activity row',
       'it should show the first available colour',
     ].join(', '),
@@ -134,7 +134,7 @@ test(
 
 test(
   [
-    'given two persisted runs and an exhausted return @SC1',
+    'given two persisted runs and an exhausted return',
     'when rendering the session card',
     'it should pass three marks without adding per-agent timeline rows',
   ].join(', '),
@@ -183,7 +183,7 @@ test(
 for (const summaryHasFailures of [true, false]) {
   test(
     [
-      `given ${summaryHasFailures ? 'summary failures' : 'only card event failures'} @SC1 @SC2 @SC3 @SC7`,
+      `given ${summaryHasFailures ? 'summary failures' : 'only card event failures'}`,
       'when rendering the card',
       'it should pass only summary failure marks',
     ].join(', '),

@@ -176,7 +176,7 @@ for (const theme of ['dark', 'light', 'dracula', 'high-contrast']) {
     [
       `given a regression mark in the ${theme} trace theme`,
       'when Chromium measures its glyph and geometry',
-      'it should satisfy all six rendering requirements',
+      'it should draw a distinct return glyph in the warning colour inside its block at the height of a successful block',
     ].join(', '),
     async () => {
       // given
@@ -221,28 +221,30 @@ for (const theme of ['dark', 'light', 'dracula', 'high-contrast']) {
               return {
                 font: style.fontFamily,
                 measurements: {
-                  '1.6.1': mark.textContent === '↶',
-                  '1.6.2': style.color === warning,
-                  '1.6.3': arrow !== pixels('\uFFFF'),
-                  '1.6.4': arrow !== pixels('✓') && arrow !== pixels('✗'),
-                  '1.6.5':
+                  showsReturnGlyph: mark.textContent === '↶',
+                  usesWarningColour: style.color === warning,
+                  fontDrawsGlyph: arrow !== pixels('\uFFFF'),
+                  differsFromOtherStatusGlyphs:
+                    arrow !== pixels('✓') && arrow !== pixels('✗'),
+                  liesInsideBlock:
                     !!block &&
                     rect.left >= block.left &&
                     rect.right <= block.right &&
                     rect.top >= block.top &&
                     rect.bottom <= block.bottom,
-                  '1.6.6': block?.height === success?.height,
+                  matchesSuccessfulBlockHeight:
+                    block?.height === success?.height,
                 },
               }
             })
           // then
           expect(result.measurements, `${theme}: ${result.font}`).toEqual({
-            '1.6.1': true,
-            '1.6.2': true,
-            '1.6.3': true,
-            '1.6.4': true,
-            '1.6.5': true,
-            '1.6.6': true,
+            showsReturnGlyph: true,
+            usesWarningColour: true,
+            fontDrawsGlyph: true,
+            differsFromOtherStatusGlyphs: true,
+            liesInsideBlock: true,
+            matchesSuccessfulBlockHeight: true,
           })
         },
         'success',

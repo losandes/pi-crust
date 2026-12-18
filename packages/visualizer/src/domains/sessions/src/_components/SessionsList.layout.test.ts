@@ -70,7 +70,7 @@ const afterPaint = (page: Page) =>
       ),
   )
 
-// Issue #88, 1.4.1: the extra columns must not appear before md or xl.
+// The extra columns must not appear before md or xl.
 for (const { tier, columns, edge } of [
   { tier: 'base', columns: 1, edge: 'at' },
   { tier: 'md', columns: 1, edge: 'immediately below' },
@@ -178,14 +178,14 @@ for (const { tier, status, inline } of [
 ] as const) {
   test.skipIf(!browserTestsEnabled)(
     [
-      `given issue #88's ${status} card in the ${tier} dashboard grid`,
+      `given a ${status} card in the ${tier} dashboard grid`,
       'when its status, activity dots and start date render',
       inline
         ? 'it should keep the start date right-aligned beside the status chip when the footer fits'
         : 'it should wrap the start date below the status chip when the footer does not fit',
     ].join(', '),
     async () => {
-      // given — issue #88, 1.6.2: measure grid cells, not viewport-wide cards.
+      // given — measure grid cells, not viewport-wide cards.
       await withDashboard(tier, async (page) => {
         const card = page.locator(`main a[href*="dashboard-${status}"]`)
 

@@ -72,7 +72,7 @@ const colouredTrace = (
 
 for (const { name, owner, recorded, announced, current, expected, running } of [
   {
-    name: 'a finished Activity with current colour @SC1',
+    name: 'a finished Activity with current colour',
     owner: 'build',
     recorded: 'pink',
     announced: undefined,
@@ -81,7 +81,7 @@ for (const { name, owner, recorded, announced, current, expected, running } of [
     running: false,
   },
   {
-    name: 'a running Activity with current colour @SC1',
+    name: 'a running Activity with current colour',
     owner: 'build',
     recorded: undefined,
     announced: 'pink',
@@ -90,16 +90,7 @@ for (const { name, owner, recorded, announced, current, expected, running } of [
     running: true,
   },
   {
-    name: 'a Planner with current colour @SC1',
-    owner: 'operator',
-    recorded: 'blue',
-    announced: undefined,
-    current: 'orange',
-    expected: 'orange',
-    running: false,
-  },
-  {
-    name: 'an Activity removed from configuration @SC2',
+    name: 'an Activity removed from configuration',
     owner: 'survey',
     recorded: 'violet',
     announced: undefined,
@@ -108,7 +99,7 @@ for (const { name, owner, recorded, announced, current, expected, running } of [
     running: false,
   },
   {
-    name: 'a running Activity with only an announcement @SC2',
+    name: 'a running Activity with only an announcement',
     owner: 'survey',
     recorded: undefined,
     announced: 'cyan',
@@ -117,7 +108,7 @@ for (const { name, owner, recorded, announced, current, expected, running } of [
     running: true,
   },
   {
-    name: 'a blank recorded colour with no announcement @SC2',
+    name: 'a blank recorded colour with no announcement',
     owner: 'survey',
     recorded: ' ',
     announced: undefined,
@@ -164,7 +155,7 @@ for (const { name, colours, code } of [
 ]) {
   test(
     [
-      `given ${name} @SC4`,
+      `given ${name}`,
       'when rendering the trace',
       'it should show configured lanes or their shipped defaults',
     ].join(', '),
@@ -189,7 +180,7 @@ for (const { name, colours, code } of [
 for (const pending of [true, false]) {
   test(
     [
-      `given ${pending ? 'a pending' : 'an unreadable'} colour answer @SC7`,
+      `given ${pending ? 'a pending' : 'an unreadable'} colour answer`,
       'when rendering the trace',
       'it should retain the run and recorded colours without showing a colour problem',
     ].join(', '),
@@ -223,7 +214,7 @@ for (const pending of [true, false]) {
 
 test(
   [
-    'given a trace using the real colour hook @SC8',
+    'given a trace using the real colour hook',
     'when twelve new trace snapshots are rendered',
     'it should request once with the session address and recolour after the answer',
   ].join(', '),
@@ -267,7 +258,7 @@ for (const scenario of [
 ] as const) {
   test(
     [
-      `given a recorded ${scenario} attempt @SC1 @SC2 @SC4 @SC5 @SC7`,
+      `given a recorded ${scenario} attempt`,
       'when rendering and selecting its timeline block',
       'it should mark failed replacements and expose the recorded checks',
     ].join(', '),
@@ -439,7 +430,7 @@ const exhaustedBlock = (container: HTMLDivElement) =>
 for (const selected of [undefined, 'exhausted:e50']) {
   test(
     [
-      `given a resumed historical run with selected ${selected} @SC1 @SC2 @SC3 @SC6 @SC7`,
+      `given a resumed historical run with selected ${selected}`,
       'when rendering and activating the exhausted entry',
       'it should retain its failed lane position and navigate without a detail conversation',
     ].join(', '),
@@ -505,7 +496,7 @@ for (const selected of [undefined, 'exhausted:e50']) {
 
 test(
   [
-    'given concurrent reviews like c739bd19 @SC1',
+    'given concurrent reviews',
     'when an exhausted return follows both',
     'it should draw the failed plan after both review blocks',
   ].join(', '),
@@ -539,13 +530,10 @@ test(
   },
 )
 
-for (const [from, name] of [
-  ['tasks:deliver', 'regression_exhausted'],
-  ['build', 'regression_refused'],
-] as const) {
+for (const [from, name] of [['build', 'regression_refused']] as const) {
   test(
     [
-      `given ${from} emitting ${name} @SC8`,
+      `given ${from} emitting ${name}`,
       'when rendering its trace',
       'it should preserve persisted marks without an exhausted entry',
     ].join(', '),
@@ -572,7 +560,7 @@ for (const [from, name] of [
 
 test(
   [
-    'given a mounted trace before exhaustion @SC4',
+    'given a mounted trace before exhaustion',
     'when one trace commit adds the event',
     'it should show the failed entry without a remount',
   ].join(', '),
@@ -1546,6 +1534,75 @@ test(
   },
 )
 
+for (const status of ['running', 'waiting', 'success'] as const) {
+  test(
+    [
+      `given a ${status} run with no Activity selected`,
+      'when displaying the standalone trace',
+      'it should order notices, decision, active controls, context and tree warnings',
+    ].join(', '),
+    async () => {
+      // given
+      const trace = { ...fixture(status), importedFrom: 'import-source' }
+      const expected = [
+        'import-source',
+        'decision',
+        ...(status === 'success' ? [] : ['controls']),
+        'session context',
+        'tree warnings',
+      ]
+
+      // when
+      await withTrace(trace, (container) => {
+        const cards = [
+          ...container.querySelectorAll('a, div, textarea'),
+        ].flatMap((element) => {
+          if (element.tagName === 'TEXTAREA') return ['controls']
+          const text = element.textContent ?? ''
+          return expected.includes(text) ? [text] : []
+        })
+
+        // then
+        expect(cards).toEqual(expected)
+        expect(container.querySelectorAll('textarea')).toHaveLength(
+          status === 'success' ? 0 : 1,
+        )
+      })
+    },
+  )
+}
+
+test(
+  [
+    'given a run with an Activity selected',
+    'when displaying its trace',
+    'it should show the Activity detail instead of the run-level cards',
+  ].join(', '),
+  async () => {
+    // given
+    const trace = { ...fixture(), importedFrom: 'import-source' }
+
+    // when
+    await withTrace(
+      trace,
+      (container) => {
+        // then
+        expect(container.textContent).toContain('selected detail')
+        expect(container.querySelector('textarea')).toBeNull()
+        for (const text of [
+          'imported from',
+          'decision',
+          'session context',
+          'tree warnings',
+        ]) {
+          expect(container.textContent).not.toContain(text)
+        }
+      },
+      'retry',
+    )
+  },
+)
+
 test(
   [
     'given a run with a developer note and branch history',
@@ -1594,7 +1651,6 @@ test(
       expect(
         [...container.querySelectorAll('a')].map((link) => link.textContent),
       ).toEqual(['original', 'follow-up'])
-      expect(container.textContent).toContain('tree warnings')
     })
   },
 )

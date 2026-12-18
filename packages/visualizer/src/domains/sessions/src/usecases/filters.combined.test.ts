@@ -4,7 +4,7 @@ import type { SessionSummary } from '../typedefs/session'
 import { matchesFilters, optionsFor, toggled } from './filters'
 
 /**
- * Issue #36, 1.1.4: "A session MUST be shown when, for every category,
+ * "A session MUST be shown when, for every category,
  * either the category's selection is empty, or the session's value for that
  * category is in the selection." `filters.test.ts` proves single-category
  * matching in isolation; nothing in that file exercises two constrained
@@ -109,7 +109,7 @@ test(
   [
     'given lib/filters::matchesFilters',
     'when branch is an empty string and branch is constrained',
-    'it should not match, the same as a null value (1.1.6)',
+    'it should not match, the same as a null value',
   ].join(', '),
   () => {
     // given
@@ -167,7 +167,7 @@ test(
   [
     'given lib/filters::optionsFor',
     'when asked for workspace across sessions that include a null and an empty-string workspace',
-    'it should exclude both, offering only non-empty values a reader could actually select (1.1.7)',
+    'it should exclude both, offering only non-empty values a reader could actually select',
   ].join(', '),
   () => {
     // given

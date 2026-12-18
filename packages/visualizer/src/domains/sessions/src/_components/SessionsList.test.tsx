@@ -21,7 +21,7 @@ import { createSessionsList } from './SessionsList'
 
 test(
   [
-    'given two repositories with different build colours @SC6',
+    'given two repositories with different build colours',
     'when opening the sessions list',
     'it should pass each repository answer to its own card',
   ].join(', '),
@@ -60,7 +60,7 @@ test(
 
 test(
   [
-    'given five runs recording the same repository @SC8',
+    'given five runs recording the same repository',
     'when opening the sessions list',
     'it should ask for current colours once',
   ].join(', '),
@@ -82,7 +82,7 @@ test(
 
 test(
   [
-    'given an open list refreshing five runs of one repository @SC8',
+    'given an open list refreshing five runs of one repository',
     'when at least twelve refresh responses arrive',
     'it should not ask for colours again',
   ].join(', '),
@@ -107,7 +107,7 @@ test(
 for (const pending of [false, true]) {
   test(
     [
-      `given ${pending ? 'a pending' : 'an offline'} colour request @SC7`,
+      `given ${pending ? 'a pending' : 'an offline'} colour request`,
       'when opening the sessions list',
       'it should retain every card with empty current colours',
     ].join(', '),
@@ -495,7 +495,7 @@ for (const state of ['loading', 'empty', 'error'] as const) {
 for (const taskFailure of [true, false]) {
   test(
     [
-      `given a summary with ${taskFailure ? 'a failed task' : 'a failed replaced attempt'} @SC1 @SC3 @SC4`,
+      `given a summary with ${taskFailure ? 'a failed task' : 'a failed replaced attempt'}`,
       'when rendering the list with real cards and dots',
       'it should draw ordered failures from the summary',
     ].join(', '),

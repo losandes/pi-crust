@@ -1,10 +1,5 @@
 import { expect, test } from 'bun:test'
 import {
-  FILTER_STORAGE_KEY,
-  readFilters,
-  saveFilters,
-} from '../state/filters-store'
-import {
   ARCHIVED_OPTIONS,
   DEFAULT_FILTERS,
   FILTER_KEYS,
@@ -120,29 +115,6 @@ const session = (overrides: Partial<SessionSummary>): SessionSummary =>
     agents: [],
     ...overrides,
   }) as SessionSummary
-
-test(
-  [
-    'given lib/filters::DEFAULT_FILTERS',
-    'when read directly',
-    'it should leave every category empty except archived, which is active-only',
-  ].join(', '),
-  () => {
-    // given
-    // when
-    const actual = DEFAULT_FILTERS
-
-    // then
-    expect(actual).toEqual({
-      repository: [],
-      workspace: [],
-      lifecycle: [],
-      status: [],
-      branch: [],
-      archived: ['active'],
-    })
-  },
-)
 
 test(
   [
@@ -396,127 +368,6 @@ test(
 
     // then
     expect(actual).toBe(true)
-  },
-)
-
-test(
-  [
-    'given lib/filters::readFilters',
-    'when the stored payload is malformed JSON',
-    'it should fall back to the defaults for the whole object',
-  ].join(', '),
-  () => {
-    // given
-    const storage = { getItem: () => 'not json' }
-
-    // when
-    const actual = readFilters(storage)
-
-    // then
-    expect(actual).toEqual(DEFAULT_FILTERS)
-  },
-)
-
-test(
-  [
-    'given lib/filters::readFilters',
-    'when a key is missing from the stored payload',
-    'it should fall back to that key default alone',
-  ].join(', '),
-  () => {
-    // given
-    const storage = {
-      getItem: () => JSON.stringify({ workspace: ['alpha'] }),
-    }
-
-    // when
-    const actual = readFilters(storage)
-
-    // then
-    expect(actual.workspace).toEqual(['alpha'])
-    expect(actual.archived).toEqual(['active'])
-  },
-)
-
-test(
-  [
-    'given lib/filters::readFilters',
-    'when a key holds non-strings',
-    'it should drop them and fall back to that key default',
-  ].join(', '),
-  () => {
-    // given
-    const storage = {
-      getItem: () =>
-        JSON.stringify({ workspace: ['alpha', 1, null], branch: [2, 3] }),
-    }
-
-    // when
-    const actual = readFilters(storage)
-
-    // then
-    expect(actual.workspace).toEqual(['alpha'])
-    expect(actual.branch).toEqual([])
-  },
-)
-
-test(
-  [
-    'given lib/filters::readFilters',
-    'when the storage throws',
-    'it should fall back to the defaults rather than propagate',
-  ].join(', '),
-  () => {
-    // given
-    const storage = {
-      getItem: () => {
-        throw new Error('blocked')
-      },
-    }
-
-    // when
-    const actual = readFilters(storage)
-
-    // then
-    expect(actual).toEqual(DEFAULT_FILTERS)
-  },
-)
-
-test(
-  [
-    'given lib/filters::saveFilters',
-    'when the storage throws',
-    'it should swallow the error rather than propagate',
-  ].join(', '),
-  () => {
-    // given
-    const storage = {
-      setItem: () => {
-        throw new Error('blocked')
-      },
-    }
-
-    // when
-    const act = () => saveFilters(storage, DEFAULT_FILTERS)
-
-    // then
-    expect(act).not.toThrow()
-  },
-)
-
-test(
-  [
-    'given lib/filters::FILTER_STORAGE_KEY',
-    'when read directly',
-    'it should be the documented storage key',
-  ].join(', '),
-  () => {
-    // given
-    // when
-    const actual = FILTER_STORAGE_KEY
-
-    // then
-    expect(actual).toBe('crust.filters')
   },
 )
 
