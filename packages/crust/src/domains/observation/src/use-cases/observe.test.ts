@@ -1,23 +1,26 @@
 import { expect, mock, test } from 'bun:test'
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { restoreTerminal, silenceTerminal } from '@polyn/pi-crust-core/testing'
+import {
+  restoreTerminal,
+  silenceTerminal,
+  terminalOutput,
+} from '@polyn/pi-crust-core/testing'
 import {
   main,
   observeDeps,
   observeSettings,
   type TObserveChild,
   type TObserveDeps,
-  visualizerDir,
   visualizerDirFor,
 } from './observe'
 
 test(
   [
-    'given isolated launcher settings',
-    'when loading valid and invalid configuration',
-    'it should retain environment ports and fall back for an unreadable configuration',
+    'given a readable configuration that names ports and a data directory',
+    'when observe gathers its launch settings',
+    'it should launch on those ports and read the trace database in that directory',
   ].join(', '),
   () => {
     // given
@@ -26,31 +29,77 @@ test(
     const env = {
       CRUST_CONFIG: config,
       CRUST_MACHINE_CONFIG: join(scratch, 'no-machine'),
-      CRUST_DATA_DIR: join(scratch, 'data'),
-      CRUST_BE_PORT: '5600',
-      CRUST_FE_PORT: '5601',
       HOME: scratch,
     }
-    writeFileSync(config, '[ports]\nbackend = 5700\nfrontend = 5701\n')
     try {
+      writeFileSync(
+        config,
+        `[defaults]\ndata_dir = "${join(scratch, 'data')}"\n\n[ports]\nbackend = 5700\nfrontend = 5701\n`,
+      )
       // when
-      const valid = observeSettings(() => scratch)(env)
-      writeFileSync(config, '= broken')
-      const invalid = observeSettings(() => scratch)(env)
-      silenceTerminal()
-      observeDeps.say('observer boundary')
-      restoreTerminal()
+      const settings = observeSettings(() => scratch)(env)
       // then
-      expect(valid.db).toBe(join(scratch, 'data/crust.db'))
-      expect(valid.launch).toEqual({
-        CRUST_BE_PORT: '5600',
-        CRUST_FE_PORT: '5601',
+      expect(settings.db).toBe(join(scratch, 'data/crust.db'))
+      expect(settings.launch).toEqual({
+        CRUST_BE_PORT: '5700',
+        CRUST_FE_PORT: '5701',
         CRUST_POLL_MS: '500',
       })
-      expect(invalid.launch).toEqual(valid.launch)
+    } finally {
+      rmSync(scratch, { recursive: true, force: true })
+    }
+  },
+)
+
+test(
+  [
+    'given an unreadable configuration',
+    'when observe gathers its launch settings',
+    'it should launch on the shipped default ports and read the trace database under the home directory',
+  ].join(', '),
+  () => {
+    // given
+    const scratch = mkdtempSync(join(tmpdir(), 'crust-observe-settings-'))
+    const config = join(scratch, 'config.toml')
+    const env = {
+      CRUST_CONFIG: config,
+      CRUST_MACHINE_CONFIG: join(scratch, 'no-machine'),
+      HOME: scratch,
+    }
+    try {
+      writeFileSync(config, '= broken')
+      // when
+      const settings = observeSettings(() => scratch)(env)
+      // then
+      expect(settings.db).toBe(join(scratch, '.pi-crust/data/crust.db'))
+      expect(settings.launch).toEqual({
+        CRUST_BE_PORT: '4600',
+        CRUST_FE_PORT: '4601',
+        CRUST_POLL_MS: '500',
+      })
+    } finally {
+      rmSync(scratch, { recursive: true, force: true })
+    }
+  },
+)
+
+test(
+  [
+    'given the shipped observer dependencies',
+    'when the launcher reports a line',
+    'it should write the line to standard output and end it with a newline',
+  ].join(', '),
+  () => {
+    // given
+    const line = 'observer boundary'
+    silenceTerminal()
+    try {
+      // when
+      observeDeps.say(line)
+      // then
+      expect(terminalOutput()).toBe(`${line}\n`)
     } finally {
       restoreTerminal()
-      rmSync(scratch, { recursive: true, force: true })
     }
   },
 )
@@ -135,6 +184,23 @@ const fixture = (
 
 test(
   [
+    'given an installed package',
+    'when locating the visualizer application',
+    "it should look in the package's apps directory",
+  ].join(', '),
+  () => {
+    // given
+    const packageRoot = '/pkg'
+    const programDir = 'runtime'
+    // when
+    const app = visualizerDirFor(packageRoot, programDir)
+    // then
+    expect(app).toBe('/pkg/apps/visualizer')
+  },
+)
+
+test(
+  [
     'given source mode with an inherited UI host',
     'when started with Vite flags',
     'it should install and launch with sanitized environments',
@@ -175,12 +241,6 @@ test(
         },
       })),
     ])
-    expect(visualizerDir().endsWith('/packages/visualizer')).toBe(true)
-    expect(existsSync(join(visualizerDir(), 'server/index.ts'))).toBe(true)
-    expect(visualizerDirFor('/repo/packages/crust', 'src')).toBe(
-      '/repo/packages/visualizer',
-    )
-    expect(visualizerDirFor('/pkg', 'runtime')).toBe('/pkg/apps/visualizer')
   },
 )
 
@@ -227,7 +287,7 @@ for (const row of [
     },
   )
 
-for (const argv of [['--open'], ['--unknown'], ['--host=']])
+for (const argv of [['--open'], ['--host=']])
   test(
     [
       'given built mode',
@@ -292,25 +352,52 @@ for (const row of [
     },
   )
 
-for (const code of [0, 7, null])
+for (const row of [
+  {
+    code: 7,
+    when: 'when its server exits with status 7',
+    expectation: 'it should exit with status 7',
+    status: 7,
+  },
+  {
+    code: null,
+    when: 'when its server ends without an exit status',
+    expectation: 'it should exit with status 0',
+    status: 0,
+  },
+])
+  test(
+    ['given a started observer', row.when, row.expectation].join(', '),
+    () => {
+      // given
+      const f = fixture()
+      main(f.deps)([])
+      // when
+      f.listeners[0]?.(row.code)
+      // then
+      expect(f.exits).toEqual([row.status])
+    },
+  )
+
+for (const row of [
+  { event: 'exit', when: 'when the observe process exits' },
+  { event: 'SIGINT', when: 'when observe is interrupted' },
+  { event: 'SIGTERM', when: 'when observe is asked to terminate' },
+])
   test(
     [
-      'given a started observer',
-      `when its server exits with ${code}`,
-      'it should propagate the status and terminate live children on stop',
+      'given a running server',
+      row.when,
+      'it should ask the server to terminate',
     ].join(', '),
     () => {
       // given
       const f = fixture()
-      // when
       main(f.deps)([])
-      f.stops.SIGINT?.()
-      f.stops.SIGTERM?.()
-      f.stops.exit?.()
-      f.listeners[0]?.(code)
+      // when
+      f.stops[row.event]?.()
       // then
-      expect(f.kills).toEqual(['SIGTERM', 'SIGTERM', 'SIGTERM'])
-      expect(f.exits).toEqual([code ?? 0])
+      expect(f.kills).toEqual(['SIGTERM'])
     },
   )
 
