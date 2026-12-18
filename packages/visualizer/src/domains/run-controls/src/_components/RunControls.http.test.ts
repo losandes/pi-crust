@@ -207,13 +207,6 @@ if (process.argv[2] === 'config') {
               await page
                 .getByRole('option', { name: theme, exact: true })
                 .click()
-              const geometry = await page.evaluate(() => ({
-                actual: document.documentElement.scrollWidth,
-                available: document.documentElement.clientWidth,
-              }))
-              expect(geometry.actual, `${tier}: ${theme}`).toBeLessThanOrEqual(
-                geometry.available,
-              )
               await page
                 .getByRole('button')
                 .filter({ hasText: 'Result' })

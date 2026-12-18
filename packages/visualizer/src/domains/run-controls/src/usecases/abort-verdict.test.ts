@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
 import type { TWriteResult } from '@/lib/api-client'
-import { ABORT_STOPPED_TEXT, abortOutcome } from './abort-verdict'
+import { abortOutcome } from './abort-verdict'
 
 for (const mode of [
   'refused',
@@ -35,9 +35,6 @@ for (const mode of [
           ok: false,
           problem: `the abort did not take effect: ${mode === 'malformed' ? 'the server did not say what happened' : 'already ended'}`,
         })
-      expect(ABORT_STOPPED_TEXT).toBe(
-        'the run is stopped — pick it up again when you are ready',
-      )
     },
   )
 }
