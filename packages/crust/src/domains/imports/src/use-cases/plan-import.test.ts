@@ -301,6 +301,24 @@ test(
       'its answer supersedes the provisional answer',
     )
     expect(actual.record?.documents[0]?.appended).toEqual(['first', 'second'])
+    expect(actual.record?.documents[0]).toMatchObject({
+      status: 'imported',
+      versions: [{ used: true }],
+    })
+    expect(actual.record?.comments).toMatchObject([
+      {
+        address: 'first',
+        placement: 'appended',
+        author: 'alice',
+        association: 'MEMBER',
+      },
+      {
+        address: 'second',
+        placement: 'appended',
+        author: 'alice',
+        association: 'MEMBER',
+      },
+    ])
     expect(actual.writes[0]?.content.indexOf('first\n')).toBeLessThan(
       actual.writes[0]?.content.indexOf('second\n') ?? 0,
     )
