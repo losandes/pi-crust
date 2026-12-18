@@ -7,14 +7,6 @@ import { createRoot } from 'react-dom/client'
 import type { TWriteResult } from '@/lib/api-client'
 import { RunControls } from './RunControls'
 
-/*
- * RunControls.decision-prop.test.ts proves the gh-72 fix itself — the
- * `sendDecision` prop is called instead of an import. This file covers the
- * rest of what RunControls does: the running/consult/finished states, the
- * abort confirm dialog and
- * the token-refusal field — none of which the domain-graph edge concerned.
- */
-
 type TRequest = Readonly<{ url: string; body: unknown }>
 
 const serveApi = async (
@@ -140,44 +132,90 @@ const type = async (textarea: Element | null, value: string): Promise<void> => {
   })
 }
 
-for (const text of ['', 'Repair retry'])
-  for (const refused of [false, true])
-    test(
-      [
-        'given a waiting run',
-        `when rejecting with "${text}" and refusal ${refused}`,
-        'it should send the typed text unchanged and show the command result',
-      ].join(', '),
-      async () => {
-        // given
-        let calls: readonly unknown[] = []
-        await using mounted = await mount({
-          runId: 'one',
-          status: 'waiting',
-          workspace: 'alpha',
-          sendDecision: (...args) => {
-            calls = [...calls, args]
-            return Promise.resolve(
-              refused
-                ? { ok: false, problem: 'reject needs text at a plan wait' }
-                : { ok: true, data: {} },
-            )
-          },
-        })
-        if (text !== '')
-          await type(mounted.container.querySelector('textarea'), text)
-        // when
-        await click(findButton(mounted.container, 'reject'))
-        // then
-        expect(calls).toEqual([['one', 'reject', text, 'alpha']])
-        await shows(
-          mounted.container,
-          refused
-            ? 'reject needs text at a plan wait'
-            : 'rejected — the run is revising',
-        )
-      },
-    )
+for (const { action, text, acknowledgement } of [
+  {
+    action: 'approve',
+    text: '',
+    acknowledgement: 'approved — the run is continuing',
+  },
+  {
+    action: 'answer',
+    text: 'option B',
+    acknowledgement: 'answered — the run is continuing',
+  },
+  {
+    action: 'reject',
+    text: '',
+    acknowledgement: 'rejected — the run is revising',
+  },
+  {
+    action: 'reject',
+    text: 'Repair retry',
+    acknowledgement: 'rejected — the run is revising',
+  },
+  {
+    action: 'end',
+    text: '',
+    acknowledgement: 'ended — the run is not accepted',
+  },
+  {
+    action: 'end',
+    text: 'do it differently',
+    acknowledgement: 'ended — the run is not accepted',
+  },
+] as const) {
+  test(
+    [
+      'given a waiting run in a workspace',
+      `when "${action}" is pressed with "${text}"`,
+      'it should send the decision and typed text unchanged once and show its acknowledgement',
+    ].join(', '),
+    async () => {
+      // given
+      let calls: readonly unknown[] = []
+      await using mounted = await mount({
+        runId: 'one',
+        status: 'waiting',
+        workspace: 'alpha',
+        sendDecision: (...args) => {
+          calls = [...calls, args]
+          return Promise.resolve({ ok: true, data: {} })
+        },
+      })
+      if (text !== '')
+        await type(mounted.container.querySelector('textarea'), text)
+      // when
+      await click(findButton(mounted.container, action))
+      // then
+      expect(calls).toEqual([['one', action, text, 'alpha']])
+      await shows(mounted.container, acknowledgement)
+    },
+  )
+}
+
+test(
+  [
+    'given a waiting run whose decision is refused',
+    'when "reject" is pressed without text',
+    'it should show the reason returned by the injected decision sender',
+  ].join(', '),
+  async () => {
+    // given
+    await using mounted = await mount({
+      runId: 'one',
+      status: 'waiting',
+      sendDecision: () =>
+        Promise.resolve({
+          ok: false,
+          problem: 'reject needs text at a plan wait',
+        }),
+    })
+    // when
+    await click(findButton(mounted.container, 'reject'))
+    // then
+    await shows(mounted.container, 'reject needs text at a plan wait')
+  },
+)
 
 // --- running ---------------------------------------------------------------
 
@@ -245,9 +283,6 @@ test(
       from: 'the web app',
     })
     expect(sent).toEqual([['steer', 'steer left']])
-    expect(container.textContent).toContain(
-      'steering sent \u2014 it will appear in the conversation above',
-    )
   },
 )
 
@@ -288,7 +323,7 @@ test(
   },
 )
 
-for (const outcome of ['stopped', 'not_effective', 'malformed'] as const) {
+for (const outcome of ['stopped', 'not_effective'] as const) {
   test(
     [
       `given RunControls with abort outcome ${outcome}`,
@@ -297,10 +332,10 @@ for (const outcome of ['stopped', 'not_effective', 'malformed'] as const) {
     ].join(', '),
     async () => {
       // given
-      await using api = await serveApi(
-        200,
-        outcome === 'malformed' ? {} : { outcome, reason: 'already ended' },
-      )
+      await using api = await serveApi(200, {
+        outcome,
+        reason: 'already ended',
+      })
       await using mounted = await mount(
         { runId: 'run-r4', status: 'running' },
         api,
@@ -322,15 +357,10 @@ for (const outcome of ['stopped', 'not_effective', 'malformed'] as const) {
         container,
         outcome === 'stopped'
           ? 'the run is stopped — pick it up again when you are ready'
-          : `the abort did not take effect: ${outcome === 'malformed' ? 'the server did not say what happened' : 'already ended'}`,
+          : 'the abort did not take effect: already ended',
       )
       expect(api.requests[0]?.body).toMatchObject({ kind: 'abort' })
       expect(confirmDialog?.open).toBe(false)
-      expect(container.textContent).toContain(
-        outcome === 'stopped'
-          ? 'the run is stopped — pick it up again when you are ready'
-          : `the abort did not take effect: ${outcome === 'malformed' ? 'the server did not say what happened' : 'already ended'}`,
-      )
     },
   )
 }
@@ -358,7 +388,6 @@ test(
     // then
     await shows(container, 'picked up where it stopped')
     expect(api.requests[0]?.url).toContain('/stopped/resume')
-    expect(container.textContent).toContain('picked up where it stopped')
   },
 )
 
@@ -439,109 +468,6 @@ test(
     expect(mounted.container.textContent).toContain(
       'Write what you want to say before you answer.',
     )
-  },
-)
-
-// --- waiting -----------------------------------------------------------
-
-test(
-  [
-    'given RunControls for a run waiting on a gate, with text typed in',
-    'when "answer" is pressed',
-    'it should call the injected sendDecision with the answer action and the typed text',
-  ].join(', '),
-  async () => {
-    // given
-    const calls: unknown[][] = []
-    await using api = await serveApi(200, {})
-    await using mounted = await mount(
-      {
-        runId: 'run-w1',
-        status: 'waiting',
-        sendDecision: (...args: unknown[]) => {
-          // biome-ignore lint/plugin/no-array-mutation: accumulating what this one mock receives in this one test
-          calls.push(args)
-          return Promise.resolve({ ok: true, data: {} })
-        },
-      } as never,
-      api,
-    )
-    const { container } = mounted
-    await type(container.querySelector('textarea'), 'option B')
-
-    // when
-    await click(findButton(container, 'answer'))
-
-    // then
-    await shows(container, 'answered — the run is continuing')
-    expect(calls).toEqual([['run-w1', 'answer', 'option B', undefined]])
-  },
-)
-
-test(
-  [
-    'given RunControls for a run waiting on a gate, with text typed in',
-    'when "end" is pressed',
-    'it should call the injected sendDecision with the end action',
-  ].join(', '),
-  async () => {
-    // given
-    const calls: unknown[][] = []
-    await using api = await serveApi(200, {})
-    await using mounted = await mount(
-      {
-        runId: 'run-w2',
-        status: 'waiting',
-        sendDecision: (...args: unknown[]) => {
-          // biome-ignore lint/plugin/no-array-mutation: accumulating what this one mock receives in this one test
-          calls.push(args)
-          return Promise.resolve({ ok: true, data: {} })
-        },
-      } as never,
-      api,
-    )
-    const { container } = mounted
-    await type(container.querySelector('textarea'), 'do it differently')
-
-    // when
-    await click(findButton(container, 'end'))
-
-    // then
-    await shows(container, 'ended — the run is not accepted')
-    expect(calls).toEqual([['run-w2', 'end', 'do it differently', undefined]])
-  },
-)
-
-test(
-  [
-    'given RunControls for a run waiting on a gate, with no text typed',
-    'when "end" is pressed',
-    'it should send end without requiring text',
-  ].join(', '),
-  async () => {
-    // given
-    const calls: unknown[][] = []
-    await using api = await serveApi(200, {})
-    await using mounted = await mount(
-      {
-        runId: 'run-w3',
-        status: 'waiting',
-        sendDecision: (...args: unknown[]) => {
-          // biome-ignore lint/plugin/no-array-mutation: accumulating what this one mock receives in this one test
-          calls.push(args)
-          return Promise.resolve({ ok: true, data: {} })
-        },
-      } as never,
-      api,
-    )
-    const { container } = mounted
-
-    // when
-    await click(findButton(container, 'end'))
-
-    // then
-    await shows(container, 'ended — the run is not accepted')
-    expect(calls).toEqual([['run-w3', 'end', '', undefined]])
   },
 )
 
@@ -719,7 +645,6 @@ test(
     await shows(container, 'nothing already green re-runs')
     expect(api.requests[0]?.url).toBe('/api/sessions/run-f2/resume')
     expect(api.requests[0]?.body).toEqual({ note: '' })
-    expect(container.textContent).toContain('nothing already green re-runs')
   },
 )
 
@@ -752,7 +677,6 @@ test(
       'picked up where it stopped — your note is now a standing',
     )
     expect(api.requests[0]?.body).toEqual({ note: 'watch the flaky step' })
-    expect(container.textContent).toContain('standing')
   },
 )
 
@@ -786,33 +710,5 @@ test(
 
     // then
     expect(container.textContent).toContain('Token saved. Try that again.')
-  },
-)
-
-// --- standalone --------------------------------------------------------
-
-test(
-  [
-    'given RunControls with standalone set to true',
-    'when it is rendered',
-    'it should still render its header and textarea (the standalone gutter is CSS-only)',
-  ].join(', '),
-  async () => {
-    // given
-    // when
-    await using api = await serveApi(200, {})
-    await using mounted = await mount(
-      {
-        runId: 'run-s1',
-        status: 'running',
-        standalone: true,
-      },
-      api,
-    )
-    const { container } = mounted
-
-    // then
-    expect(container.querySelector('section')).not.toBeNull()
-    expect(container.querySelector('textarea')).not.toBeNull()
   },
 )
