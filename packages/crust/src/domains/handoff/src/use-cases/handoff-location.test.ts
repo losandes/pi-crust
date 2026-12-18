@@ -1,16 +1,12 @@
 import { expect, test } from 'bun:test'
 import { join, resolve } from 'node:path'
-import {
-  defaultHandoffDir,
-  isSharedHandoffDir,
-  resolveHandoffDir,
-} from './handoff-location'
+import { isSharedHandoffDir, resolveHandoffDir } from './handoff-location'
 
 test(
   [
     'given use-cases/handoff-location::resolveHandoffDir',
     'when no --handoff override was given',
-    "it should land on exactly today's path",
+    'it should resolve to context_handoff inside the run directory',
   ].join(', '),
   () => {
     // given
@@ -25,11 +21,6 @@ test(
     const actual = resolveHandoffDir(params)
 
     // then
-    // then
-    expect(actual).toEqual(
-      defaultHandoffDir('.pi-crust/data/sessions/a1b2c3d4'),
-    )
-    // then
     expect(actual).toEqual(
       resolve(
         join('.pi-crust/data', 'sessions', 'a1b2c3d4', 'context_handoff'),
@@ -38,47 +29,30 @@ test(
   },
 )
 
-test(
-  [
-    'given use-cases/handoff-location::resolveHandoffDir',
-    'when the override contains {session_id}',
-    'it should expand it to the run id',
-  ].join(', '),
-  () => {
-    // given
-    // when
-    const actual = resolveHandoffDir({
-      repoRoot: '/repo',
-      runDir: '.pi-crust/data/sessions/a1b2c3d4',
-      runId: 'a1b2c3d4',
-      override: 'specs/{session_id}',
-    })
+for (const token of ['{session_id}', '{run_id}']) {
+  test(
+    [
+      'given use-cases/handoff-location::resolveHandoffDir',
+      `when the override contains ${token}`,
+      'it should expand it to the run id',
+    ].join(', '),
+    () => {
+      // given
+      const params = {
+        repoRoot: '/repo',
+        runDir: '.pi-crust/data/sessions/a1b2c3d4',
+        runId: 'a1b2c3d4',
+        override: `specs/${token}`,
+      }
 
-    // then
-    expect(actual).toEqual(resolve('/repo/specs/a1b2c3d4'))
-  },
-)
+      // when
+      const actual = resolveHandoffDir(params)
 
-test(
-  [
-    'given use-cases/handoff-location::resolveHandoffDir',
-    'when the override contains {run_id}',
-    'it should expand it the same as {session_id}, because the codebase calls it run_id everywhere else',
-  ].join(', '),
-  () => {
-    // given
-    // when
-    const actual = resolveHandoffDir({
-      repoRoot: '/repo',
-      runDir: '.pi-crust/data/sessions/a1b2c3d4',
-      runId: 'a1b2c3d4',
-      override: 'specs/{run_id}',
-    })
-
-    // then
-    expect(actual).toEqual(resolve('/repo/specs/a1b2c3d4'))
-  },
-)
+      // then
+      expect(actual).toEqual(resolve('/repo/specs/a1b2c3d4'))
+    },
+  )
+}
 
 test(
   [
