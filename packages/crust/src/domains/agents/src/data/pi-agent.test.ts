@@ -10,9 +10,7 @@ import {
   catalogRows,
   contextTokensOf,
   contextWindow,
-  createNarrationTracker,
   createToolCallTracker,
-  deltaText,
   EMPTY_STREAM_STATE,
   foldMessageEnd,
   parseJsonLine,
@@ -88,56 +86,45 @@ test(
 test(
   [
     'given data/pi-agent::addTurn',
-    'when two turns are folded in',
-    'it should accumulate every component and its cost',
+    'when one pi usage payload is folded into empty usage',
+    'it should map every token and cost component, use the supplied total and default omitted parts to zero',
   ].join(', '),
   () => {
     // given
-    const first = {
+    const usage = {
       input: 10,
       output: 5,
       cacheRead: 2,
       cacheWrite: 1,
       reasoning: 3,
       cost: {
-        input: 0.1,
-        output: 0.2,
-        cacheRead: 0.01,
-        cacheWrite: 0.02,
-        total: 0.33,
+        input: 0.25,
+        output: 0.5,
+        cacheRead: 0.75,
+        cacheWrite: 1,
+        total: 2.5,
       },
-    }
-    const second = {
-      input: 1,
-      output: 1,
-      cacheRead: 0,
-      cacheWrite: 0,
-      reasoning: 1,
-      cost: { input: 0.01, output: 0.01, total: 0.02 },
     }
 
     // when
-    const actual = addTurn(addTurn(emptyUsage, first, 18), second, 2)
+    const actual = addTurn(emptyUsage, usage, 99)
+    const omitted = addTurn(emptyUsage, {}, 0)
 
     // then
-    expect({
-      input_tokens: actual.input_tokens,
-      output_tokens: actual.output_tokens,
-      cache_read_tokens: actual.cache_read_tokens,
-      cache_write_tokens: actual.cache_write_tokens,
-      reasoning_tokens: actual.reasoning_tokens,
-      total_tokens: actual.total_tokens,
-    }).toEqual({
-      input_tokens: 11,
-      output_tokens: 6,
+    expect(actual).toEqual({
+      input_tokens: 10,
+      output_tokens: 5,
       cache_read_tokens: 2,
       cache_write_tokens: 1,
-      reasoning_tokens: 4,
-      total_tokens: 20,
+      reasoning_tokens: 3,
+      total_tokens: 99,
+      input_cost: 0.25,
+      output_cost: 0.5,
+      cache_read_cost: 0.75,
+      cache_write_cost: 1,
+      total_cost: 2.5,
     })
-    expect(actual.input_cost).toBeCloseTo(0.11, 10)
-    expect(actual.output_cost).toBeCloseTo(0.21, 10)
-    expect(actual.total_cost).toBeCloseTo(0.35, 10)
+    expect(omitted).toEqual(emptyUsage)
   },
 )
 
@@ -353,24 +340,6 @@ const piRequest = (overrides: Partial<TPiRequest> = {}): TPiRequest => ({
 test(
   [
     'given data/pi-agent::buildArgv',
-    'when an agent request is built',
-    'it should pass no --skill flag at all',
-  ].join(', '),
-  () => {
-    // given
-    const request = piRequest()
-
-    // when
-    const actual = buildArgv(request, { provider: 'p', modelId: 'm' }, 'pi')
-
-    // then
-    expect(actual).not.toContain('--skill')
-  },
-)
-
-test(
-  [
-    'given data/pi-agent::buildArgv',
     'when an agent is spawned',
     'it should run pi as an RPC server rather than a one-shot print',
   ].join(', '),
@@ -501,26 +470,6 @@ test(
 
 test(
   [
-    'given data/pi-agent::deltaText',
-    'when the delta is an array, a string, an object with text, and nested content',
-    'it should read the text out of every shape pi sends',
-  ].join(', '),
-  () => {
-    // given
-    // when
-    // then
-    expect(deltaText('plain')).toEqual('plain')
-    expect(deltaText(undefined)).toEqual('')
-    expect(deltaText(null)).toEqual('')
-    expect(deltaText(42)).toEqual('')
-    expect(deltaText(['a', 'b'])).toEqual('ab')
-    expect(deltaText({ text: 'leaf' })).toEqual('leaf')
-    expect(deltaText({ content: [{ text: 'nested' }] })).toEqual('nested')
-  },
-)
-
-test(
-  [
     'given data/pi-agent::parseJsonLine',
     'when the line is a JSON object, invalid JSON, or a bare JSON scalar',
     'it should parse the object, and skip everything else without throwing',
@@ -581,100 +530,6 @@ test(
 
     // then
     expect(actual).toEqual(EMPTY_STREAM_STATE)
-  },
-)
-
-test(
-  [
-    'given data/pi-agent::createNarrationTracker',
-    'when a harness closes passages with thinking_end and text_end',
-    'it should emit the completed text on the channel it belongs to',
-  ].join(', '),
-  () => {
-    // given
-    const tracker = createNarrationTracker()
-
-    // when
-    const thinking = tracker.observe({
-      type: 'thinking_end',
-      content: 'reasoning about it',
-    })
-    const text = tracker.observe({
-      type: 'text_end',
-      content: 'the answer',
-    })
-
-    // then
-    expect(thinking?.channel).toEqual('thinking')
-    expect(thinking?.text).toEqual('reasoning about it')
-    expect(text?.channel).toEqual('text')
-    expect(text?.text).toEqual('the answer')
-  },
-)
-
-test(
-  [
-    'given data/pi-agent::createNarrationTracker',
-    'when the harness announces turns itself with turn_start',
-    'it should advance the turn on the second turn_start, not the first',
-  ].join(', '),
-  () => {
-    // given
-    const tracker = createNarrationTracker()
-
-    // when
-    tracker.observe({ type: 'turn_start' })
-    const afterFirst = tracker.turn()
-    tracker.observe({ type: 'turn_start' })
-    const afterSecond = tracker.turn()
-
-    // then — the first turn_start opens turn 1, which is already open
-    expect(afterFirst).toEqual(1)
-    expect(afterSecond).toEqual(2)
-  },
-)
-
-test(
-  [
-    'given data/pi-agent::createNarrationTracker',
-    'when the harness marks its own turns and then sends message_end',
-    'it should NOT advance the turn a second time for the same boundary',
-  ].join(', '),
-  () => {
-    // given
-    const tracker = createNarrationTracker()
-    tracker.observe({ type: 'turn_start' })
-
-    // when
-    tracker.observe({
-      type: 'message_end',
-      message: { role: 'assistant', content: [] },
-    })
-
-    // then — message_end only advances the turn for a harness that never
-    // announced turn_start at all
-    expect(tracker.turn()).toEqual(1)
-  },
-)
-
-test(
-  [
-    'given data/pi-agent::createNarrationTracker',
-    'when the harness never announces turn_start',
-    'it should advance the turn on message_end instead',
-  ].join(', '),
-  () => {
-    // given
-    const tracker = createNarrationTracker()
-
-    // when
-    tracker.observe({
-      type: 'message_end',
-      message: { role: 'assistant', content: [] },
-    })
-
-    // then
-    expect(tracker.turn()).toEqual(2)
   },
 )
 

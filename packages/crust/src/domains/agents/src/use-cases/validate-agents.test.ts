@@ -8,7 +8,7 @@ import { validateAgents } from './validate-agents'
 for (const missing of ['system', 'user', 'neither'] as const) {
   test(
     [
-      `given @SC14 an agent missing ${missing} required prompt files`,
+      `given an agent missing ${missing} required prompt files`,
       'when validated for a run',
       'it should report the Activity, filename and directory while treating revise.md as optional',
     ].join(', '),

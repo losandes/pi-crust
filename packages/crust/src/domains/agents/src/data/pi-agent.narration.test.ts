@@ -191,8 +191,8 @@ test(
 test(
   [
     'given data/pi-agent::deltaText',
-    'when a harness spells the delta as an object or a content array',
-    'it should read all the shapes rather than only the bare string',
+    'when a harness sends text shapes or values carrying no text',
+    'it should read every text shape and return empty text for absent or non-text values',
   ].join(', '),
   () => {
     // given — which shape arrives depends on the provider, not on this code
@@ -201,6 +201,9 @@ test(
       { text: 'wrapped' },
       [{ text: 'in ' }, { text: 'parts' }],
       { content: [{ text: 'nested' }] },
+      undefined,
+      JSON.parse('null'),
+      42,
     ]
 
     // when
@@ -208,6 +211,87 @@ test(
 
     // then — a pane that silently shows nothing for one provider is worse
     // than no pane at all
-    expect(actual).toEqual(['plain', 'wrapped', 'in parts', 'nested'])
+    expect(actual).toEqual([
+      'plain',
+      'wrapped',
+      'in parts',
+      'nested',
+      '',
+      '',
+      '',
+    ])
+  },
+)
+
+test(
+  [
+    'given data/pi-agent::createNarrationTracker',
+    'when a harness closes passages with thinking_end and text_end',
+    'it should emit the completed text on the channel it belongs to',
+  ].join(', '),
+  () => {
+    // given
+    const tracker = createNarrationTracker()
+
+    // when
+    const thinking = tracker.observe({
+      type: 'thinking_end',
+      content: 'reasoning about it',
+    })
+    const text = tracker.observe({
+      type: 'text_end',
+      content: 'the answer',
+    })
+
+    // then
+    expect(thinking?.channel).toEqual('thinking')
+    expect(thinking?.text).toEqual('reasoning about it')
+    expect(text?.channel).toEqual('text')
+    expect(text?.text).toEqual('the answer')
+  },
+)
+
+test(
+  [
+    'given data/pi-agent::createNarrationTracker',
+    'when the harness announces turns itself with turn_start',
+    'it should advance the turn on the second turn_start, not the first',
+  ].join(', '),
+  () => {
+    // given
+    const tracker = createNarrationTracker()
+
+    // when
+    tracker.observe({ type: 'turn_start' })
+    const afterFirst = tracker.turn()
+    tracker.observe({ type: 'turn_start' })
+    const afterSecond = tracker.turn()
+
+    // then — the first turn_start opens turn 1, which is already open
+    expect(afterFirst).toEqual(1)
+    expect(afterSecond).toEqual(2)
+  },
+)
+
+test(
+  [
+    'given data/pi-agent::createNarrationTracker',
+    'when the harness marks its own turns and then sends message_end',
+    'it should NOT advance the turn a second time for the same boundary',
+  ].join(', '),
+  () => {
+    // given
+    const tracker = createNarrationTracker()
+    tracker.observe({ type: 'turn_start' })
+
+    // when
+    tracker.observe({
+      type: 'message_end',
+      message: { role: 'assistant', content: [] },
+    })
+
+    // then — message_end only advances the turn for a harness that never
+    // announced turn_start at all
+    expect(tracker.turn()).toEqual(1)
   },
 )
