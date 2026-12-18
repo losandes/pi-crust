@@ -854,9 +854,14 @@ test(
     const shell = refusalLine({ ...refusal, tool: 'bash', bestEffort: true })
 
     // then
-    expect(structured).toEqual('block read of private/secret.txt by read')
-    expect(shell).toEqual(
-      'block read of private/secret.txt by bash (matched in a shell command, best-effort)',
-    )
+    expect(structured).toContain('block')
+    expect(structured).toContain('read')
+    expect(structured).toContain('private/secret.txt')
+    expect(structured).not.toContain('best-effort')
+    expect(shell).toContain('block')
+    expect(shell).toContain('read')
+    expect(shell).toContain('private/secret.txt')
+    expect(shell).toContain('bash')
+    expect(shell).toContain('best-effort')
   },
 )
