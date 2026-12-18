@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test'
 import { aLayer } from './config-layer-fixture.test'
 import { layerFaults } from './layer-faults'
 
-for (const key of ['defaults', 'tasks', 'typo', 'routing', 'override']) {
+for (const key of ['defaults', 'tasks', 'typo', 'routing', 'override', 'db']) {
   test(
     [
       `given ${key} in an activities file`,
@@ -24,7 +24,8 @@ for (const key of ['defaults', 'tasks', 'typo', 'routing', 'override']) {
       // when
       const actual = layerFaults(layers)
       // then
-      if (['routing', 'override'].includes(key)) expect(actual).toEqual([])
+      if (['routing', 'override', 'db'].includes(key))
+        expect(actual).toEqual([])
       else {
         expect(actual[0]).toContain('/machine/pi-crust.toml')
         expect(actual[0]).toContain(

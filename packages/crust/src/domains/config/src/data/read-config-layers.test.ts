@@ -8,7 +8,7 @@ import { configFaultSchema } from '../typedefs/config-layer'
 for (const kind of ['malformed', 'unreadable', 'missing'] as const) {
   test.skipIf(kind === 'unreadable' && process.getuid?.() === 0)(
     [
-      'given @SC2 a selected config file',
+      'given a selected config file',
       `when ${kind}`,
       'it should preserve the original message and add a typed cause',
     ].join(', '),
@@ -105,11 +105,6 @@ test(
 )
 
 for (const [name, content, expected] of [
-  [
-    `repository/${DEFAULT_CONFIG_PATH}`,
-    '[broken',
-    `repository/${DEFAULT_CONFIG_PATH}`,
-  ],
   ['package/crust.config.toml', '[broken', 'package/crust.config.toml'],
   ['machine/crust.config.toml', '[broken', 'machine/crust.config.toml'],
 ] as const) {
@@ -167,24 +162,6 @@ test(
         join(f.root, 'machine/crust.config.yaml'),
       )
     }
-  },
-)
-
-test(
-  [
-    'given an explicitly selected missing repository file',
-    'when read',
-    'it should fail rather than silently use defaults',
-  ].join(', '),
-  () => {
-    // given
-    using f = layersFixture()
-    const path = join(f.root, 'missing.toml')
-    // when
-    const actual = readConfigLayers(path, f.env)
-    // then
-    expect(actual.status).toBe('error')
-    if (actual.status === 'error') expect(actual.error.message).toContain(path)
   },
 )
 

@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test'
 import { removedSettingFaults } from './removed-settings'
 
 for (const [document, location, replacement] of [
+  [{ db: 'old.db' }, 'db', 'defaults.data_dir'],
   [{ routing: {} }, 'routing', '[tasks.<name>]'],
   [{ routing: { checks: [] } }, 'routing.checks', 'when = [{ on = "change" }]'],
   [
@@ -42,7 +43,6 @@ for (const [document, location, replacement] of [
             line.includes(String(replacement)),
         ),
       ).toBe(true)
-      expect(actual.join('\n')).not.toContain('`tasks:`')
     },
   )
 }

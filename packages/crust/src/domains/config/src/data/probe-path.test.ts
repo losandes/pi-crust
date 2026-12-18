@@ -7,7 +7,7 @@ import { probeDirectory, probeFile } from './probe-path'
 for (const kind of ['missing', 'beneath-file', 'file', 'directory'] as const) {
   test(
     [
-      'given @SC2 a filesystem path',
+      'given a filesystem path',
       `when probing ${kind}`,
       'it should distinguish existence and kind',
     ].join(', '),
@@ -39,7 +39,7 @@ for (const kind of ['missing', 'beneath-file', 'file', 'directory'] as const) {
 for (const kind of ['file', 'directory', 'parent'] as const) {
   test.skipIf(process.getuid?.() === 0)(
     [
-      'given @SC2 mode 000',
+      'given mode 000',
       `when probing ${kind}`,
       'it should report permission failure',
     ].join(', '),

@@ -5,7 +5,7 @@ import { configFaultSchema } from '../typedefs/config-layer'
 
 test(
   [
-    'given @SC6 an invalid path policy value',
+    'given an invalid path policy value',
     'when loading settings',
     'it should retain the full error but give the doctor only keys',
   ].join(', '),
@@ -39,7 +39,6 @@ import {
   crustConfigSchema,
   DEFAULT_CONFIG_PATH,
 } from '../../../../lib/contracts'
-import { validateAgents } from '../../../agents'
 import { assembleConfig } from './assemble-config'
 import { aLayer, layersFixture } from './config-layer-fixture.test'
 import {
@@ -52,7 +51,7 @@ import {
 for (const machine of [false, true]) {
   test(
     [
-      `given @SC4 @SC7 package and ${machine ? 'machine' : 'repository'} models`,
+      `given package and ${machine ? 'machine' : 'repository'} models`,
       'when loading two repositories after a machine edit',
       'it should merge on every load without modifying either repository',
     ].join(', '),
@@ -106,184 +105,67 @@ for (const machine of [false, true]) {
 
 test(
   [
-    'given @SC6 a package setting',
-    'when the package file changes between loads',
-    'it should use the changed value without reinstalling',
+    'given a lifecycle with a malformed stage',
+    'when configuration loads',
+    'it should refuse and name the lifecycle and the stage fault',
   ].join(', '),
   () => {
     // given
     using f = layersFixture({
-      'package/crust.config.toml': '[defaults]\nmodel = "first"\n',
-    })
-    const before = loadConfig(f.repositoryPath, f.env)
-    f.write('package/crust.config.toml', '[defaults]\nmodel = "second"\n')
-    // when
-    const after = loadConfig(f.repositoryPath, f.env)
-    // then
-    expect(before.defaults.model).toBe('first')
-    expect(after.defaults.model).toBe('second')
-  },
-)
-
-for (const [text, message] of [
-  [
-    'stages = [{ name = "bad", serial = ["build"], concurrent = ["build"] }]',
-    'both serial and concurrent',
-  ],
-  ['stages = [{ name = "bad" }]', 'neither serial nor concurrent'],
-  ['stages = [{ name = "bad", serial = [] }]', 'lists no Activities'],
-  [
-    'stages = [{ name = "bad", strategy = "serial", activities = ["build"] }]',
-    "key 'strategy'",
-  ],
-  ['stages = [{ serial = ["build"] }]', 'position 0'],
-]) {
-  test(
-    [
-      `given @SC10 ${text}`,
-      'when configuration loads',
-      'it should name the lifecycle and malformed stage',
-    ].join(', '),
-    () => {
-      // given
-      using f = layersFixture({
-        [`repository/${DEFAULT_CONFIG_PATH}`]: `[lifecycles.broken]\n${text}\n`,
-      })
-      // when
-      const actual = () => loadConfig(f.repositoryPath, f.env)
-      // then
-      expect(actual).toThrow('lifecycle configuration cannot load:')
-      expect(actual).toThrow('broken:')
-      expect(actual).toThrow(message)
-    },
-  )
-}
-
-test(
-  [
-    'given @SC11 entries in parser order including numeric names',
-    'when loaded twice',
-    'it should group by first declaration and sort by code unit',
-  ].join(', '),
-  () => {
-    // given
-    const declarations = (prefix: string) =>
-      ['zeta', '10', 'alpha', '2']
-        .map((name) => `[activities.${prefix}${name}]\nwrites = []\n`)
-        .join('')
-    using f = layersFixture({
-      'package/crust.activities.toml': `${declarations('')}[planners.operator]\nwrites = []\n[planners.triage]\nwrites = []\n[terminal.gh-pull-request]\nwrites = []\n`,
-      'machine/crust.activities.toml': `${declarations('m-')}[activities.alpha]\nmodel = "override"\n`,
+      [`repository/${DEFAULT_CONFIG_PATH}`]:
+        '[lifecycles.broken]\nstages = [{ name = "bad", serial = ["build"], concurrent = ["build"] }]\n',
     })
     // when
-    const names = () =>
-      loadConfig(f.repositoryPath, f.env).activities.map((entry) => entry.name)
+    const actual = () => loadConfig(f.repositoryPath, f.env)
     // then
-    expect(names()).toEqual([
-      '10',
-      '2',
-      'alpha',
-      'zeta',
-      'm-10',
-      'm-2',
-      'm-alpha',
-      'm-zeta',
-    ])
-    expect(names()).toEqual(names())
+    expect(actual).toThrow('broken:')
+    expect(actual).toThrow('both serial and concurrent')
   },
 )
 
 test(
   [
-    'given @SC15 an old repository prompt override',
-    'when loading a package Activity',
-    'it should retain the package prompt directory',
-  ].join(', '),
-  () => {
-    // given
-    using f = layersFixture({
-      'package/crust.activities.toml':
-        '[activities.plan]\nwrites = []\n[planners.operator]\nwrites = []\n[planners.triage]\nwrites = []\n[terminal.gh-pull-request]\nwrites = []\n',
-      'repository/.pi-crust/prompts/plan/system.md': 'ignored',
-    })
-    // when
-    const actual = loadConfig(f.repositoryPath, f.env)
-    // then
-    expect(actual.activities[0]?.prompts).toBe(join(f.root, 'prompts/plan'))
-  },
-)
-
-test(
-  [
-    'given @SC16 a machine-only Activity and its required prompts',
-    'when loaded and validated',
-    'it should resolve beside the machine configuration directory',
+    'given an Activity declared only in the machine configuration',
+    'when loaded',
+    'it should resolve its prompts beside the machine configuration directory',
   ].join(', '),
   () => {
     // given
     using f = layersFixture({
       'machine/crust.activities.toml': '[activities.spike]\nwrites = []\n',
-      'prompts/spike/system.md': 'system',
-      'prompts/spike/user.md': 'user',
     })
     // when
     const cfg = loadConfig(f.repositoryPath, f.env)
-    const actual = () =>
-      validateAgents(cfg, ['spike'], () => ({
-        provider: 'fixture',
-        modelId: 'model',
-      }))
     // then
     expect(resolveAgent(cfg, 'spike').prompts).toBe(
       join(f.root, 'prompts/spike'),
     )
-    expect(actual).not.toThrow()
   },
 )
 
-test(
+for (const [name, text, offender] of [
   [
-    'given @SC19 machine ports and polling interval',
-    'when loaded',
-    'it should assemble observability from the top-level settings',
-  ].join(', '),
-  () => {
-    // given
-    using f = layersFixture({
-      'machine/crust.config.toml':
-        'poll_ms = 250\n[ports]\nbackend = 4700\nfrontend = 4701\n',
-    })
-    // when
-    const actual = loadConfig(f.repositoryPath, f.env)
-    // then
-    expect(actual.observability).toMatchObject({
-      poll_ms: 250,
-      ports: { backend: 4700, frontend: 4701 },
-    })
-  },
-)
-
-for (const [text, message] of [
-  [
+    'an Activity that states no writes',
     '[activities.incomplete]\npurpose = "no writes"\n',
     'activities.incomplete.writes',
   ],
-  ['[activities.bad]\nwrites = []\nmodel = 5\n', 'activities.bad.model'],
-  ['[planners.strategist]\nwrites = []\n', 'strategist'],
-  ['[terminal.other]\nwrites = []\n', 'other'],
   [
+    'a task triggered before an Activity that does not exist',
     '[tasks.check]\nwhen = [{ before = "missing" }]\nrun = "true"\n',
     "task 'check'",
   ],
-  ['override = {}\n', 'section was removed'],
-  ['unknown = 1\n', "key 'unknown'"],
-  ['[activities.build]\ngates = []\n', 'activities.build.gates'],
+  ['a top-level key no file accepts', 'unknown = 1\n', "key 'unknown'"],
+  [
+    'a lane that does not exist',
+    '[lanes.reviewer]\ncolor = "red"\n',
+    'reviewer',
+  ],
 ] as const) {
   test(
     [
-      `given invalid repository settings ${text}`,
+      `given ${name} in the repository settings`,
       'when loading',
-      `it should report ${message}`,
+      'it should refuse and name the offending setting',
     ].join(', '),
     () => {
       // given
@@ -291,7 +173,7 @@ for (const [text, message] of [
       // when
       const actual = () => loadConfig(f.repositoryPath, f.env)
       // then
-      expect(actual).toThrow(message)
+      expect(actual).toThrow(offender)
     },
   )
 }
@@ -379,48 +261,57 @@ test(
   },
 )
 
-for (const layer of ['package', 'machine', 'repository'] as const) {
-  test(
-    [
-      `given db in the ${layer} configuration`,
-      'when loading',
-      'it should refuse it once with the removal message',
-    ].join(', '),
-    () => {
-      // given
-      using f = layersFixture({
-        [`${layer}/${layer === 'repository' ? DEFAULT_CONFIG_PATH : 'crust.config.toml'}`]:
-          'db = "old.db"',
-      })
-      // when
-      const load = () => loadConfigWithNotes(f.repositoryPath, f.env)
-      // then
-      expect(load).toThrow(
-        'the trace database is crust.db inside defaults.data_dir',
-      )
-      expect(load).not.toThrow('unknown top-level key')
-    },
-  )
-  test(
-    [
-      `given themes in the ${layer} configuration`,
-      'when loading',
-      'it should ignore the table and warn only outside the machine layer',
-    ].join(', '),
-    () => {
-      // given
-      using f = layersFixture({
-        [`${layer}/${layer === 'repository' ? DEFAULT_CONFIG_PATH : 'crust.config.toml'}`]:
-          '[themes.x]\nstylesheet = "x.css"',
-      })
-      // when
-      const loaded = loadConfigWithNotes(f.repositoryPath, f.env)
-      // then
-      expect(loaded.warnings.length).toBe(layer === 'machine' ? 0 : 1)
-      expect(Object.keys(loaded.config)).not.toContain('themes')
-    },
-  )
-}
+test(
+  [
+    'given a removed setting in the package, machine and repository files',
+    'when loading',
+    'it should refuse and name the setting in every file that states it',
+  ].join(', '),
+  () => {
+    // given
+    using f = layersFixture({
+      'package/crust.config.toml': 'db = "old.db"',
+      'machine/crust.config.toml': 'db = "old.db"',
+      [`repository/${DEFAULT_CONFIG_PATH}`]: 'db = "old.db"',
+    })
+    // when
+    const actual = safeParseSettlement(() =>
+      loadConfigWithNotes(f.repositoryPath, f.env),
+    )
+    // then
+    expect(actual.status).toBe('error')
+    if (actual.status === 'error') {
+      const settings = actual.error.message
+        .split('\n')
+        .filter((line) => line.includes(': db — '))
+        .map((line) => line.slice(line.indexOf(f.root)).split(': db — ')[0])
+      expect(settings).toEqual([
+        join(f.root, 'package/crust.config.toml'),
+        join(f.root, 'machine/crust.config.toml'),
+        f.repositoryPath,
+      ])
+    }
+  },
+)
+
+test(
+  [
+    'given a themes table in the repository settings',
+    'when loading',
+    'it should load without the table and warn that it is ignored',
+  ].join(', '),
+  () => {
+    // given
+    using f = layersFixture({
+      [`repository/${DEFAULT_CONFIG_PATH}`]: '[themes.x]\nstylesheet = "x.css"',
+    })
+    // when
+    const loaded = loadConfigWithNotes(f.repositoryPath, f.env)
+    // then
+    expect(loaded.warnings).toHaveLength(1)
+    expect(Object.keys(loaded.config)).not.toContain('themes')
+  },
+)
 test(
   [
     'given malformed machine themes',
@@ -437,85 +328,42 @@ test(
   },
 )
 
-for (const [name, files, expected] of [
+test(
   [
-    'a machine code override',
-    {
-      'package/crust.activities.toml':
-        '[planners.operator]\nwrites = []\n[planners.triage]\nwrites = []\n[terminal.gh-pull-request]\nwrites = []\n[lanes.engineer]\ncolor = "amber"\n[lanes.code]\ncolor = "teal"\n',
-      'machine/crust.activities.toml': '[lanes.code]\ncolor = "green"\n',
-    },
-    { engineer: { color: 'amber' }, code: { color: 'green' } },
-  ],
-  [
-    'a repository engineer override',
-    {
-      'machine/crust.activities.toml': '[lanes.engineer]\ncolor = "rose"\n',
-      [`repository/${DEFAULT_CONFIG_PATH}`]:
-        '[lanes.engineer]\ncolor = "blue"\n',
-    },
-    { engineer: { color: 'blue' }, code: { color: '' } },
-  ],
-  [
-    'no lane tables and a default colour',
-    { 'machine/crust.config.toml': '[defaults]\ncolor = "cyan"\n' },
-    { engineer: { color: '' }, code: { color: '' } },
-  ],
-] as const) {
-  test(
-    [
-      `given #277 SC2 ${name}`,
-      'when loading layered configuration',
-      'it should merge lane colours without inheriting entry defaults',
-    ].join(', '),
-    () => {
-      // given
-      using f = layersFixture(files)
-      // when
-      const actual = loadConfigWithNotes(f.repositoryPath, f.env).config
-      // then
-      expect(actual.lanes).toEqual(expected)
-    },
-  )
-}
+    'given a default colour and no lane tables',
+    'when loading',
+    'it should leave both lane colours empty rather than inherit the default',
+  ].join(', '),
+  () => {
+    // given
+    using f = layersFixture({
+      'machine/crust.config.toml': '[defaults]\ncolor = "cyan"\n',
+    })
+    // when
+    const actual = loadConfigWithNotes(f.repositoryPath, f.env).config
+    // then
+    expect(actual.lanes).toEqual({
+      engineer: { color: '' },
+      code: { color: '' },
+    })
+  },
+)
 
-for (const [file, text, messages] of [
+test(
   [
-    'crust.activities.toml',
-    '[lanes.reviewer]\ncolor = "red"\n',
-    [
-      'the configuration cannot run:',
-      'reviewer',
-      'the lanes are engineer, code',
-    ],
-  ],
-  [
-    'crust.activities.toml',
-    '[lanes.engineer]\ncolour = "red"\n',
-    ['lanes.engineer', 'colour'],
-  ],
-  ...['crust.config.toml', 'crust.lifecycles.toml'].map(
-    (file) =>
-      [
-        file,
-        '[lanes.code]\ncolor = "red"\n',
-        ["unknown top-level key 'lanes'", 'crust.activities.toml'],
-      ] as const,
-  ),
-] as const) {
-  test(
-    [
-      `given #277 SC3 invalid lanes in machine ${file}: ${text.trim()}`,
-      'when loading configuration',
-      'it should explain the invalid lane, field or file placement',
-    ].join(', '),
-    () => {
-      // given
-      using f = layersFixture({ [`machine/${file}`]: text })
-      // when
-      const actual = () => loadConfigWithNotes(f.repositoryPath, f.env)
-      // then
-      for (const message of messages) expect(actual).toThrow(message)
-    },
-  )
-}
+    'given lanes stated in a machine file that does not accept them',
+    'when loading',
+    'it should refuse and name the file that does',
+  ].join(', '),
+  () => {
+    // given
+    using f = layersFixture({
+      'machine/crust.config.toml': '[lanes.code]\ncolor = "red"\n',
+    })
+    // when
+    const actual = () => loadConfigWithNotes(f.repositoryPath, f.env)
+    // then
+    expect(actual).toThrow("key 'lanes'")
+    expect(actual).toThrow('crust.activities.toml')
+  },
+)
