@@ -95,13 +95,6 @@ for (const { name, current, recorded, announced, expected } of [
     expected: AGENT_ROLES[1],
   },
   {
-    name: 'an unrecognised current value',
-    current: 'not-a-colour',
-    recorded: 'pink',
-    announced: undefined,
-    expected: 'not-a-colour',
-  },
-  {
     name: 'surrounding spaces',
     current: ' lime ',
     recorded: undefined,

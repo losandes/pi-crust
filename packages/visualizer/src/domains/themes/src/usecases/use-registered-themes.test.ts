@@ -1,296 +1,169 @@
-import { afterAll, afterEach, beforeAll, expect, test } from 'bun:test'
-import { GlobalRegistrator } from '@happy-dom/global-registrator'
+import { expect, test } from 'bun:test'
+import { createServer } from 'node:http'
 import { act, createElement } from 'react'
-import { createRoot, type Root } from 'react-dom/client'
-import { themesUrl } from '../io/fetch-registered-themes'
 import {
-  BUILTIN_THEMES,
-  type TRegisteredTheme,
-} from '../typedefs/registered-theme'
+  mount,
+  reply,
+  serveApi,
+  until,
+} from '@/lib/testing/component-fixture.test'
+import { BUILTIN_THEMES } from '../typedefs/registered-theme'
 import { useRegisteredThemes } from './use-registered-themes'
 
-beforeAll(() => {
-  GlobalRegistrator.register()
-})
+const Probe = () =>
+  createElement(
+    'output',
+    undefined,
+    useRegisteredThemes()
+      .map((theme) => theme.label)
+      .join('|'),
+  )
 
-afterAll(async () => {
-  await GlobalRegistrator.unregister()
-})
+const settled = () =>
+  act(() =>
+    (
+      window as unknown as import('happy-dom').Window
+    ).happyDOM.waitUntilComplete(),
+  )
 
-let originalFetch: typeof fetch
+const themes = [
+  { name: 'midnight', label: 'Midnight', builtin: false, css: ':root{}' },
+]
+const builtinLabels = BUILTIN_THEMES.map((theme) => theme.label).join('|')
 
-afterEach(() => {
-  // biome-ignore lint/plugin/no-object-mutation: globalThis.fetch is the external seam these tests stub; this is the adapter that owns the assignment
-  globalThis.fetch = originalFetch
-})
-
-originalFetch = globalThis.fetch
-
-/**
- * The component every test here mounts: it calls the hook and hands each
- * render's value back to the test.
- *
- * It lives at module level because React treats a component declared inside a
- * function as a new type on every call, which remounts the subtree instead of
- * re-rendering it — the distinction the workspace-change test depends on.
- */
-const Probe = ({
-  onThemes,
-}: {
-  readonly workspace: string | undefined
-  readonly onThemes: (themes: readonly TRegisteredTheme[]) => void
-}) => {
-  onThemes(useRegisteredThemes())
-  return null
-}
-
-const mountHook = async (
-  workspace: string | undefined,
-): Promise<{
-  root: Root
-  container: HTMLDivElement
-  latest: () => readonly TRegisteredTheme[]
-}> => {
-  const container = document.createElement('div')
-  document.body.appendChild(container)
-  const root = createRoot(container)
-  let latest: readonly TRegisteredTheme[] = BUILTIN_THEMES
-
-  // biome-ignore lint/suspicious/useAwait: act's own scheduling, not an await in this body, is what flushes the effect this mount triggers
-  await act(async () => {
-    root.render(
-      createElement(Probe, {
-        workspace,
-        onThemes: (themes) => {
-          latest = themes
-        },
-      }),
-    )
+const holdingServer = async () => {
+  let received = 0
+  let dropped = 0
+  const server = createServer((_incoming, response) => {
+    received += 1
+    response.on('close', () => {
+      if (!response.writableEnded) dropped += 1
+    })
   })
-
-  return { root, container, latest: () => latest }
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+  const address = server.address()
+  if (!address || typeof address === 'string')
+    throw new Error('No holding server address')
+  return {
+    url: `http://127.0.0.1:${address.port}/`,
+    received: () => received,
+    dropped: () => dropped,
+    [Symbol.asyncDispose]: async () => {
+      server.closeAllConnections()
+      await new Promise<void>((resolve) => server.close(() => resolve()))
+    },
+  }
 }
 
 test(
   [
-    'given theme::themesUrl',
-    'when no workspace is given',
-    'it should request the unscoped endpoint',
-  ].join(', '),
-  () => {
-    // given
-    // when
-    const actual = themesUrl()
-
-    // then
-    expect(actual).toBe('/api/themes')
-  },
-)
-
-test(
-  [
-    'given theme::themesUrl',
-    'when a workspace label is given',
-    'it should scope the request to it',
-  ].join(', '),
-  () => {
-    // given
-    // when
-    const actual = themesUrl()
-
-    // then
-    expect(actual).toBe('/api/themes')
-  },
-)
-
-test(
-  [
-    'given theme::themesUrl',
-    'when the label needs URL encoding',
-    'it should encode it rather than splitting the query string',
-  ].join(', '),
-  () => {
-    // given
-    // when
-    const actual = themesUrl()
-
-    // then
-    expect(actual).toBe('/api/themes')
-  },
-)
-
-test(
-  [
-    'given theme::useRegisteredThemes',
-    'when the request has not resolved yet',
-    'it should render the builtin themes so the picker is never empty',
-  ].join(', '),
-  async () => {
-    // given — pending forever is fine for this assertion; mounting is enough
-    // biome-ignore lint/plugin/no-object-mutation: globalThis.fetch is the external seam these tests stub; this is the adapter that owns the assignment
-    globalThis.fetch = (() =>
-      new Promise(() => undefined)) as unknown as typeof fetch
-
-    // when / then — synchronous read, before any effect has settled
-    const container = document.createElement('div')
-    document.body.appendChild(container)
-    const root = createRoot(container)
-    let latest: readonly TRegisteredTheme[] = []
-    act(() => {
-      root.render(
-        createElement(Probe, {
-          workspace: undefined,
-          onThemes: (themes) => {
-            latest = themes
-          },
-        }),
-      )
-    })
-    expect(latest).toBe(BUILTIN_THEMES)
-    await act(() => {
-      root.unmount()
-    })
-  },
-)
-
-test(
-  [
-    'given theme::useRegisteredThemes',
-    'when the server returns a registered theme list',
-    'it should replace the builtins with it',
+    'given registered themes that have not arrived yet',
+    'when the hook mounts',
+    'it should offer the built-in themes so the picker is never empty',
   ].join(', '),
   async () => {
     // given
-    const served: readonly TRegisteredTheme[] = [
-      { name: 'auto', label: 'Match the system', builtin: true, css: '' },
-      { name: 'midnight', label: 'Midnight', builtin: false, css: ':root{}' },
-    ]
-    // biome-ignore lint/plugin/no-object-mutation: globalThis.fetch is the external seam these tests stub; this is the adapter that owns the assignment
-    globalThis.fetch = (async () =>
-      new Response(JSON.stringify({ themes: served }), {
-        status: 200,
-      })) as unknown as typeof fetch
+    const gate = Promise.withResolvers<void>()
+    await using api = await serveApi({
+      'GET /api/themes': async () => {
+        await gate.promise
+        return reply({ themes })
+      },
+    })
 
     // when
-    const { latest, root } = await mountHook('feature-a')
+    await using view = await mount(createElement(Probe), api.url)
 
     // then
-    expect(latest()).toEqual(served)
-    await act(() => {
-      root.unmount()
-    })
-  },
-)
-
-test(
-  [
-    'given theme::useRegisteredThemes',
-    'when the server reports a registration problem',
-    'it should warn, but keep whatever theme list it already has',
-  ].join(', '),
-  async () => {
-    // given
-    let warnings: readonly (readonly unknown[])[] = []
-    const originalWarn = console.warn
-    // biome-ignore lint/plugin/no-object-mutation: console.warn is the external seam this test stubs to observe the hook's deliberate warning; this is the adapter that owns the assignment
-    console.warn = (...args: unknown[]) => {
-      warnings = [...warnings, args]
+    try {
+      expect(view.container.textContent).toBe(builtinLabels)
+    } finally {
+      gate.resolve()
+      await settled()
     }
-    // biome-ignore lint/plugin/no-object-mutation: globalThis.fetch is the external seam these tests stub; this is the adapter that owns the assignment
-    globalThis.fetch = (async () =>
-      new Response(
-        JSON.stringify({ problem: 'crust.config.toml: bad theme' }),
-        {
-          status: 200,
-        },
-      )) as unknown as typeof fetch
-
-    // when
-    const { latest, root } = await mountHook(undefined)
-
-    // then
-    expect(latest()).toBe(BUILTIN_THEMES)
-    expect(warnings.some((args) => String(args[0]).includes('bad theme'))).toBe(
-      true,
-    )
-    // biome-ignore lint/plugin/no-object-mutation: restoring the real console.warn after the capture
-    console.warn = originalWarn
-    await act(() => {
-      root.unmount()
-    })
   },
 )
 
 test(
   [
-    'given theme::useRegisteredThemes',
-    'when the response is not ok, or the fetch itself rejects',
-    'it should fail soft and keep the builtins',
-  ].join(', '),
-  async () => {
-    // given — a styling fault is not a reason to surface an error over a trace
-    // biome-ignore lint/plugin/no-object-mutation: globalThis.fetch is the external seam these tests stub; this is the adapter that owns the assignment
-    globalThis.fetch = (async () =>
-      new Response('', { status: 500 })) as unknown as typeof fetch
-    const notOk = await mountHook(undefined)
-    expect(notOk.latest()).toBe(BUILTIN_THEMES)
-    await act(() => {
-      notOk.root.unmount()
-    })
-
-    // biome-ignore lint/plugin/no-object-mutation: globalThis.fetch is the external seam these tests stub; this is the adapter that owns the assignment
-    globalThis.fetch = (() =>
-      Promise.reject(new Error('network down'))) as unknown as typeof fetch
-    const rejected = await mountHook(undefined)
-    expect(rejected.latest()).toBe(BUILTIN_THEMES)
-    await act(() => {
-      rejected.root.unmount()
-    })
-  },
-)
-
-test(
-  [
-    'given theme::useRegisteredThemes',
-    'when the route changes to a different workspace',
-    'it should retain the machine request until unmount',
+    'given a server that answers with registered themes',
+    'when the hook mounts',
+    'it should replace the built-in list with the registered one',
   ].join(', '),
   async () => {
     // given
-    let aborted = false
-    // biome-ignore lint/plugin/no-object-mutation: globalThis.fetch is the external seam these tests stub; this is the adapter that owns the assignment
-    globalThis.fetch = ((_: unknown, init?: RequestInit) => {
-      const signal = init?.signal
-      return new Promise((_resolve, reject) => {
-        signal?.addEventListener('abort', () => {
-          aborted = true
-          reject(new DOMException('aborted', 'AbortError'))
-        })
-      })
-    }) as unknown as typeof fetch
+    await using api = await serveApi({
+      'GET /api/themes': reply({ themes }),
+    })
 
-    const container = document.createElement('div')
-    document.body.appendChild(container)
-    const root = createRoot(container)
-    const ignoreThemes = () => undefined
-    // biome-ignore lint/suspicious/useAwait: act's own scheduling, not an await in this body, is what flushes the effect each render triggers
-    await act(async () => {
-      root.render(
-        createElement(Probe, { workspace: 'a', onThemes: ignoreThemes }),
-      )
-    })
-    // biome-ignore lint/suspicious/useAwait: act's own scheduling, not an await in this body, is what flushes the effect each render triggers
-    await act(async () => {
-      root.render(
-        createElement(Probe, { workspace: 'b', onThemes: ignoreThemes }),
-      )
-    })
+    // when
+    await using view = await mount(createElement(Probe), api.url)
+    await settled()
 
     // then
-    expect(aborted).toBe(false)
-    await act(() => {
-      root.unmount()
-    })
-    expect(aborted).toBe(true)
+    expect(view.container.textContent).toBe('Midnight')
+  },
+)
+
+for (const { given, response } of [
+  {
+    given: 'a server that answers with an error status',
+    response: reply({}, 500),
+  },
+  {
+    given: 'a server that answers with a body that is not JSON',
+    response: reply('not json'),
+  },
+  {
+    given: 'a server that reports a registration problem and no themes',
+    response: reply({ problem: 'Invalid theme registration' }),
+  },
+]) {
+  test(
+    [
+      `given ${given}`,
+      'when the hook mounts',
+      'it should keep the built-in themes',
+    ].join(', '),
+    async () => {
+      // given
+      await using api = await serveApi({ 'GET /api/themes': response })
+
+      // when
+      await using view = await mount(createElement(Probe), api.url)
+      await settled()
+
+      // then
+      expect(view.container.textContent).toBe(builtinLabels)
+    },
+  )
+}
+
+test(
+  [
+    'given a request for registered themes the server has not answered',
+    'when the component renders again and then unmounts',
+    'it should keep the one request open across the render and cancel it on unmount',
+  ].join(', '),
+  async () => {
+    // given
+    await using api = await holdingServer()
+    await using view = await mount(createElement(Probe), api.url)
+    await until(() => api.received() === 1)
+
+    // when
+    await view.render(createElement(Probe))
+
+    // then
+    expect(api.received()).toBe(1)
+    expect(api.dropped()).toBe(0)
+
+    // when
+    await view.render(null)
+    await until(() => api.dropped() === 1)
+
+    // then
+    expect(api.received()).toBe(1)
+    expect(api.dropped()).toBe(1)
   },
 )

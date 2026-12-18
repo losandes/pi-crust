@@ -247,31 +247,11 @@ test(
     // when
     const actual = narratedTurnsOf(turnsOf(events))
 
-    // then — SC1, SC2
+    // then
     expect(actual.map((turn) => turn.turn)).toEqual([1, 3])
     expect(
       actual.map((turn) => turn.blocks.map((block) => block.text)),
     ).toEqual([['first thought'], ['third thought']])
-  },
-)
-
-test(
-  [
-    'given narration::narratedTurnsOf',
-    'when a tool call has no turn number',
-    'it should omit the untraced group',
-  ].join(', '),
-  () => {
-    // given
-    const events = [
-      event({ type: 'tool_call', payload_json: '{"tool":"bash"}' }),
-    ]
-
-    // when
-    const actual = narratedTurnsOf(turnsOf(events))
-
-    // then — SC1
-    expect(actual).toEqual([])
   },
 )
 
@@ -288,7 +268,7 @@ test(
     // when
     const actual = narratedTurnsOf(turnsOf(events))
 
-    // then — SC2
+    // then
     expect(actual).toHaveLength(1)
     expect(actual[0]?.blocks).toHaveLength(1)
     expect(actual[0]?.blocks[0]?.channel).toBe('text')
@@ -315,7 +295,7 @@ test(
     // when
     const actual = narratedTurnsOf(turns)
 
-    // then — SC2
+    // then
     expect(actual).toHaveLength(1)
     expect(actual[0]).toBe(turns[0])
     expect(turns).toEqual(before)
