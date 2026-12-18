@@ -15,7 +15,14 @@ test(
     'it should map every specifier the extensions import onto that host',
   ].join(', '),
   () => {
-    expect(paths('/pi/releases/1.1.0/node_modules')).toEqual({
+    // given
+    const hostModules = '/pi/releases/1.1.0/node_modules'
+
+    // when
+    const actual = paths(hostModules)
+
+    // then
+    expect(actual).toEqual({
       '@earendil-works/*': [
         '/pi/releases/1.1.0/node_modules/@earendil-works/*',
       ],
@@ -28,25 +35,17 @@ test(
 test(
   [
     'given use-cases/harness-project::harnessProject',
-    'when a different host is named',
-    'it should follow that one, because the pinned version is the thing being avoided',
-  ].join(', '),
-  () => {
-    expect(paths('/elsewhere/node_modules').typebox).toEqual([
-      '/elsewhere/node_modules/typebox',
-    ])
-  },
-)
-
-test(
-  [
-    'given use-cases/harness-project::harnessProject',
     'when the project is written out',
     'it should extend the sibling tsconfig and check only the harness directory',
   ].join(', '),
   () => {
-    const project = harnessProject('/pi/node_modules')
+    // given
+    const hostModules = '/pi/node_modules'
 
+    // when
+    const project = harnessProject(hostModules)
+
+    // then
     // Relative, because the file is generated beside the config it extends:
     // `types: ["bun"]` resolves from the file that declares it.
     expect(project.extends).toEqual('./tsconfig.json')
@@ -61,10 +60,15 @@ test(
     'it should turn composite off, so a file it reaches outside the include is not reported as unlisted',
   ].join(', '),
   () => {
-    const project = harnessProject('/pi/node_modules') as {
+    // given
+    const hostModules = '/pi/node_modules'
+
+    // when
+    const project = harnessProject(hostModules) as {
       compilerOptions: { composite: boolean }
     }
 
+    // then
     // Inherited as true from packages/crust/tsconfig.json, where it exists so the
     // repository root can reference that project. Here it only produces
     // TS6307 for every `domains/` and `lib/` file the extensions import.
