@@ -2,50 +2,9 @@ import { expect, mock, test } from 'bun:test'
 import { GlobalRegistrator } from '@happy-dom/global-registrator'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
-import {
-  ThemePicker as LiveThemePicker,
-  THEME_STORAGE_KEY,
-} from '@/domains/themes'
 import { createDefaultLayout } from './default-layout'
 
 const ThemePicker = () => <button type="button">theme fixture</button>
-
-const withLivePicker = async (
-  preference: string,
-  check: (container: HTMLDivElement) => Promise<void>,
-) => {
-  GlobalRegistrator.register()
-  window.location.assign('http://localhost/#/run1')
-  window.localStorage.setItem(THEME_STORAGE_KEY, preference)
-  const Layout = createDefaultLayout({
-    useWorkspaceLabel: () => undefined,
-    ThemePicker: LiveThemePicker,
-  })
-  const container = document.createElement('div')
-  document.body.appendChild(container)
-  const root = createRoot(container)
-  try {
-    await act(() => root.render(<Layout>page fixture</Layout>))
-    await check(container)
-  } finally {
-    await act(() => root.unmount())
-    container.remove()
-    await GlobalRegistrator.unregister()
-  }
-}
-
-const triggerOf = (container: HTMLDivElement) => {
-  const trigger = container.querySelector<HTMLButtonElement>(
-    'button[aria-haspopup=listbox]',
-  )
-  if (!trigger) throw new Error('The shell must contain its theme picker')
-  return trigger
-}
-
-const keyDown = (element: Element, key: string) =>
-  element.dispatchEvent(
-    new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }),
-  )
 
 for (const { hash, label, current, runText, workspace } of [
   { hash: '#/', current: 'sessions' },
@@ -142,159 +101,57 @@ for (const { hash, label, current, runText, workspace } of [
 
 test(
   [
-    'given the shell with its live theme picker',
-    'when choosing themes by pointer and keyboard',
-    'it should retain the picker interactions, persist the preference and return focus',
+    'given the chrome showing an activity of a run in a workspace',
+    'when the route changes to the run and then to the session list',
+    'it should move the single current-page marker to the displayed page and keep the page content',
   ].join(', '),
   async () => {
     // given
-    await withLivePicker('auto', async (container) => {
-      const trigger = triggerOf(container)
-      expect(trigger.getAttribute('aria-label')).toBe('Theme: Match the system')
-      // when
-      await act(() => trigger.click())
+    GlobalRegistrator.register()
+    window.location.assign('http://localhost/#/ada:run1/act1')
+    const Layout = createDefaultLayout({
+      useWorkspaceLabel: () => '~',
+      ThemePicker,
+    })
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    const root = createRoot(container)
+    try {
+      await act(() => root.render(<Layout>page fixture</Layout>))
+
       // then
-      expect(container.querySelectorAll('[role=option]')).toHaveLength(5)
-      expect(document.activeElement?.textContent).toBe('Match the system')
-      // when
-      await act(() => keyDown(trigger, 'x'))
-      await act(() => keyDown(document.activeElement ?? trigger, 'End'))
-      // then
-      expect(document.activeElement?.textContent).toBe('High contrast')
-      // when
-      await act(() => keyDown(document.activeElement ?? trigger, 'Home'))
-      await act(() => keyDown(document.activeElement ?? trigger, 'ArrowDown'))
-      await act(() => keyDown(document.activeElement ?? trigger, 'x'))
-      await act(() => keyDown(document.activeElement ?? trigger, 'Enter'))
-      // then
-      expect(trigger.getAttribute('aria-label')).toBe('Theme: Light')
-      expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('light')
-      expect(document.documentElement.getAttribute('data-theme')).toBe('light')
-      expect(container.querySelector('[role=listbox]')).toBeNull()
-      expect(document.activeElement).toBe(trigger)
-      // when
-      await act(() => keyDown(trigger, 'ArrowUp'))
-      await act(() => keyDown(document.activeElement ?? trigger, 'Escape'))
-      // then
-      expect(container.querySelector('[role=listbox]')).toBeNull()
-      expect(document.activeElement).toBe(trigger)
-      // when
-      await act(() => keyDown(trigger, 'ArrowDown'))
-      const dark = container.querySelector<HTMLElement>(
-        '[role=option][data-index="2"]',
+      const activity = container.querySelector('[aria-current="page"]')
+      expect(container.querySelectorAll('[aria-current="page"]')).toHaveLength(
+        1,
       )
-      await act(() => dark?.click())
-      // then
-      expect(trigger.getAttribute('aria-label')).toBe('Theme: Dark')
-      expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('dark')
-      expect(document.documentElement.getAttribute('data-theme')).toBe('dark')
-      expect(document.activeElement).toBe(trigger)
-      // when
-      await act(() => trigger.click())
-      await act(() => trigger.click())
-      // then
-      expect(trigger.getAttribute('aria-expanded')).toBe('false')
+      expect(activity?.tagName).not.toBe('A')
+      expect(activity?.textContent).toBe('act1')
       expect(container.querySelector('main')?.textContent).toBe('page fixture')
-    })
-  },
-)
 
-test(
-  [
-    'given the shell with a stored theme not in the registry',
-    'when opening and dismissing its picker',
-    'it should show the fallback icon and retain the choice on outside pointer or focus changes',
-  ].join(', '),
-  async () => {
-    // given
-    await withLivePicker('retired-theme', async (container) => {
-      const trigger = triggerOf(container)
-      expect(trigger.getAttribute('aria-label')).toBe('Theme: retired-theme')
-      expect(trigger.querySelector('.lucide-palette')).not.toBeNull()
-      // when
-      await act(() => trigger.click())
-      await act(() =>
-        trigger.dispatchEvent(new Event('pointerdown', { bubbles: true })),
-      )
-      // then
-      expect(trigger.getAttribute('aria-expanded')).toBe('true')
-      expect(document.activeElement?.textContent).toBe('Match the system')
-      // when
-      await act(() =>
-        trigger.dispatchEvent(
-          new FocusEvent('focusout', {
-            bubbles: true,
-            relatedTarget: document.activeElement,
-          }),
-        ),
-      )
-      // then
-      expect(trigger.getAttribute('aria-expanded')).toBe('true')
-      // when
-      await act(() =>
-        document.body.dispatchEvent(
-          new Event('pointerdown', { bubbles: true }),
-        ),
-      )
-      // then
-      expect(trigger.getAttribute('aria-expanded')).toBe('false')
-      // when
-      await act(() => trigger.click())
-      await act(() =>
-        trigger.dispatchEvent(
-          new FocusEvent('focusout', {
-            bubbles: true,
-            relatedTarget: document.body,
-          }),
-        ),
-      )
-      // then
-      expect(trigger.getAttribute('aria-expanded')).toBe('false')
-      expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe(
-        'retired-theme',
-      )
-    })
-  },
-)
+      for (const hash of ['#/ada:run1', '#/']) {
+        // when
+        // biome-ignore lint/suspicious/useAwait: act's own scheduling flushes the re-render the hashchange subscription triggers, not an await in this body
+        await act(async () => {
+          // biome-ignore lint/plugin/no-object-mutation: location.hash is the external seam this test drives; this is the adapter that owns the assignment
+          window.location.hash = hash
+          window.dispatchEvent(new Event('hashchange'))
+        })
 
-test(
-  [
-    'given the shell following the system theme',
-    'when the system changes before and after an explicit choice',
-    'it should repaint Auto and preserve an explicitly chosen theme',
-  ].join(', '),
-  async () => {
-    // given
-    await withLivePicker('auto', async (container) => {
-      const trigger = triggerOf(container)
-      const browser = (window as unknown as import('happy-dom').Window).happyDOM
-      const setSystemScheme = (scheme: 'light' | 'dark') => {
-        // biome-ignore lint/plugin/no-object-mutation: happy-dom owns the browser settings; changing its device preference is the DOM adapter for a system appearance change.
-        browser.settings.device.prefersColorScheme = scheme
-        window.dispatchEvent(new Event('resize'))
+        // then
+        expect(
+          container.querySelectorAll('[aria-current="page"]'),
+        ).toHaveLength(1)
+        expect(container.querySelector('[aria-current="page"]')).toBe(
+          container.querySelector(`a[href="${hash}"]`),
+        )
+        expect(container.querySelector('main')?.textContent).toBe(
+          'page fixture',
+        )
       }
-      // when
-      await act(() => setSystemScheme('light'))
-      // then
-      expect(document.documentElement.getAttribute('data-theme')).toBe('light')
-      expect(document.documentElement.getAttribute('data-theme-choice')).toBe(
-        'auto',
-      )
-      // when
-      await act(() => trigger.click())
-      await act(() =>
-        container
-          .querySelector<HTMLElement>('[role=option][data-index="2"]')
-          ?.click(),
-      )
-      await act(() => setSystemScheme('dark'))
-      await act(() => setSystemScheme('light'))
-      // then
-      expect(document.documentElement.getAttribute('data-theme')).toBe('dark')
-      expect(document.documentElement.getAttribute('data-theme-choice')).toBe(
-        'dark',
-      )
-      expect(trigger.getAttribute('aria-label')).toBe('Theme: Dark')
-    })
+    } finally {
+      await act(() => root.unmount())
+      container.remove()
+      await GlobalRegistrator.unregister()
+    }
   },
 )

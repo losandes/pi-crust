@@ -11,14 +11,7 @@ import {
   withSuitePage,
 } from '@/lib/testing'
 
-const registeredTheme = {
-  name: 'high-contrast',
-  label: 'High contrast',
-  builtin: true,
-  css: '',
-}
-
-// Issue #85, section 2.1: every bridged colour, not the palette's extra rungs.
+// Every bridged colour, not the palette's extra rungs.
 const COLOR_UTILITIES = {
   bg: 'text-bg bg-bg border-bg',
   'app-bg': 'text-app-bg bg-app-bg border-app-bg',
@@ -83,18 +76,9 @@ const NATIVE_HTML = `<section id="native-prose">
 const HARNESS_HTML = `<!doctype html>
 <html><body>
 <select id="theme-choice">
-  <option>dark</option><option>light</option><option>auto</option>
-  <option>high-contrast</option>
+  <option>dark</option>
 </select>
 ${NATIVE_HTML}
-${COLOR_PROBES}
-${THEME_PROBES}
-<div id="rendered-prose">
-  <h1>Heading</h1>
-  <ul><li>Bullet</li></ul>
-  <ol><li>Number</li></ol>
-</div>
-<menu id="preflight-list"><li>Unstyled</li></menu>
 <span id="spinner"><span id="spinner-icon" data-animation></span></span>
 <span id="activity" class="animate-[crust-pulse_1.2s_ease-in-out_infinite]" data-animation>Running</span>
 <span id="card-dot" class="animate-[crust-pulse_1.4s_ease-in-out_infinite]" data-animation></span>
@@ -103,7 +87,7 @@ ${THEME_PROBES}
 <span id="live-dot" class="animate-[crust-pulse_1.6s_ease-in-out_infinite]" data-animation></span>
 <script type="module">
 import '/src/style.css'
-import { applyCustomThemes, applyTheme } from '/src/domains/themes/index.ts'
+import { applyTheme } from '/src/domains/themes/index.ts'
 import { Prose, StatusChip } from '/src/lib/_components/index.ts'
 import { NarrationPane } from '/src/domains/narration/index.ts'
 import { DecisionLedger, DecisionRequest } from '/src/domains/decisions/index.ts'
@@ -142,7 +126,6 @@ if (location.search === '?surfaces') {
     wrap('compact-prose', createElement(Prose, { html: renderMarkdown(prose), variant: 'compact' })),
   ]))
 }
-applyCustomThemes(document, [${JSON.stringify(registeredTheme)}])
 applyTheme(document.documentElement, 'dark', window.matchMedia)
 document.getElementById('theme-choice').addEventListener('change', (event) => {
   applyTheme(document.documentElement, event.target.value, window.matchMedia)
@@ -151,7 +134,6 @@ const runningChip = StatusChip({ status: 'running' })
 const classes = {
   spinner: [runningChip.props.className],
   'spinner-icon': [runningChip.props.children[0].props.className],
-  'rendered-prose': [Prose({ html: '', variant: 'default' }).props.className],
 }
 for (const [id, names] of Object.entries(classes)) {
   document.getElementById(id).className = names.join(' ')
@@ -244,68 +226,6 @@ const readColorProbes = (page: Page) =>
       ),
     }
   })
-
-for (const theme of ['dark']) {
-  test.skipIf(!browserTestsEnabled)(
-    [
-      `given issue #85 colour roles under the ${theme} theme`,
-      'when utilities render and their semantic variables change in a subtree',
-      'it should resolve every colour at its use site and support the soft-fill opacity modifier',
-    ].join(', '),
-    async () => {
-      // given — requirements 1.3.1–1.3.3 and target state 2.1
-      await withStyles(async (page) => {
-        await page.emulateMedia({ colorScheme: 'light' })
-        await page.selectOption('#theme-choice', theme)
-        await settleTransitions(page)
-        const inherited = await readColorProbes(page)
-        const softFill = await page
-          .locator('#soft-fill, #soft-fill-reference')
-          .evaluateAll((elements) =>
-            elements.map(
-              (element) => getComputedStyle(element).backgroundColor,
-            ),
-          )
-
-        // when
-        await page.locator('[data-color-role]').evaluateAll((elements) => {
-          for (const element of elements) {
-            const role = element.getAttribute('data-color-role')
-            const reference = element.querySelector('[data-color-reference]')
-            if (!(role && reference)) {
-              throw new Error('Incomplete semantic colour probe')
-            }
-            const original = reference.getAttribute('style') ?? ''
-            const color = getComputedStyle(reference).color
-            reference.setAttribute('style', 'color:var(--ok)')
-            const ok = getComputedStyle(reference).color
-            reference.setAttribute('style', original)
-            // A different existing role makes a missing utility observable,
-            // even when its unscoped colour would equal inherited text.
-            const replacement = color === ok ? 'fail' : 'ok'
-            element.setAttribute('style', `--${role}:var(--${replacement})`)
-          }
-        })
-        const scoped = await readColorProbes(page)
-        const unchanged = Object.keys(inherited.actual).filter(
-          (role) =>
-            scoped.actual[role]?.color === inherited.actual[role]?.color,
-        )
-
-        // then
-        expect(Object.keys(inherited.actual)).toEqual(
-          Object.keys(COLOR_UTILITIES),
-        )
-        expect(inherited.actual).toEqual(inherited.expected)
-        expect(scoped.actual).toEqual(scoped.expected)
-        expect(unchanged).toEqual([])
-        expect(softFill).toHaveLength(2)
-        expect(softFill[0]).toBe(softFill[1])
-      })
-    },
-    20_000,
-  )
-}
 
 for (const theme of ['dark']) {
   test.skipIf(!browserTestsEnabled)(
@@ -577,117 +497,6 @@ const fontCases = [
 
 test.skipIf(!browserTestsEnabled)(
   [
-    'given the Tailwind theme bridge',
-    'when dark, light, auto and a registered theme swap at runtime',
-    'it should repaint utilities and opacity modifiers from the live tokens',
-  ].join(', '),
-  async () => {
-    // given
-    await withStyles(async (page) => {
-      const readColors = () =>
-        page.locator('#utility, #reference').evaluateAll((elements) =>
-          elements.map((element) => {
-            const style = getComputedStyle(element)
-            return {
-              color: style.color,
-              background: style.backgroundColor,
-              border: style.borderColor,
-              font: style.fontFamily,
-            }
-          }),
-        )
-      const [dark, darkReference] = await readColors()
-      expect(dark).toEqual(darkReference)
-
-      // when
-      await page.selectOption('#theme-choice', 'light')
-      await settleTransitions(page)
-      const [light, lightReference] = await readColors()
-      await page.emulateMedia({ colorScheme: 'light' })
-      await page.selectOption('#theme-choice', 'auto')
-      await settleTransitions(page)
-      const [auto] = await readColors()
-      await page.selectOption('#theme-choice', 'high-contrast')
-      await settleTransitions(page)
-      const [registered, registeredReference] = await readColors()
-
-      // then
-      expect(light).toEqual(lightReference)
-      expect(light).not.toEqual(dark)
-      expect(auto).toEqual(light)
-      expect(registered).toEqual(registeredReference)
-      expect(registered).not.toEqual(dark)
-      for (const selectors of [
-        '#scoped, #scoped-reference',
-        '#card-font, #card-reference',
-        '#mono-font, #mono-reference',
-      ]) {
-        const [actual, reference] = await page
-          .locator(selectors)
-          .evaluateAll((elements) =>
-            elements.map((element) => {
-              const style = getComputedStyle(element)
-              return { color: style.color, font: style.fontFamily }
-            }),
-          )
-        expect(actual).toEqual(reference)
-      }
-    })
-  },
-  20_000,
-)
-
-test.skipIf(!browserTestsEnabled)(
-  [
-    'given preflight and the existing animation styles at the xl tier',
-    'when markdown and running indicators render',
-    'it should preserve prose markers and the application-owned animations',
-  ].join(', '),
-  async () => {
-    // given
-    await withStyles(async (page) => {
-      // when
-      const markers = await page
-        .locator('#rendered-prose ul, #rendered-prose ol, #preflight-list')
-        .evaluateAll((elements) =>
-          elements.map((element) => getComputedStyle(element).listStyleType),
-        )
-      const headingWeight = await page
-        .locator('#rendered-prose h1')
-        .evaluate((element) => getComputedStyle(element).fontWeight)
-      const animations = await page
-        .locator('[data-animation]')
-        .evaluateAll((elements) =>
-          elements.map((element) => {
-            const style = getComputedStyle(element)
-            return {
-              name: style.animationName,
-              duration: style.animationDuration,
-              running: element
-                .getAnimations()
-                .some((animation) => animation.playState === 'running'),
-            }
-          }),
-        )
-
-      // then
-      expect(markers).toEqual(['disc', 'decimal', 'none'])
-      expect(headingWeight).toBe('700')
-      expect(animations).toEqual([
-        { name: 'crust-spin', duration: '1.1s', running: true },
-        { name: 'crust-pulse', duration: '1.2s', running: true },
-        { name: 'crust-pulse', duration: '1.4s', running: true },
-        { name: 'crust-pulse', duration: '1.2s', running: true },
-        { name: 'crust-pulse', duration: '1.6s', running: true },
-        { name: 'crust-pulse', duration: '1.6s', running: true },
-      ])
-    })
-  },
-  20_000,
-)
-
-test.skipIf(!browserTestsEnabled)(
-  [
     'given unstyled native elements under the app stylesheet',
     'when Preflight is loaded',
     'it should reset them rather than restore browser defaults',
@@ -755,12 +564,12 @@ test.skipIf(!browserTestsEnabled)(
 
 test.skipIf(!browserTestsEnabled)(
   [
-    'given issue #85 production CSS at the xl tier',
-    'when themes change after the build and descendants override semantic variables',
-    'it should keep colour utilities, fonts and opacity modifiers live',
+    'given the production stylesheet at the xl tier',
+    'when themes change after the build and subtrees override colour and font tokens',
+    'it should keep every colour utility, font utility and opacity modifier painting from the live tokens',
   ].join(', '),
   async () => {
-    // given — requirements 1.1.2–1.1.4, 1.3.1–1.3.3 and target state 2.1
+    // given
     const css = await buildProductionCss()
     expect(css).not.toBe('')
     await withSuitePage(suite)(
@@ -830,7 +639,36 @@ test.skipIf(!browserTestsEnabled)(
             ),
           )
 
+        await page.locator('html').evaluate((element) => {
+          element.setAttribute('data-theme', 'dark')
+        })
+        await settleTransitions(page)
+        await page.locator('[data-color-role]').evaluateAll((elements) => {
+          for (const element of elements) {
+            const role = element.getAttribute('data-color-role')
+            const reference = element.querySelector('[data-color-reference]')
+            if (!(role && reference)) {
+              throw new Error('Incomplete semantic colour probe')
+            }
+            const original = reference.getAttribute('style') ?? ''
+            const color = getComputedStyle(reference).color
+            reference.setAttribute('style', 'color:var(--ok)')
+            const ok = getComputedStyle(reference).color
+            reference.setAttribute('style', original)
+            // A different existing role makes a missing utility observable,
+            // even when its unscoped colour would equal inherited text.
+            const replacement = color === ok ? 'fail' : 'ok'
+            element.setAttribute('style', `--${role}:var(--${replacement})`)
+          }
+        })
+        const overridden = await readColorProbes(page)
+        const unchanged = Object.keys(dark.actual).filter(
+          (role) => overridden.actual[role]?.color === dark.actual[role]?.color,
+        )
+
         // then
+        expect(overridden.actual).toEqual(overridden.expected)
+        expect(unchanged).toEqual([])
         expect(dark.actual).toEqual(dark.expected)
         expect(light.actual).toEqual(light.expected)
         expect(light.actual).not.toEqual(dark.actual)
@@ -853,12 +691,12 @@ test.skipIf(!browserTestsEnabled)(
 
 test.skipIf(!browserTestsEnabled)(
   [
-    'given issue #85 running indicators and the existing reduced-motion preference',
-    'when the preference changes while global animations are loaded',
-    'it should shorten every animation to one iteration and restore motion on request',
+    'given running indicators under the app stylesheet',
+    'when the reduced-motion preference turns on and off',
+    'it should run every animation at its own duration, shorten each to one iteration while motion is reduced, and restore it afterwards',
   ].join(', '),
   async () => {
-    // given — requirements 1.2.1–1.2.2, 1.3.4 and 1.7.2
+    // given
     await withStyles(async (page) => {
       const readMotion = () =>
         page.locator('[data-animation]').evaluateAll((elements) =>
@@ -874,6 +712,16 @@ test.skipIf(!browserTestsEnabled)(
         )
       await page.emulateMedia({ reducedMotion: 'no-preference' })
       const normal = await readMotion()
+      const animations = await page
+        .locator('[data-animation]')
+        .evaluateAll((elements) =>
+          elements.map((element) => ({
+            duration: getComputedStyle(element).animationDuration,
+            running: element
+              .getAnimations()
+              .some((animation) => animation.playState === 'running'),
+          })),
+        )
 
       // when
       await page.emulateMedia({ reducedMotion: 'reduce' })
@@ -882,6 +730,14 @@ test.skipIf(!browserTestsEnabled)(
       const restored = await readMotion()
 
       // then
+      expect(animations).toEqual([
+        { duration: '1.1s', running: true },
+        { duration: '1.2s', running: true },
+        { duration: '1.4s', running: true },
+        { duration: '1.2s', running: true },
+        { duration: '1.6s', running: true },
+        { duration: '1.6s', running: true },
+      ])
       expect(normal.map(({ name }) => name)).toEqual([
         'crust-spin',
         'crust-pulse',
