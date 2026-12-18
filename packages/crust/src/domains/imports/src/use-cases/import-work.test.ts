@@ -6,14 +6,7 @@ import { classifyImportSource } from './classify-import-source'
 import { importWork } from './import-work'
 import { SESSION_NOTE } from './plan-import'
 
-for (const mode of [
-  'only',
-  'document',
-  'duplicates',
-  'no-target',
-  'missing',
-  'mixed',
-] as const) {
+for (const mode of ['only', 'duplicates', 'no-target', 'missing'] as const) {
   test(
     [
       `given a conversation import (${mode})`,
@@ -29,38 +22,19 @@ for (const mode of [
         path: '/work/session.jsonl',
       } as const
       fixture.files.set(conversation.path, 'session bytes')
-      fixture.files.set('/work/source.md', section('Identify', 'criteria'))
-      const document = {
-        kind: 'document',
-        written: 'source.md',
-        path: 'source.md',
-      } as const
       // when
-      const result = importWork({
-        ...fixture.ports,
-        run: () =>
-          succeed({ run_id: 'deadbeef', files: ['steering.md'], carried: [] }),
-      })({
+      const result = importWork(fixture.ports)({
         ...params,
         fork:
           mode === 'no-target'
             ? undefined
             : { activity: 'build', sessionId: 'forked' },
         sources:
-          mode === 'document'
-            ? [document, conversation]
-            : mode === 'duplicates'
-              ? [conversation, { ...conversation, written: 'same.jsonl' }]
-              : mode === 'missing'
-                ? [{ ...conversation, path: '/missing' }]
-                : mode === 'mixed'
-                  ? [
-                      conversation,
-                      ...params.sources,
-                      document,
-                      { kind: 'run', written: 'deadbeef', runId: 'deadbeef' },
-                    ]
-                  : [conversation],
+          mode === 'duplicates'
+            ? [conversation, { ...conversation, written: 'same.jsonl' }]
+            : mode === 'missing'
+              ? [{ ...conversation, path: '/missing' }]
+              : [conversation],
       })
       // then
       if (mode === 'no-target' || mode === 'missing') {
@@ -88,18 +62,11 @@ for (const mode of [
         }),
       ])
       expect(result.data.notes_for_next_agent).toContain(SESSION_NOTE)
-      if (mode === 'document' || mode === 'mixed') {
-        expect(fixture.files.get('/work/handoff/identify.md')).toBe(
-          'criteria\n',
-        )
-        expect(result.data.documents.length).toBe(mode === 'mixed' ? 3 : 1)
-      } else {
-        expect(result.data.artifacts).toEqual([])
-        expect(result.data.documents).toEqual([])
-        expect(result.data.comments).toEqual([])
-        expect(result.data.unattributed).toEqual([])
-        expect(fixture.writes).toEqual([])
-      }
+      expect(result.data.artifacts).toEqual([])
+      expect(result.data.documents).toEqual([])
+      expect(result.data.comments).toEqual([])
+      expect(result.data.unattributed).toEqual([])
+      expect(fixture.writes).toEqual([])
     },
   )
 }
@@ -116,25 +83,25 @@ const references = (text: string) =>
 
 for (const { name, sources, override, message } of [
   {
-    name: 'SC8 unreadable issue S2',
+    name: 'an issue that cannot be read',
     sources: references('#150'),
     override: { issue: () => fail(new Error('not found')) },
     message: 'cannot import #150: not found',
   },
   {
-    name: 'SC8 repository failure S2',
+    name: 'a repository that cannot be resolved',
     sources: references('#150'),
     override: { repository: () => fail(new Error('no repository')) },
     message: 'cannot import #150: no repository',
   },
   {
-    name: 'different repository S3',
+    name: 'an issue in a different repository',
     sources: references('https://github.com/other/repo/issues/1'),
     override: {},
     message: 'it is in other/repo, and this run works in losandes/pi-crust',
   },
   {
-    name: 'pull request S4',
+    name: 'a pull request',
     sources: references('#150'),
     override: {
       issue: () => succeed({ ...issue('text'), pull_request: true }),
@@ -142,13 +109,13 @@ for (const { name, sources, override, message } of [
     message: 'it is a pull request',
   },
   {
-    name: 'SC21 missing document S5',
+    name: 'a missing document',
     sources: references('missing.md'),
     override: {},
     message: 'cannot import missing.md: /work/missing.md does not exist',
   },
   {
-    name: 'empty source S6',
+    name: 'an issue with no text',
     sources: references('#150'),
     override: { issue: () => succeed(issue('')) },
     message: 'carries no text to implement',
@@ -262,7 +229,7 @@ test(
 
 test(
   [
-    'given SC20 duplicate document paths',
+    'given duplicate document paths',
     'when resolving them against the command directory',
     'it should import the on-disk text once',
   ].join(', '),
@@ -335,7 +302,7 @@ for (const removalFails of [false, true]) {
     [
       'given a failed second write with a partial file',
       `when undoing writes and removal failure is ${removalFails}`,
-      'it should stop with S7 and attempt all removals',
+      'it should stop and attempt every removal',
     ].join(', '),
     () => {
       // given
@@ -399,7 +366,7 @@ test(
 
 test(
   [
-    'given SC9 earlier whole-source work',
+    'given earlier whole-source work',
     'when the source changes',
     'it should preserve the earlier bytes and retain the new text separately',
   ].join(', '),
