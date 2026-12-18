@@ -48,7 +48,7 @@ A best-effort global `postinstall` hook was built on this branch and removed bef
 
 ## Consequences
 
-A release needs an `NPM_TOKEN` secret authorised for public publication, credentials able to push the release branch, registry access and Chromium. A skills release also needs registry access to install the pinned Pi its archive is loaded into; that check calls no model and needs no sign-in. The workflow is exercised operationally only by a real release. Publication can succeed before a subsequent push fails; a push dry-run narrows but does not eliminate that gap.
+A release needs an npm trusted publisher for its package naming its own workflow file and allowing `npm publish`, the workflow's `id-token: write` permission, a `repository` field in the published manifest matching the GitHub repository, credentials able to push the release branch, registry access and Chromium. A skills release also needs registry access to install the pinned Pi its archive is loaded into; that check calls no model and needs no sign-in. npm offers trusted publisher settings only for a package that already exists, so a newly named package's first release is published by hand before its workflow can publish it. The workflow is exercised operationally only by a real release. Publication can succeed before a subsequent push fails; a push dry-run narrows but does not eliminate that gap.
 
 The release workflow commits the distribution; local verification builds outside the working tree and removes its output. Only the visualizer's source build directory stays ignored, so the repository gate does not leave that output untracked.
 

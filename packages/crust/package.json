@@ -1,10 +1,36 @@
 {
   "name": "@polyn/pi-crust",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Run a structured SDLC of autonomous, specialist AI agents in your repo",
+  "homepage": "https://github.com/losandes/pi-crust#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/losandes/pi-crust.git"
+  },
   "license": "MIT",
+  "keywords": [
+    "pi-crust",
+    "pi",
+    "ai",
+    "ai-agents",
+    "coding-agent",
+    "autonomous-agents",
+    "multi-agent",
+    "agent-orchestration",
+    "sdlc",
+    "llm",
+    "cli",
+    "developer-tools",
+    "code-review",
+    "github",
+    "observability",
+    "software-factory",
+    "minion"
+  ],
   "type": "module",
-  "bin": { "crust": "src/cli.ts" },
+  "bin": {
+    "crust": "src/cli.ts"
+  },
   "engines": {
     "node": ">=22.19.0",
     "bun": ">=1.4.4"
