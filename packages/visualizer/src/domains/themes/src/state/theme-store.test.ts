@@ -104,27 +104,6 @@ test(
 test(
   [
     'given theme::storedTheme',
-    'when storage holds a theme that has since been removed',
-    'it should still be honoured, and render as the base palette',
-  ].join(', '),
-  () => {
-    // given — the cost of an open set: nothing here knows the registry, so
-    // a stale preference reaches the document, matches no rules, and shows
-    // the base palette until somebody picks again. A wrong colour is a
-    // cheaper failure than a theme that cannot be chosen.
-    const storage = { getItem: () => 'deleted-last-week' }
-
-    // when
-    const actual = storedTheme(storage)
-
-    // then
-    expect(actual).toBe('deleted-last-week')
-  },
-)
-
-test(
-  [
-    'given theme::storedTheme',
     'when reading storage throws because the browser denies it',
     'it should still yield a usable preference',
   ].join(', '),

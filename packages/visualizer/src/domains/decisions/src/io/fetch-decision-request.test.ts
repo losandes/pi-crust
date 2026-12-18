@@ -113,7 +113,7 @@ test(
   [
     'given HTTP 404',
     'when fetching fetch-decision-request',
-    'it should preserve the existing error or absence behavior',
+    'it should report that no question is present without asking for a redactor',
   ].join(', '),
   async () => {
     // given
@@ -138,7 +138,7 @@ test(
   [
     'given HTTP 500',
     'when fetching fetch-decision-request',
-    'it should preserve the existing error or absence behavior',
+    'it should fail, naming the response status',
   ].join(', '),
   async () => {
     // given
