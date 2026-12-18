@@ -4,14 +4,14 @@ import { splitHandoffSections } from './split-handoff-sections'
 
 for (const { name, body, expected } of [
   {
-    name: 'SC5 round trip',
-    body: `preamble\n${section('Identify', 'SC1\n---\n```\n---\n> _Handoff: Fake_\n---\n```')}${section('Plan', 'build it')}\n${end}epilogue`,
+    name: 'a preamble, two sections with a fenced fake divider, an end marker and an epilogue',
+    body: `preamble\n${section('Identify', 'criteria\n---\n```\n---\n> _Handoff: Fake_\n---\n```')}${section('Plan', 'build it')}\n${end}epilogue`,
     expected: {
       preamble: 'preamble\n',
       sections: [
         {
           label: 'Identify',
-          text: 'SC1\n---\n```\n---\n> _Handoff: Fake_\n---\n```\n',
+          text: 'criteria\n---\n```\n---\n> _Handoff: Fake_\n---\n```\n',
         },
         { label: 'Plan', text: 'build it\n' },
       ],

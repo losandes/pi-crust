@@ -14,7 +14,7 @@ for (const mode of [
 ] as const) {
   test(
     [
-      `given SC1 SC3 SC4 ${mode} pi-crust conversation lookup`,
+      `given a pi-crust conversation id (${mode})`,
       'when resolving its id across recorded runs',
       'it should return only a unique exact pi_sessions file or explain the search',
     ].join(', '),

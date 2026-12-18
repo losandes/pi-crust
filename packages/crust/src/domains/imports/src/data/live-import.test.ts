@@ -31,11 +31,9 @@ for (const body of [
       const dir = mkdtempSync(join(tmpdir(), 'crust-session-'))
       const path = join(dir, 'source.jsonl')
       writeFileSync(path, body)
-      mkdirSync(join(dir, 'project'))
       try {
         // when
         const actual = liveImport.session(path)
-        const entries = liveSessionStore.entries(dir)
         // then
         if (body.startsWith('{"type":"session","id":"source"}'))
           expect(actual).toEqual({
@@ -51,25 +49,72 @@ for (const body of [
             error: new Error('is not a pi session file'),
           })
         expect(readFileSync(path, 'utf8')).toBe(body)
-        expect(liveImport.session(join(dir, 'missing'))).toMatchObject({
-          status: 'error',
-          error: new Error('does not exist'),
-        })
-        expect(entries).toContainEqual({
-          name: 'source.jsonl',
-          directory: false,
-        })
-        expect(entries).toContainEqual({ name: 'project', directory: true })
-        expect(liveSessionStore.entries(join(dir, 'missing'))).toEqual([])
-        expect(liveSessionStore.isFile(path)).toBe(true)
-        expect(liveSessionStore.isFile(dir)).toBe(false)
-        expect(liveSessionStore.isFile(join(dir, 'missing'))).toBe(false)
       } finally {
         rmSync(dir, { recursive: true, force: true })
       }
     },
   )
 }
+
+test(
+  [
+    'given a conversation path that does not exist',
+    'when reading the session',
+    'it should fail saying the file does not exist',
+  ].join(', '),
+  () => {
+    // given
+    const dir = mkdtempSync(join(tmpdir(), 'crust-session-missing-'))
+    try {
+      // when
+      const actual = liveImport.session(join(dir, 'missing'))
+      // then
+      expect(actual).toMatchObject({
+        status: 'error',
+        error: new Error('does not exist'),
+      })
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  },
+)
+
+test(
+  [
+    'given a directory holding a file and a subdirectory',
+    'when listing and probing it through the session store',
+    'it should name each entry with its kind and report only the file as a file',
+  ].join(', '),
+  () => {
+    // given
+    const dir = mkdtempSync(join(tmpdir(), 'crust-session-store-'))
+    const path = join(dir, 'source.jsonl')
+    const project = join(dir, 'project')
+    const missing = join(dir, 'missing')
+    try {
+      writeFileSync(path, 'session bytes')
+      mkdirSync(project)
+      // when
+      const entries = liveSessionStore.entries(dir)
+      const missingEntries = liveSessionStore.entries(missing)
+      const fileIsFile = liveSessionStore.isFile(path)
+      const directoryIsFile = liveSessionStore.isFile(project)
+      const missingIsFile = liveSessionStore.isFile(missing)
+      // then
+      expect(entries).toContainEqual({
+        name: 'source.jsonl',
+        directory: false,
+      })
+      expect(entries).toContainEqual({ name: 'project', directory: true })
+      expect(missingEntries).toEqual([])
+      expect(fileIsFile).toBe(true)
+      expect(directoryIsFile).toBe(false)
+      expect(missingIsFile).toBe(false)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  },
+)
 
 const response = (stdout: string, status = 0, stderr = '') =>
   ({
