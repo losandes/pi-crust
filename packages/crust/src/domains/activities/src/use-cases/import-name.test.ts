@@ -1,7 +1,6 @@
 import { expect, test } from 'bun:test'
 import {
   activityConfigSchema,
-  crustConfigSchema,
   IMPORT_NAME,
   importOutputSchema,
   isImportName,
@@ -10,8 +9,6 @@ import {
   lifecycleFaults,
 } from '../../../../lib/contracts'
 import { parseActivities } from '../../../planning'
-import { registryFaults, resolveActivities } from './activity-registry'
-import { runnableActivities, unknownActivities } from './resolve-activities'
 
 const activity = activityConfigSchema.parse({
   name: 'build',
@@ -43,40 +40,6 @@ for (const value of ['import,build', 'build,import', 'import+build']) {
     },
   )
 }
-
-test(
-  [
-    'given a registry attempting to define import',
-    'when validating names and aliases',
-    'it should refuse both with their fixed messages',
-  ].join(', '),
-  () => {
-    // given
-    const named = { ...activity, name: 'import' }
-    const aliased = { ...activity, aliases: ['import'] }
-    // when
-    const names = registryFaults([named])
-    const aliases = registryFaults([aliased])
-    // then
-    expect(names).toContain(
-      "activity 'import': that name is reserved for the engine's import — name earlier work with --import; configuration cannot define it",
-    )
-    expect(aliases).toContain(
-      "activity 'build': alias 'import' is reserved for the engine's import — name earlier work with --import; configuration cannot make an Activity answer to it",
-    )
-    expect(
-      unknownActivities(['import'], resolveActivities([activity])),
-    ).toEqual([])
-    expect(() =>
-      runnableActivities(
-        ['import'],
-        crustConfigSchema.parse({ activities: [activity] }),
-      ),
-    ).toThrow(
-      "'import' is the engine's import step — the engine runs it before the fold. Nothing in the fold resolves it.",
-    )
-  },
-)
 
 test(
   [

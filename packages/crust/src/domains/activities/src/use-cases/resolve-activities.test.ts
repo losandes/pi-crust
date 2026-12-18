@@ -15,7 +15,7 @@ import {
 
 test(
   [
-    'given @SC10 aliases and engine names',
+    'given aliases and engine names',
     'when validating configured references',
     'it should canonicalize aliases and retain only unknown names',
   ].join(', '),
@@ -98,6 +98,24 @@ const aConfig = (
     ],
     ...extra,
   })
+
+test(
+  [
+    'given a chain naming the engine import',
+    'when resolving runnable Activities',
+    'it should refuse the chain and name import',
+  ].join(', '),
+  () => {
+    // given
+    const given = aConfig([anActivity('build', { output: 'buildOutput' })])
+
+    // when
+    const actual = () => runnableActivities(['import'], given)
+
+    // then
+    expect(actual).toThrow('import')
+  },
+)
 
 test(
   [

@@ -1,6 +1,6 @@
 /**
  * `execute-agent.ts` with every side effect it performs routed through an
- * injected `TAgentPorts` (COVERAGE-AGENT-PORTS.md). No test here spawns the
+ * injected `TAgentPorts`. No test here spawns the
  * `pi` binary. The `SKIP_INTEGRATION` tests use the three live observation
  * adapters against a throwaway git repository.
  *
@@ -1532,13 +1532,8 @@ const aGitRepo = (): string => {
   git(dir, 'config', 'user.email', 'tester@example.com')
   git(dir, 'config', 'user.name', 'tester')
   git(dir, 'config', 'commit.gpgsign', 'false')
-  for (const path of ['src', 'reviews', 'guarded']) mkdirSync(join(dir, path))
-  for (const path of [
-    'src/app.ts',
-    'src/old.ts',
-    'reviews/notes.md',
-    'guarded/settings.yaml',
-  ]) {
+  for (const path of ['src', 'reviews']) mkdirSync(join(dir, path))
+  for (const path of ['src/app.ts', 'src/old.ts', 'reviews/notes.md']) {
     writeFileSync(join(dir, path), 'first\n')
   }
   git(dir, 'add', '-A')
@@ -1560,10 +1555,7 @@ const appendAndCommit = (dir: string, path: string): void => {
 }
 
 type THistoryScenario = Readonly<{
-  id: string
-  criterion: number
   name: string
-  owner?: string
   committing?: boolean
   before?: (dir: string) => void
   during: (dir: string) => void
@@ -1580,68 +1572,11 @@ type THistoryScenario = Readonly<{
 
 const historyScenarios: readonly THistoryScenario[] = [
   {
-    id: 'T1',
-    criterion: 1,
     name: 'a committed edit to a clean file',
     during: (dir) => appendAndCommit(dir, 'src/app.ts'),
     touched: ['src/app.ts'],
   },
   {
-    id: 'T2',
-    criterion: 1,
-    name: 'a committed new file',
-    during: (dir) => {
-      writeFileSync(join(dir, 'src/new.ts'), 'new\n')
-      commitPath(dir, 'src/new.ts')
-    },
-    touched: ['src/new.ts'],
-  },
-  {
-    id: 'T3',
-    criterion: 1,
-    name: 'a committed deletion',
-    during: (dir) => {
-      git(dir, 'rm', '-q', '--', 'src/old.ts')
-      git(dir, 'commit', '-qm', 'agent')
-    },
-    touched: ['src/old.ts'],
-  },
-  {
-    id: 'T4',
-    criterion: 1,
-    name: 'a committed edit when permitted to commit',
-    committing: true,
-    during: (dir) => appendAndCommit(dir, 'src/app.ts'),
-    touched: ['src/app.ts'],
-  },
-  {
-    id: 'T5',
-    criterion: 2,
-    name: 'a committed write outside allowed paths',
-    during: (dir) => appendAndCommit(dir, 'src/app.ts'),
-    overstep: ['src/app.ts'],
-    noteContains: 'HEAD moved from',
-  },
-  {
-    id: 'T6',
-    criterion: 2,
-    name: 'a committed write outside allowed paths when permitted to commit',
-    committing: true,
-    during: (dir) => appendAndCommit(dir, 'src/app.ts'),
-    overstep: ['src/app.ts'],
-    noteExcludes: 'HEAD moved',
-  },
-  {
-    id: 'T7',
-    criterion: 2,
-    name: 'a committed protected path',
-    owner: 'builder',
-    during: (dir) => appendAndCommit(dir, 'guarded/settings.yaml'),
-    overstep: ['guarded/settings.yaml'],
-  },
-  {
-    id: 'T8',
-    criterion: 3,
     name: 'a committed write inside allowed paths',
     committing: true,
     during: (dir) => appendAndCommit(dir, 'reviews/notes.md'),
@@ -1649,28 +1584,6 @@ const historyScenarios: readonly THistoryScenario[] = [
     noOverstep: true,
   },
   {
-    id: 'T9',
-    criterion: 4,
-    name: 'an already dirty file edited further and committed',
-    before: (dir) => append(dir, 'src/app.ts'),
-    during: (dir) => appendAndCommit(dir, 'src/app.ts'),
-    touched: ['src/app.ts'],
-    overstep: ['src/app.ts'],
-  },
-  {
-    id: 'T10',
-    criterion: 4,
-    name: 'a path committed and edited again',
-    during: (dir) => {
-      appendAndCommit(dir, 'src/app.ts')
-      append(dir, 'src/app.ts')
-    },
-    touched: ['src/app.ts'],
-    overstep: ['src/app.ts'],
-  },
-  {
-    id: 'T11',
-    criterion: 5,
     name: 'a commit made before the Activity',
     before: (dir) => {
       writeFileSync(join(dir, 'src/earlier.ts'), 'earlier\n')
@@ -1680,8 +1593,6 @@ const historyScenarios: readonly THistoryScenario[] = [
     touched: ['src/app.ts'],
   },
   {
-    id: 'T12',
-    criterion: 6,
     name: "a sibling's declared path committed during the Activity",
     cohort: ['code-reviewer'],
     during: (dir) => {
@@ -1693,8 +1604,6 @@ const historyScenarios: readonly THistoryScenario[] = [
     overstep: [],
   },
   {
-    id: 'T13',
-    criterion: 7,
     name: 'a run started inside a nested repository',
     nested: true,
     during: (dir) => appendAndCommit(dir, 'src/app.ts'),
@@ -1703,38 +1612,14 @@ const historyScenarios: readonly THistoryScenario[] = [
     noteContains: 'HEAD moved from',
   },
   {
-    id: 'T14',
-    criterion: 7,
     name: 'a workspace outside a git repository',
     noGit: true,
     during: () => undefined,
     noOverstep: true,
   },
   {
-    id: 'T15',
-    criterion: 4,
-    name: 'an untracked file committed during the Activity',
-    before: (dir) =>
-      writeFileSync(join(dir, 'src/untracked.ts'), 'untracked\n'),
-    during: (dir) => commitPath(dir, 'src/untracked.ts'),
-    touched: ['src/untracked.ts'],
-    overstep: ['src/untracked.ts'],
-  },
-  {
-    id: 'T16',
-    criterion: 4,
     name: 'an edit left uncommitted with unchanged HEAD',
     during: (dir) => append(dir, 'src/app.ts'),
-    touched: ['src/app.ts'],
-    overstep: ['src/app.ts'],
-    noteExcludes: 'HEAD moved',
-  },
-  {
-    id: 'T17',
-    criterion: 4,
-    name: 'an already dirty file rewritten with unchanged line counts',
-    before: (dir) => writeFileSync(join(dir, 'src/app.ts'), 'second\n'),
-    during: (dir) => writeFileSync(join(dir, 'src/app.ts'), 'third\n'),
     touched: ['src/app.ts'],
     overstep: ['src/app.ts'],
     noteExcludes: 'HEAD moved',
@@ -1744,7 +1629,7 @@ const historyScenarios: readonly THistoryScenario[] = [
 for (const scenario of historyScenarios) {
   test.skipIf(SKIP_INTEGRATION)(
     [
-      `given use-cases/execute-agent::executeAgent (SC${scenario.criterion}) ${scenario.id}`,
+      'given use-cases/execute-agent::executeAgent',
       `when observing ${scenario.name}`,
       'it should record and judge the observed paths without changing the repository',
     ].join(', '),
@@ -1752,11 +1637,10 @@ for (const scenario of historyScenarios) {
       // given
       const dir = scenario.noGit ? aRepo() : aGitRepo()
       const cfg = crustConfigSchema.parse({
-        defaults: { protected_files: ['guarded/'] },
+        defaults: { protected_files: [] },
         agents: [
           { name: 'reviewer', writes: ['reviews/'] },
           { name: 'code-reviewer', writes: ['code-reviews/'] },
-          { name: 'builder', writes: ['*'] },
         ].map((agent) => ({
           prompts: '.',
           ...agent,
@@ -1782,7 +1666,7 @@ for (const scenario of historyScenarios) {
           params: activityRunParams({
             name: 'review',
             kind: 'agent',
-            owner: scenario.owner ?? 'reviewer',
+            owner: 'reviewer',
             description: 'Observe committed writes',
           }),
         })

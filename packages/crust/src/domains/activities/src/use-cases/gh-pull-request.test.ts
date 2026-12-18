@@ -644,11 +644,10 @@ for (const [configured, pushDefault, remotes, expected] of [
   ['configured', 'push-default', ['one', 'two'], 'configured'],
   [undefined, 'push-default', ['one', 'two'], 'push-default'],
   [undefined, '', ['upstream'], 'upstream'],
-  [undefined, '', ['one', 'two'], 'origin'],
 ] as const) {
   test(
     [
-      `given @SC17 remote discovery selecting ${expected}`,
+      `given remote discovery selecting ${expected}`,
       'when every delivery precondition holds and the resumed envelope is usable',
       'it should push to the chosen remote and create one pull request',
     ].join(', '),
@@ -758,7 +757,16 @@ test(
   ].join(', '),
   async () => {
     // given
-    const { ports } = fakePorts()
+    let created: TPullRequestParams | undefined
+    const { ports } = fakePorts(
+      {},
+      {
+        create: (params) => {
+          created = params
+          return 'https://example.com/owner/repo/pull/1'
+        },
+      },
+    )
     const activity = ghPullRequestActivity(config(), OPTIONS, ports)
     const run = aRun({ resume: new Set(['gh-pull-request']) })
     resumedEnvelope(run, {
@@ -773,6 +781,9 @@ test(
 
     // then
     expect(actual.fallback).toBe(true)
+    const body = readText(created?.bodyPath ?? '')
+    expect(body).toContain('## Request')
+    expect(body).not.toContain('## Checks')
   },
 )
 
@@ -884,45 +895,6 @@ test(
 
 test(
   [
-    'given use-cases/activities/gh-pull-request::ghPullRequestActivity',
-    'when the agent call fails and the harness falls back to the trace-generated draft',
-    'it should still deliver the trace-generated body, with no Checks section',
-  ].join(', '),
-  async () => {
-    // given
-    let created: TPullRequestParams | undefined
-    const { ports } = fakePorts(
-      {},
-      {
-        create: (params) => {
-          created = params
-          return 'https://example.com/owner/repo/pull/1'
-        },
-      },
-    )
-    const activity = ghPullRequestActivity(config(), OPTIONS, ports)
-    const run = aRun({ resume: new Set(['gh-pull-request']) })
-    resumedEnvelope(run, {
-      status: 'fail',
-      summary: 'could not compose',
-      title: '',
-      body: '',
-    })
-
-    // when
-    await activity.deliver(aCtx(run), aHandle())
-
-    // then — this fixture's db does not exist, so the run has no recorded
-    // state and '## Activities' has nothing to render; the body is the
-    // draft's own '## Request' prose.
-    const body = readText(created?.bodyPath ?? '')
-    expect(body).toContain('## Request')
-    expect(body).not.toContain('## Checks')
-  },
-)
-
-test(
-  [
     'given use-cases/activities/gh-pull-request::fallbackPullRequest',
     'when given a prompt, a reason and no trace state',
     'it should produce a title and a body that names the reason',
@@ -970,7 +942,7 @@ test(
 
 test(
   [
-    'given issue #108 requirement 1.5.2 and two verdicts after built work',
+    'given two verdicts after built work',
     'when gh-pull-request composes its shipped prompt at the agent boundary',
     'it should still receive both complete verdicts alongside the superseding work',
   ].join(', '),

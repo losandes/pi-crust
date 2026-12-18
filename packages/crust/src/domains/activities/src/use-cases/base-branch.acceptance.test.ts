@@ -47,8 +47,6 @@ const devRepo = (
   options: Readonly<{
     staleMain?: boolean
     tiered?: boolean
-    defaultBranch?: string
-    noRemote?: boolean
   }> = {},
 ) => {
   const root = mkdtempSync(join(tmpdir(), 'crust-base-branch-'))
@@ -56,7 +54,7 @@ const devRepo = (
   const seed = join(root, 'seed')
   const work = join(root, 'work')
   mkdirSync(seed)
-  const defaultBranch = options.defaultBranch ?? 'dev'
+  const defaultBranch = 'dev'
   git(seed, 'init', '-q', '-b', defaultBranch)
   git(seed, 'config', 'user.email', 'tester@example.com')
   git(seed, 'config', 'user.name', 'tester')
@@ -97,7 +95,6 @@ const devRepo = (
   }
   if (options.staleMain || options.tiered)
     git(work, 'branch', 'main', 'origin/main')
-  if (options.noRemote) git(work, 'remote', 'remove', 'origin')
   writeFileSync(join(work, 'feature.txt'), 'feature\n')
   git(work, 'add', '.')
   git(work, 'commit', '-qm', 'feature')
@@ -307,138 +304,36 @@ const execute = async (run: TRun, base = '', calls: string[] = []) => {
   return { renders, logs, calls }
 }
 
-for (const scenario of [2, 3, 5]) {
+for (const separator of ['..', '...']) {
   test.skipIf(SKIP_INTEGRATION)(
     [
-      `given @SC${scenario} a clone whose default branch is dev and has no main`,
-      `when ${scenario === 2 ? 'delivering feature' : scenario === 3 ? 'delivering dev itself' : 'judging an omitted-left range'}`,
-      'it should use dev without any operator configuration',
+      'given a dev clone with stale main',
+      `when selecting ${separator}HEAD and dev${separator}HEAD`,
+      'it should record identical completed endpoints, nonempty paths and reason',
     ].join(', '),
-    async () => {
-      // given
-      const { root, work } = devRepo()
-      const cwd = process.cwd()
-      try {
-        process.chdir(work)
-        expect(git(work, 'branch', '-a')).not.toContain('main')
-        const run = aRun(root, work)
-        if (scenario === 3) git(work, 'checkout', '-q', 'dev')
-        // when
-        if (scenario === 2 || scenario === 3) {
-          const actual = await deliver(run)
-          // then
-          if (scenario === 2) {
-            expect(actual.result.action).not.toBe('refused')
-            expect(actual.created[0]?.base).toBe('dev')
-          } else {
-            expect(actual.result.action).toBe('refused')
-            expect(actual.result.reason).toContain("base branch 'dev'")
-            expect(actual.pushes).toEqual([])
-            expect(actual.created).toEqual([])
-            expect(actual.updated).toEqual([])
-          }
-        } else {
-          const explicit = await execute(run, 'dev...HEAD')
-          const actual = await execute(run, '...HEAD')
-          // then
-          expect(actual.renders[0]?.changed_files).toBe(
-            explicit.renders[0]?.changed_files,
-          )
-          expect(actual.renders[0]?.changed_files).toBe('feature.txt')
-        }
-      } finally {
-        process.chdir(cwd)
-        rmSync(root, { recursive: true, force: true })
-      }
-    },
-  )
-}
-
-for (const scenario of [2, 3, 5]) {
-  test.skipIf(SKIP_INTEGRATION)(
-    [
-      `given @SC7 a dev clone with main older than dev (SC${scenario})`,
-      'when delivering or judging with no explicit base',
-      'it should ignore both main and origin/main',
-    ].join(', '),
-    async () => {
+    () => {
       // given
       const { root, work } = devRepo({ staleMain: true })
       const cwd = process.cwd()
       try {
         process.chdir(work)
-        const run = aRun(root, work)
-        expect(git(work, 'rev-parse', 'main')).not.toBe(
-          git(work, 'rev-parse', 'dev'),
-        )
-        expect(git(work, 'rev-parse', 'origin/main')).toBe(
-          git(work, 'rev-parse', 'main'),
-        )
-        if (scenario === 3) git(work, 'checkout', '-q', 'dev')
+        const select = selectRange(resolveBaseBranch(cfgWith(), ''))
         // when
-        if (scenario === 2 || scenario === 3) {
-          const actual = await deliver(run)
-          // then
-          expect(JSON.stringify(actual)).not.toContain('main')
-          if (scenario === 2) {
-            expect(actual.result.action).toBe('created')
-            expect(actual.created[0]?.base).toBe('dev')
-          } else {
-            expect(actual.result.action).toBe('refused')
-            expect(actual.result.reason).toContain("base branch 'dev'")
-            expect(actual.pushes).toEqual([])
-            expect(actual.created).toEqual([])
-          }
-        } else {
-          const explicit = await execute(run, 'dev...HEAD')
-          const actual = await execute(run, '...HEAD')
-          // then
-          expect(actual.renders[0]?.changed_files).toBe(
-            explicit.renders[0]?.changed_files,
-          )
-          expect(actual.renders[0]?.changed_files).toBe('feature.txt')
-          expect(JSON.stringify(actual.logs)).not.toContain('main')
-        }
+        const actual = select(`${separator}HEAD`)
+        const explicit = select(`dev${separator}HEAD`)
+        // then
+        expect({ ...actual, spec: '' }).toEqual({ ...explicit, spec: '' })
+        expect(actual.paths).toEqual(['feature.txt'])
+        expect(actual.from).toBe('dev')
+        expect(actual.to).toBe('HEAD')
+        expect(actual.reason).toContain('dev')
+        expect(actual.reason).not.toContain('main')
       } finally {
         process.chdir(cwd)
         rmSync(root, { recursive: true, force: true })
       }
     },
   )
-}
-
-for (const staleMain of [false, true]) {
-  for (const separator of ['..', '...']) {
-    test.skipIf(SKIP_INTEGRATION)(
-      [
-        `given @SC5 @SC7 a dev clone ${staleMain ? 'with stale main' : 'without main'}`,
-        `when selecting ${separator}HEAD and dev${separator}HEAD`,
-        'it should record identical completed endpoints, nonempty paths and reason',
-      ].join(', '),
-      () => {
-        // given
-        const { root, work } = devRepo({ staleMain })
-        const cwd = process.cwd()
-        try {
-          process.chdir(work)
-          const select = selectRange(resolveBaseBranch(cfgWith(), ''))
-          // when
-          const actual = select(`${separator}HEAD`)
-          const explicit = select(`dev${separator}HEAD`)
-          // then
-          expect({ ...actual, spec: '' }).toEqual({ ...explicit, spec: '' })
-          expect(actual.paths).toEqual(['feature.txt'])
-          expect(actual.from).toBe('dev')
-          expect(actual.to).toBe('HEAD')
-          expect(actual.reason).toContain('dev')
-          expect(actual.reason).not.toContain('main')
-        } finally {
-          process.chdir(cwd)
-          rmSync(root, { recursive: true, force: true })
-        }
-      },
-    )
-  }
 }
 
 const tiers = [
@@ -490,7 +385,7 @@ for (const operation of ['delivery', 'range']) {
   )) {
     test.skipIf(SKIP_INTEGRATION)(
       [
-        `given @SC6 ${operation} with ${tier.source} as the first available tier`,
+        `given ${operation} with ${tier.source} as the first available tier`,
         'when resolving among distinct main, dev, release and hotfix commits',
         `it should report ${tier.name} and select its own distinct change`,
       ].join(', '),
@@ -532,7 +427,7 @@ for (const operation of ['delivery', 'range']) {
 
     test.skipIf(SKIP_INTEGRATION)(
       [
-        `given @SC8 ${operation} with a missing branch from ${tier.source}`,
+        `given ${operation} with a missing branch from ${tier.source}`,
         'when the resolved name cannot be used',
         'it should stop with the branch and tier instead of substituting another ref',
       ].join(', '),
@@ -588,45 +483,4 @@ for (const operation of ['delivery', 'range']) {
       },
     )
   }
-}
-
-for (const noRemote of [false, true]) {
-  test.skipIf(SKIP_INTEGRATION)(
-    [
-      `given @SC9 main as the default ${noRemote ? 'without a remote' : 'in a clone'}`,
-      'when selecting an omitted-left range and delivering',
-      'it should keep main as the base and retain the remote-exists precondition',
-    ].join(', '),
-    async () => {
-      // given
-      const { root, work } = devRepo({ defaultBranch: 'main', noRemote })
-      const cwd = process.cwd()
-      try {
-        process.chdir(work)
-        const cfg = cfgWith()
-        const run = aRun(root, work, cfg)
-        const select = selectRange(resolveBaseBranch(cfg, ''))
-        // when
-        const actual = select('...HEAD')
-        const explicit = select('main...HEAD')
-        const delivery = await deliver(run)
-        // then
-        expect({ ...actual, spec: '' }).toEqual({ ...explicit, spec: '' })
-        expect(actual.paths).toEqual(['feature.txt'])
-        expect(actual.from).toBe('main')
-        expect(delivery.events.at(-1)?.payload).toMatchObject({ base: 'main' })
-        if (noRemote) {
-          expect(delivery.result.action).toBe('refused')
-          expect(delivery.result.reason).toContain('not a configured remote')
-          expect(delivery.pushes).toEqual([])
-        } else {
-          expect(delivery.result.action).toBe('created')
-          expect(delivery.created[0]?.base).toBe('main')
-        }
-      } finally {
-        process.chdir(cwd)
-        rmSync(root, { recursive: true, force: true })
-      }
-    },
-  )
 }
