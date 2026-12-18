@@ -2,6 +2,7 @@
   "name": "pi-crust-workspace",
   "private": true,
   "description": "Workspace for pi-crust: the crust CLI, the visualizer and the code they share",
+  "homepage": "https://github.com/losandes/pi-crust#readme",
   "license": "MIT",
   "type": "module",
   "scripts": {
@@ -14,7 +15,11 @@
     "typecheck": "mise run typecheck"
   },
   "packageManager": "bun@1.4.4",
-  "workspaces": ["packages/core", "packages/crust", "packages/skills"],
+  "workspaces": [
+    "packages/core",
+    "packages/crust",
+    "packages/skills"
+  ],
   "devDependencies": {
     "@biomejs/biome": "2.6.4",
     "@polyn/pi-crust-core": "workspace:*",

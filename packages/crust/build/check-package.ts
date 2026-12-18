@@ -298,7 +298,10 @@ const main = async (argv: readonly string[]): Promise<number> => {
       .object({
         version: z.string(),
         description: z.string(),
+        homepage: z.string(),
+        repository: z.object({ type: z.string(), url: z.string() }),
         license: z.string(),
+        keywords: z.array(z.string()),
         engines: z.object({ node: z.string() }),
         dependencies: record,
       })
@@ -325,7 +328,10 @@ const main = async (argv: readonly string[]): Promise<number> => {
         expected: {
           name: '@polyn/pi-crust',
           description: root.description,
+          homepage: root.homepage,
+          repository: root.repository,
           license: root.license,
+          keywords: root.keywords,
           type: 'module',
           bin: { crust: 'runtime/cli.js' },
           engines: { node: root.engines.node },

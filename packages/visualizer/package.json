@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "description": "Read-only observability UI for the pi-crust \u2014 polls crust.db in a target repo.",
+  "homepage": "https://github.com/losandes/pi-crust#readme",
   "scripts": {
     "dev": "vite",
     "server": "bun run server/index.ts",
