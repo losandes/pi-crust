@@ -1,6 +1,6 @@
 {
   "name": "@polyn/pi-crust-skills",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "The portable pi-crust skill, which guides a developer through the crust command line by intent, and its Pi adapter",
   "homepage": "https://github.com/losandes/pi-crust#readme",
   "repository": {
