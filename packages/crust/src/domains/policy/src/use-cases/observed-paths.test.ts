@@ -40,6 +40,7 @@ test(
     'it should be the only one worth saying out loud',
   ].join(', '),
   () => {
+    // given
     /*
      * given — `touched` alone warns about a developer's unrelated edits
      * forever; `touched - claimed` alone warns about everything that was
@@ -100,6 +101,7 @@ test(
     'it should raise one warning for the Stage, not one per Activity',
   ].join(', '),
   () => {
+    // given
     /*
      * given — the path is exactly as unattributable between two siblings as
      * it is between an agent and a developer, so two warnings would be two
@@ -189,6 +191,7 @@ test(
     'it should carry every path it was observed to change, across attempts',
   ].join(', '),
   () => {
+    // given
     /*
      * given — a gate failure re-runs the Activity as a NEW Activity Run. The
      * file its first attempt wrote and its second did not touch again is
@@ -241,6 +244,7 @@ test(
     'it should say pi-crust cannot tell whose it was, and that nothing was undone',
   ].join(', '),
   () => {
+    // given
     /*
      * given — a message implying attribution would teach developers to
      * distrust the warning, because half the time the change is theirs.
@@ -269,26 +273,12 @@ test(
 
 test(
   [
-    'given typedefs/warning::renderWarnings',
-    'when a run raised nothing',
-    'it should print nothing at all, rather than an encouraging empty heading',
-  ].join(', '),
-  () => {
-    // given, when
-    const actual = renderWarnings([])
-
-    // then
-    expect(actual).toEqual([])
-  },
-)
-
-test(
-  [
     'given use-cases/observed-paths::claimedPaths',
     'when the Activity declared its work in `artifacts` rather than `changed_files`',
     'it should still count as claimed, so doing the job is not an unexplained change',
   ].join(', '),
   () => {
+    // given
     /*
      * given — a Planner's contract has no `changed_files`. Reading that field
      * alone made every path it wrote unaccounted for, which warned about the

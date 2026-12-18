@@ -24,7 +24,7 @@ for (const [activity, path, allowed] of [
 ] as const) {
   test(
     [
-      `given @SC${allowed ? 11 : 12} the shipped ${activity} Activity`,
+      `given the shipped ${activity} Activity`,
       `when it writes ${path}`,
       `it should ${allowed ? 'permit the test file' : 'report the non-test file as an overstep'}`,
     ].join(', '),
