@@ -45,69 +45,80 @@ export const importEnvelope = (payload: unknown = importedPayload): Envelope =>
     output_type: 'ImportOutput',
     payload_json: JSON.stringify(payload),
   }) as Envelope
-for (const mode of [
-  'valid',
-  'old',
-  'invalid',
-  'unvalidated',
-  'empty',
-  'different-type',
-] as const) {
+
+test(
+  [
+    'given recorded import provenance',
+    'when parsing the import record',
+    'it should group documents under their sources, omit unknown source kinds and list only created files',
+  ].join(', '),
+  () => {
+    // given
+    const envelopes = [importEnvelope()]
+    // when
+    const actual = importRecordOf(envelopes)
+    // then
+    expect(actual?.sources.map((source) => source.kind)).toEqual([
+      'github-issue',
+      'document',
+      'run',
+      'pi-session',
+    ])
+    expect(actual?.sources[3]).toMatchObject({
+      sessionId: 'original',
+      forkedSessionId: 'branched',
+      forkedActivity: 'identify',
+      sha256: 'sha',
+      address: '/source.jsonl',
+    })
+    expect(
+      actual?.sources[0]?.documents[0]?.versions.map((version) => version.used),
+    ).toEqual([false, true])
+    expect(actual?.sources[0]?.documents[0]?.appended).toEqual(['comment-3'])
+    expect(actual?.files).toEqual([
+      'identify.md',
+      'steering.md',
+      'imported-unattributed.md',
+    ])
+  },
+)
+
+const cases = [
+  {
+    name: 'an import envelope in the earlier single-source shape',
+    envelopes: [importEnvelope({ source: {} })],
+  },
+  {
+    name: 'an import envelope whose payload is not JSON',
+    envelopes: [{ ...importEnvelope(), payload_json: '{' }],
+  },
+  {
+    name: 'an import envelope that failed validation',
+    envelopes: [{ ...importEnvelope(), valid: 0 }],
+  },
+  {
+    name: 'a run with no envelopes',
+    envelopes: [],
+  },
+  {
+    name: 'a run whose only envelope has another output type',
+    envelopes: [{ ...importEnvelope(), output_type: 'PlanOutput' }],
+  },
+]
+
+for (const { name, envelopes } of cases) {
   test(
     [
-      'given recorded import provenance',
-      `when parsing ${mode}`,
-      'it should group sources and expose only created files',
+      `given ${name}`,
+      'when parsing import provenance',
+      'it should report no import record',
     ].join(', '),
     () => {
       // given
-      const envelope = importEnvelope(
-        mode === 'old' ? { source: {} } : importedPayload,
-      )
-      const envelopes =
-        mode === 'empty'
-          ? []
-          : [
-              {
-                ...envelope,
-                ...(mode === 'invalid' ? { payload_json: '{' } : {}),
-                ...(mode === 'unvalidated' ? { valid: 0 } : {}),
-                ...(mode === 'different-type'
-                  ? { output_type: 'PlanOutput' }
-                  : {}),
-              },
-            ]
       // when
       const actual = importRecordOf(envelopes)
       // then
-      if (mode === 'valid') {
-        expect(actual?.sources.map((source) => source.kind)).toEqual([
-          'github-issue',
-          'document',
-          'run',
-          'pi-session',
-        ])
-        expect(actual?.sources[3]).toMatchObject({
-          sessionId: 'original',
-          forkedSessionId: 'branched',
-          forkedActivity: 'identify',
-          sha256: 'sha',
-          address: '/source.jsonl',
-        })
-        expect(
-          actual?.sources[0]?.documents[0]?.versions.map(
-            (version) => version.used,
-          ),
-        ).toEqual([false, true])
-        expect(actual?.sources[0]?.documents[0]?.appended).toEqual([
-          'comment-3',
-        ])
-        expect(actual?.files).toEqual([
-          'identify.md',
-          'steering.md',
-          'imported-unattributed.md',
-        ])
-      } else expect(actual).toBeUndefined()
+      expect(actual).toBeUndefined()
     },
   )
 }
