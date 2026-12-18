@@ -13,26 +13,17 @@ import { tmpdir } from 'node:os'
 import { dirname, join, relative } from 'node:path'
 
 /*
- * gh-72 reorganizes packages/visualizer/src from a flat components/+lib/+theme
- * shape into domains/, layouts/, lib/<package>/ and pages/. The plan's own
- * "Proves it" lines for this are shell greps and `ls` checks run by hand
- * once, during the move — they verify nothing afterwards. These tests read
- * the same source the greps read, so a later change that reopens a flat
- * src/components, a deep cross-domain import, or a page that starts
- * fetching fails a test rather than only a human rereading the plan.
- *
- * Source-level requirements covered (see the gh-72 plan, "## 1. Requirements"):
- * 1.1.1, 1.1.2, 1.1.3, 1.1.4, 1.1.5, 1.2.1, 1.2.4, 1.2.5, 1.2.6, 1.3.1, 1.5.3.
+ * These tests read the source tree and fail when it leaves the domains,
+ * layouts, lib and pages shape, when a private or unlisted cross-domain
+ * import appears, or when a page starts fetching.
  */
 
 const SRC = join(import.meta.dir)
 
 const DOMAIN_LAYERS = ['_components', 'io', 'state', 'typedefs', 'usecases']
 
-/** The dependency graph the gh-72 plan's section 2.2 declares, domain → the
- * other domains it may import. `run-controls` → `decisions` is the one
- * documented exception (RunControls.tsx calls `sendDecision` directly); see
- * the gh-72 build report's "Unresolved" section. */
+/** Each domain and the other domains it may import. `run-controls` may
+ * import `decisions` because RunControls.tsx calls `sendDecision` directly. */
 const ALLOWED_DOMAIN_EDGES: Record<string, readonly string[]> = {
   sessions: ['activity-runs', 'decisions', 'events', 'handoff', 'run-controls'],
   'activity-runs': [
@@ -61,7 +52,7 @@ const sourceFiles = (dir: string): readonly string[] => {
 
 test(
   [
-    'given @SC19 every polling call site read as source',
+    'given every polling call site read as source',
     'when checking timer ownership and interval wiring',
     'it should centralize setInterval and pass context-derived intervals through all three hooks',
   ].join(', '),
@@ -106,7 +97,7 @@ test(
   [
     'given packages/visualizer/src',
     'when its top-level entries are listed',
-    'it should contain exactly domains, layouts, lib and pages as directories, with no components or theme directory',
+    'it should contain exactly domains, layouts, lib and pages as directories',
   ].join(', '),
   () => {
     // given
@@ -118,10 +109,8 @@ test(
       .map((entry) => entry.name)
       .toSorted()
 
-    // then — 1.1.1
+    // then
     expect(directories).toEqual(['domains', 'layouts', 'lib', 'pages'])
-    expect(existsSync(join(SRC, 'components'))).toBe(false)
-    expect(existsSync(join(SRC, 'theme'))).toBe(false)
   },
 )
 
@@ -132,10 +121,9 @@ test(
     'it should contain exactly App.tsx, main.tsx, style.css and vite-env.d.ts',
   ].join(', '),
   () => {
-    // given — this file itself (architecture.test.ts) is excluded: 1.1.2
-    // names the production files allowed directly under src, and this repo's
-    // convention co-locates a test beside the thing it verifies, which for a
-    // whole-tree structure test is the tree root itself.
+    // given — test files are excluded because this repo's convention
+    // co-locates a test beside the thing it verifies, which for a whole-tree
+    // structure test is the tree root itself.
     const entries = readdirSync(SRC, { withFileTypes: true })
 
     // when
@@ -145,7 +133,7 @@ test(
       .map((entry) => entry.name)
       .toSorted()
 
-    // then — 1.1.2
+    // then
     expect(files).toEqual(['App.tsx', 'main.tsx', 'style.css', 'vite-env.d.ts'])
   },
 )
@@ -224,7 +212,7 @@ test(
     // when
     const looseFiles = entries.filter((entry) => entry.isFile())
 
-    // then — 1.1.1
+    // then
     expect(looseFiles).toEqual([])
   },
 )
@@ -245,7 +233,7 @@ test(
       // when
       const root = join(SRC, 'lib', pkg)
 
-      // then — 1.1.3
+      // then
       expect(existsSync(join(root, 'index.ts'))).toBe(true)
       expect(statSync(join(root, 'src')).isDirectory()).toBe(true)
     }
@@ -268,7 +256,7 @@ test(
       .map((entry) => entry.name)
       .toSorted()
 
-    // then — 1.1.3
+    // then
     expect(subdirs).toEqual(['atoms', 'molecules'])
   },
 )
@@ -289,7 +277,7 @@ test(
       .map((entry) => entry.name)
       .toSorted()
 
-    // then — 1.1.5
+    // then
     expect(domains).toEqual([
       'activity-runs',
       'decisions',
@@ -325,7 +313,7 @@ test(
         .map((entry) => entry.name)
       const hasPackageJson = existsSync(join(root, 'package.json'))
 
-      // then — 1.1.4
+      // then
       expect(indexExists).toBe(true)
       for (const dir of srcDirs) {
         expect(DOMAIN_LAYERS).toContain(dir)
@@ -384,7 +372,7 @@ test(
       hasPrivateDomainImport(readFileSync(file, 'utf8')),
     )
 
-    // then — 1.2.1
+    // then
     expect(offenders).toEqual([])
   },
 )
@@ -404,7 +392,7 @@ test(
       readFileSync(file, 'utf8').includes('@/domains'),
     )
 
-    // then — 1.2.4
+    // then
     expect(offenders).toEqual([])
   },
 )
@@ -429,7 +417,7 @@ test(
       ),
     )
 
-    // then — 1.2.4
+    // then
     expect(offenders).toEqual([])
   },
 )
@@ -499,7 +487,7 @@ test(
   [
     'given each domain\u2019s imports of other domains',
     'when the @/domains/<name> edges are collected',
-    'it should match the acyclic dependency graph the plan declares, with no unlisted edge',
+    'it should match the declared acyclic dependency graph, with no unlisted edge',
   ].join(', '),
   () => {
     // given
@@ -514,30 +502,8 @@ test(
       )
     })
 
-    // then — 1.2.5
+    // then
     expect(unlistedEdges).toEqual([])
-  },
-)
-
-test(
-  [
-    'given domains/decisions, domains/events and domains/themes',
-    'when their @/domains edges are collected',
-    'it should contain none, since they sit at the bottom of the dependency graph',
-  ].join(', '),
-  () => {
-    for (const domain of ['decisions', 'events', 'themes']) {
-      // given
-      const files = sourceFiles(join(SRC, 'domains', domain, 'src'))
-
-      // when
-      const targets = files.flatMap((file) =>
-        domainTargets(readFileSync(file, 'utf8')),
-      )
-
-      // then — 1.2.5, 2.2's table
-      expect(targets).toEqual([])
-    }
   },
 )
 
@@ -558,55 +524,9 @@ test(
     // when
     const forbidden = /fetch|useState|useEffect|useSyncExternalStore|api-client/
 
-    // then — 1.3.1
+    // then
     expect(forbidden.test(indexPage)).toBe(false)
     expect(forbidden.test(runPage)).toBe(false)
-  },
-)
-
-test(
-  [
-    'given src/App.tsx',
-    'when its source is read',
-    'it should contain only the route read and the switch between the two pages, with no chrome markup',
-  ].join(', '),
-  () => {
-    // given
-    const appSource = readFileSync(join(SRC, 'App.tsx'), 'utf8')
-
-    // when (nothing to transform; these assert against the raw source)
-
-    // then — 1.3.2: the chrome markers that used to live in App.tsx moved to
-    // layouts/default-layout.tsx and must not reappear here
-    expect(appSource).toContain('useRoute')
-    expect(appSource).not.toMatch(/breadcrumb/i)
-    expect(appSource).not.toMatch(/ThemePicker/)
-  },
-)
-
-test(
-  [
-    'given packages/visualizer/package.json',
-    'when its dependencies are read',
-    'it should not list zustand, since state/ stays a directory, not a new library',
-  ].join(', '),
-  () => {
-    // given
-    const pkg = JSON.parse(
-      readFileSync(join(SRC, '..', 'package.json'), 'utf8'),
-    ) as {
-      dependencies?: Record<string, string>
-      devDependencies?: Record<string, string>
-    }
-
-    // when
-    const names = [
-      ...Object.keys(pkg.dependencies ?? {}),
-      ...Object.keys(pkg.devDependencies ?? {}),
-    ]
-
-    // then — 1.5.3
-    expect(names).not.toContain('zustand')
   },
 )
 

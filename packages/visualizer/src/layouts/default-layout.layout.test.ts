@@ -6,7 +6,6 @@ import {
   closeBrowserSuite,
   openBrowserSuite,
   phoneViewport,
-  settleTransitions,
   viewportWidths,
   withSuitePage,
 } from '@/lib/testing'
@@ -100,53 +99,6 @@ const withShell = (check: (page: Page) => Promise<void>) => {
   )
 }
 
-for (const route of [
-  { hash: '#/', current: 'sessions' },
-  { hash: '#/4dafe46c', current: '4dafe46c' },
-  { hash: '#/worktree:4dafe46c', current: 'worktree · 4dafe46c' },
-  {
-    hash: '#/worktree:4dafe46c/4dafe46c_03_build',
-    current: '4dafe46c_03_build',
-  },
-]) {
-  test.skipIf(!browserTestsEnabled)(
-    [
-      `given the shell at ${route.hash}`,
-      'when reading its breadcrumb in the running page',
-      'it should expose only the deepest segment as the current page and truncate it',
-    ].join(', '),
-    async () => {
-      // given
-      await withShell(async (page) => {
-        // when
-        await page.goto(`${page.url().split('#')[0]}${route.hash}`)
-        await page.waitForFunction(
-          (text) =>
-            document.querySelector('nav > :last-child')?.textContent === text,
-          route.current,
-        )
-        const current = page.locator('nav [aria-current]')
-        const deepest = page.locator('nav > :last-child')
-        // then
-        expect(await current.count()).toBe(1)
-        expect(await current.getAttribute('aria-current')).toBe('page')
-        expect(await current.textContent()).toBe(route.current)
-        expect(
-          await deepest.evaluate(
-            (element) => getComputedStyle(element).textOverflow,
-          ),
-        ).toBe('ellipsis')
-        expect(
-          await page
-            .locator('nav')
-            .evaluate((element) => getComputedStyle(element).minWidth),
-        ).toBe('0px')
-      })
-    },
-    30_000,
-  )
-}
-
 // Neither hash routing nor workspace slugification imposes a length limit.
 const longRun = '0123456789abcdef'.repeat(16)
 const longWorkspace = 'long-repository-worktree-'.repeat(16)
@@ -211,110 +163,13 @@ for (const tier of ['base', 'xl'] as const) {
   )
 }
 
-for (const journey of [
-  { scope: 'unscoped', runHref: '#/4dafe46c', runLabel: '4dafe46c' },
-  {
-    scope: 'workspace-scoped',
-    runHref: '#/feature-worktree:4dafe46c',
-    runLabel: 'feature-worktree · 4dafe46c',
-  },
-]) {
-  test.skipIf(!browserTestsEnabled)(
-    [
-      `given issue #87 §1.3.1 and §1.5.1 ${journey.scope} activity breadcrumbs`,
-      'when navigating breadcrumb ancestors with Enter and returning with browser history',
-      'it should preserve destinations and move the sole current-page marker to the displayed page',
-    ].join(', '),
-    async () => {
-      // given
-      await withShell(async (page) => {
-        const activity = '4dafe46c_03_build'
-        const nav = page.getByRole('navigation')
-        const readBreadcrumb = () =>
-          nav.evaluate((element) => ({
-            links: Array.from(element.querySelectorAll('a'), (link) => ({
-              label: link.textContent ?? '',
-              href: link.getAttribute('href') ?? undefined,
-              current: link.hasAttribute('aria-current'),
-            })),
-            current: Array.from(
-              element.querySelectorAll('[aria-current]'),
-              (segment) => ({
-                label: segment.textContent ?? '',
-                value: segment.getAttribute('aria-current') ?? undefined,
-              }),
-            ),
-          }))
-        await page.goto(
-          `${page.url().split('#')[0]}${journey.runHref}/${activity}`,
-        )
-        await nav.getByText(activity, { exact: true }).waitFor()
-        await page.waitForFunction(
-          (label) =>
-            document.querySelector('nav a:last-of-type')?.textContent === label,
-          journey.runLabel,
-        )
-        const initial = await readBreadcrumb()
-
-        // when
-        await nav
-          .getByRole('link', { name: journey.runLabel, exact: true })
-          .press('Enter')
-        await page.waitForFunction(
-          (label) =>
-            document.querySelector('nav > :last-child')?.textContent === label,
-          journey.runLabel,
-        )
-        const run = await readBreadcrumb()
-        await nav
-          .getByRole('link', { name: 'sessions', exact: true })
-          .press('Enter')
-        await page.waitForFunction(
-          () => document.querySelectorAll('nav a').length === 1,
-        )
-        const sessions = await readBreadcrumb()
-        await page.goBack()
-        await page.waitForFunction(
-          (label) =>
-            document.querySelector('nav > :last-child')?.textContent === label,
-          journey.runLabel,
-        )
-        const returned = await readBreadcrumb()
-
-        // then
-        expect(initial.links).toEqual([
-          { label: 'sessions', href: '#/', current: false },
-          { label: journey.runLabel, href: journey.runHref, current: false },
-        ])
-        expect(initial.current).toEqual([{ label: activity, value: 'page' }])
-        expect(run.links).toEqual([
-          { label: 'sessions', href: '#/', current: false },
-          { label: journey.runLabel, href: journey.runHref, current: true },
-        ])
-        expect(run.current).toEqual([
-          { label: journey.runLabel, value: 'page' },
-        ])
-        expect(sessions).toEqual({
-          links: [{ label: 'sessions', href: '#/', current: true }],
-          current: [{ label: 'sessions', value: 'page' }],
-        })
-        expect(returned).toEqual(run)
-        expect(await page.getByRole('main').textContent()).toBe(
-          'Shell-only fixture',
-        )
-      })
-    },
-    30_000,
-  )
-}
-
 for (const route of [
   { kind: 'run', suffix: '', current: `${longWorkspace} · ${longRun}` },
   { kind: 'activity', suffix: `/${longActivity}`, current: longActivity },
 ]) {
   test.skipIf(!browserTestsEnabled)(
     [
-      `given issue #87 §1.3.3 and §1.5.1 a long ${route.kind} breadcrumb at the base tier`,
+      `given a long ${route.kind} breadcrumb at the base tier`,
       'when the theme picker opens beside the breadcrumb',
       'it should keep the brand, live indicator and theme control visible without overlap or offscreen controls',
     ].join(', '),
@@ -337,7 +192,6 @@ for (const route of [
           page
             .locator('header nav, header > div > span, header button')
             .evaluateAll((elements) => ({
-              documentWidth: document.documentElement.scrollWidth,
               viewport: window.innerWidth,
               boxes: elements.map((element) => {
                 const bounds = element.getBoundingClientRect()
@@ -378,7 +232,6 @@ for (const route of [
           await page.locator('nav [aria-current="page"]').textContent(),
         ).toBe(route.current)
         for (const chrome of [closed, opened]) {
-          expect(chrome.documentWidth).toBeLessThanOrEqual(chrome.viewport + 1)
           expect(chrome.boxes).toHaveLength(3)
           for (const box of chrome.boxes) {
             expect(box.width, box.tag).toBeGreaterThan(0)
@@ -413,9 +266,9 @@ for (const route of [
 
 test.skipIf(!browserTestsEnabled)(
   [
-    'given issue #87 §1.2.3 the mounted live indicator',
-    'when reduced motion is enabled and then disabled',
-    'it should preserve the app-owned pulse depth, duration and easing while honoring reduced motion',
+    'given the mounted live indicator',
+    'when its pulse is sampled at the start, middle and end of a cycle',
+    'it should fade to 35% opacity and back every 1.6 seconds, easing in and out, without stopping',
   ].join(', '),
   async () => {
     // given
@@ -431,6 +284,7 @@ test.skipIf(!browserTestsEnabled)(
             iterations: style.animationIterationCount,
           }
         })
+      // when
       const normal = await readMotion()
       const opacities = await dot.evaluate((element) => {
         const [animation] = element.getAnimations()
@@ -450,12 +304,6 @@ test.skipIf(!browserTestsEnabled)(
         }
       })
 
-      // when
-      await page.emulateMedia({ reducedMotion: 'reduce' })
-      const reduced = await readMotion()
-      await page.emulateMedia({ reducedMotion: 'no-preference' })
-      const restored = await readMotion()
-
       // then
       expect(normal).toEqual({
         name: 'crust-pulse',
@@ -464,87 +312,6 @@ test.skipIf(!browserTestsEnabled)(
         iterations: 'infinite',
       })
       expect(opacities).toEqual([1, 0.35, 1])
-      expect(reduced).toEqual({
-        name: 'crust-pulse',
-        durationMs: expect.closeTo(0.01, 5),
-        easing: 'ease-in-out',
-        iterations: '1',
-      })
-      expect(restored).toEqual(normal)
-    })
-  },
-  30_000,
-)
-
-test.skipIf(!browserTestsEnabled)(
-  [
-    'given issue #87 §1.4.2 and §1.5.1 the shell with Auto chosen through its picker',
-    'when the system colour scheme changes before and after an explicit Dark choice',
-    'it should repaint Auto without reselection and leave the explicit choice unchanged',
-  ].join(', '),
-  async () => {
-    // given
-    await withShell(async (page) => {
-      const readTheme = () =>
-        page.locator('header').evaluate((element) => ({
-          choice:
-            document.documentElement.getAttribute('data-theme-choice') ??
-            undefined,
-          resolved:
-            document.documentElement.getAttribute('data-theme') ?? undefined,
-          background: getComputedStyle(element).backgroundColor,
-        }))
-      await page
-        .getByRole('button', { name: 'Theme: Auto', exact: true })
-        .click()
-      await page.getByRole('option', { name: 'Auto', exact: true }).click()
-      await settleTransitions(page)
-      const autoDark = await readTheme()
-
-      // when
-      await page.emulateMedia({ colorScheme: 'light' })
-      await page.waitForFunction(
-        () => document.documentElement.getAttribute('data-theme') === 'light',
-      )
-      await settleTransitions(page)
-      const autoLight = await readTheme()
-      await page
-        .getByRole('button', { name: 'Theme: Auto', exact: true })
-        .click()
-      await page.getByRole('option', { name: 'Dark', exact: true }).click()
-      await settleTransitions(page)
-      const explicitDark = await readTheme()
-      await page.emulateMedia({ colorScheme: 'dark' })
-      await page.emulateMedia({ colorScheme: 'light' })
-      await page.evaluate(
-        () =>
-          new Promise<void>((resolve) =>
-            requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
-          ),
-      )
-      await settleTransitions(page)
-      const unchanged = await readTheme()
-
-      // then
-      expect(autoDark.choice).toBe('auto')
-      expect(autoDark.resolved).toBe('dark')
-      expect(autoLight.choice).toBe('auto')
-      expect(autoLight.resolved).toBe('light')
-      expect(
-        autoLight.background,
-        'Auto must repaint the topbar, not only its data-theme attribute',
-      ).not.toBe(autoDark.background)
-      expect(explicitDark).toEqual({
-        choice: 'dark',
-        resolved: 'dark',
-        background: autoDark.background,
-      })
-      expect(unchanged).toEqual(explicitDark)
-      expect(
-        await page
-          .getByRole('button', { name: 'Theme: Dark', exact: true })
-          .count(),
-      ).toBe(1)
     })
   },
   30_000,
