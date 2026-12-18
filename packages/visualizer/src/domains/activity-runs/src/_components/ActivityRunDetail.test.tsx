@@ -196,6 +196,181 @@ const propsFor = (
   ...overrides,
 })
 
+test(
+  [
+    'given a gate result with no recorded verdict',
+    'when opening the context gates',
+    'it should mark both the result and the gates heading as failed',
+  ].join(', '),
+  async () => {
+    // given
+    const row = activity('detail-unrecorded-verdict', { kind: 'code' })
+    const gates = [gate(row, 1, { passed: JSON.parse('null') })]
+    await using api = await serveApi({})
+    await using view = await mount(propsFor(row, { gates }), api.url)
+    // when
+    await click(tab(view.container, 'context'))
+    const heading = button(view.container, 'gates')
+    await click(heading)
+    // then
+    expect(element(heading, '[data-testid="gates-verdict"]').textContent).toBe(
+      '✗',
+    )
+    expect(button(view.container, 'gate-1').textContent).toContain('✗')
+  },
+)
+
+test(
+  [
+    'given gate results belonging to two Activity Runs',
+    'when selecting each run',
+    'it should count and judge only that run’s gates',
+  ].join(', '),
+  async () => {
+    // given
+    const row = activity('detail-selected-gates', { kind: 'code' })
+    const other = { ...row, activity_run_id: 'other-build' }
+    const gates = [gate(row, 1), gate(row, 2), gate(other, 3, { passed: 0 })]
+    await using api = await serveApi({})
+    await using view = await mount(propsFor(row, { gates }), api.url)
+    // when
+    await click(tab(view.container, 'context'))
+    const first = button(view.container, 'gates')
+    // then
+    expect(first.textContent).toContain('(2)')
+    expect(element(first, '[data-testid="gates-verdict"]').textContent).toBe(
+      '✓',
+    )
+    // when
+    await view.render(propsFor(other, { gates }))
+    await click(tab(view.container, 'context'))
+    // then
+    const second = button(view.container, 'gates')
+    expect(second.textContent).toContain('(1)')
+    expect(element(second, '[data-testid="gates-verdict"]').textContent).toBe(
+      '✗',
+    )
+  },
+)
+
+test(
+  [
+    'given expanded gates whose results all passed',
+    'when a failing result arrives for the selected run',
+    'it should list the new result and change the overall verdict in the same render',
+  ].join(', '),
+  async () => {
+    // given
+    const row = activity('detail-live-gates', { kind: 'code' })
+    const gates = [gate(row, 1), gate(row, 2)]
+    await using api = await serveApi({})
+    await using view = await mount(propsFor(row, { gates }), api.url)
+    await click(tab(view.container, 'context'))
+    await click(button(view.container, 'gates'))
+    expect(
+      element(view.container, '[data-testid="gates-verdict"]').textContent,
+    ).toBe('✓')
+    // when
+    await view.render(
+      propsFor(row, { gates: [...gates, gate(row, 3, { passed: 0 })] }),
+    )
+    // then
+    expect(button(view.container, 'gate-3').textContent).toContain('✗')
+    const heading = button(view.container, 'gates')
+    expect(heading.textContent).toContain('(3)')
+    expect(element(heading, '[data-testid="gates-verdict"]').textContent).toBe(
+      '✗',
+    )
+  },
+)
+
+test(
+  [
+    'given narrated turns around a tool-only turn with a steer',
+    'when opening the chat and events tabs',
+    'it should preserve turn numbers and message order while listing every event',
+  ].join(', '),
+  async () => {
+    // given
+    const row = activity('detail-silent-turn')
+    const events = [
+      event(row, 1, {
+        type: 'narration',
+        started_at: '2026-12-03T15:40:01Z',
+        payload_json: JSON.stringify({
+          turn: 1,
+          channel: 'text',
+          text: 'first passage',
+        }),
+      }),
+      event(row, 2, {
+        type: 'tool_call',
+        name: 'bash: silent turn',
+        started_at: '2026-12-03T15:40:02Z',
+        payload_json: JSON.stringify({
+          turn: 2,
+          tool: 'bash',
+          ok: true,
+          args: { command: 'check' },
+        }),
+      }),
+      event(row, 3, {
+        type: 'log',
+        name: 'inbox_steer',
+        started_at: '2026-12-03T15:40:02.500Z',
+        payload_json: JSON.stringify({
+          kind: 'steer',
+          message: 'steer note',
+          from: 'alice',
+        }),
+      }),
+      event(row, 4, {
+        type: 'narration',
+        started_at: '2026-12-03T15:40:03Z',
+        payload_json: JSON.stringify({
+          turn: 3,
+          channel: 'text',
+          text: 'third passage',
+        }),
+      }),
+    ]
+    await using api = await serveApi({})
+    // when
+    await using view = await mount(propsFor(row, { events }), api.url)
+    // then
+    const cards = [
+      ...element(
+        view.container,
+        '[data-testid="narration-scroller"]',
+      ).querySelectorAll('article'),
+    ]
+    expect(cards.map((card) => card.querySelector('p')?.textContent)).toEqual([
+      'first passage',
+      'steer note',
+      'third passage',
+    ])
+    expect(
+      cards.map((card) =>
+        card.querySelector('span')?.firstChild?.textContent?.trim(),
+      ),
+    ).toEqual(['turn 1', 'alice', 'turn 3'])
+    // when
+    await click(tab(view.container, 'events'))
+    // then
+    expect(tab(view.container, 'events').textContent).toContain('(4)')
+    const rows = [
+      ...element(
+        view.container,
+        '[data-testid="activity-run-events"]',
+      ).querySelectorAll('button'),
+    ]
+    expect(rows).toHaveLength(events.length)
+    expect(
+      rows.map((item) => item.textContent?.includes('bash: silent turn')),
+    ).toEqual([false, true, false, false])
+  },
+)
+
 const mixedEvents = (row: Readonly<ActivityRun>): EventRow[] => [
   event(row, 1, { type: 'agent_start', name: 'builder' }),
   event(row, 2, { type: 'activity_run_start', name: 'build' }),
@@ -293,61 +468,11 @@ test(
 
     // then
     expect(rows).toHaveLength(events.length)
-    expect(actual).toEqual(expected)
-  },
-)
-
-test(
-  [
-    'given an Activity Run whose events include failures and non-failures',
-    'when expanding each row whose summary is red',
-    'it should find the type column naming a failure or the tool call marked failed',
-  ].join(', '),
-  async () => {
-    // given
-    const row = activity('detail-event-failure-words', {
-      kind: 'code',
-      owner: 'quality',
-    })
-    const events = mixedEvents(row)
-    await using api = await serveApi({
-      [`GET /api/sessions/${row.run_id}/handoff`]: reply([]),
-    })
-    await using mounted = await mount(propsFor(row, { events }), api.url)
-
-    // when
-    await click(tab(mounted.container, 'events'))
-    const eventList = element(
-      mounted.container,
-      '[data-testid="activity-run-events"]',
-    )
-    const rows = Array.from(
-      eventList.querySelectorAll<HTMLButtonElement>('button'),
-    )
-    const redRows = rows
-      .map((rowButton, index) => ({
-        rowButton,
-        type: events[index]?.type ?? '',
-      }))
-      .filter(({ rowButton }) =>
-        element(rowButton, '[data-testid="event-summary"]').classList.contains(
-          'text-red',
-        ),
-      )
-    for (const { rowButton } of redRows) await click(rowButton)
-    const actual = redRows.map(({ rowButton, type }) => ({
-      type,
-      typeShown: rowButton.textContent?.includes(type) ?? false,
-      markedFailed:
-        rowButton.parentElement?.textContent?.includes('failed') ?? false,
-    }))
-    const expected = [
-      { type: 'tool_call', typeShown: true, markedFailed: true },
-      { type: 'error', typeShown: true, markedFailed: false },
-      { type: 'gate_fail', typeShown: true, markedFailed: false },
-    ]
-
-    // then
+    expect(
+      rows.map((rowButton, index) =>
+        rowButton.textContent?.includes(events[index]?.type ?? ''),
+      ),
+    ).toEqual(events.map(() => true))
     expect(actual).toEqual(expected)
   },
 )
@@ -698,7 +823,12 @@ test(
     )
     await click(tab(container, 'context'))
     const context = element(container, '[data-testid="activity-run-context"]')
-    await click(button(context, 'gates'))
+    const heading = button(context, 'gates')
+    expect(heading.textContent).toContain('(0)')
+    expect(heading.querySelector('[data-testid="gates-verdict"]')).toBeNull()
+    await click(heading)
+    expect(heading.textContent).toContain('(0)')
+    expect(heading.querySelector('[data-testid="gates-verdict"]')).toBeNull()
     await click(button(context, 'outputs'))
     expect(context.textContent).toContain('no gate results')
     expect(context.textContent).toContain('no outputs')

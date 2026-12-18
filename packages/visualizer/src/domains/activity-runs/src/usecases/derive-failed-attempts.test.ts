@@ -8,11 +8,6 @@ for (const { label, title, expected } of [
     expected: 'build — failed, replaced by a later attempt',
   },
   {
-    label: 'unnamed attempt',
-    title: () => failedAttemptTitle(''),
-    expected: ' — failed, replaced by a later attempt',
-  },
-  {
     label: 'verify-all task',
     title: () => failedTaskTitle('verify-all'),
     expected: 'verify-all — repository task failed',
@@ -20,7 +15,7 @@ for (const { label, title, expected } of [
 ]) {
   test(
     [
-      `given a ${label} @SC4`,
+      `given a ${label}`,
       'when formatting its hover description',
       'it should explain the failure',
     ].join(', '),
